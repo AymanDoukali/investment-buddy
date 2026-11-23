@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Données personnelles et générées (CLAUDE.md 3.8) : base SQLite, payloads bruts, Parquet, profil navigateur
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+
+# Secrets, logs, captures réseau
+.env
+*.log
+*.har
