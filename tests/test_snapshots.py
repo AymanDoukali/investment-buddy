@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from conftest import FIXTURES, HISTORY_PATH, drop_capture, write_capture
+from conftest import ASSETS_PATH, FIXTURES, HISTORY_PATH, drop_capture, write_capture
 from investment_buddy import db
 from investment_buddy.models import AssetsPage
 from investment_buddy.parsing import parse_captures
@@ -68,6 +68,15 @@ def test_importing_twice_creates_one_snapshot(snapshots_dir, tmp_path):
     again = db.import_captures(conn)
     assert again["imported"] == 0 and again["already_present"] == 1
     assert conn.execute("SELECT COUNT(*) FROM snapshot").fetchone()[0] == 1
+
+
+def test_same_payload_captured_at_another_time_is_another_snapshot(snapshots_dir, tmp_path):
+    day = snapshots_dir / "2026-01-01"
+    write_capture(day, "p0_later.json", (FIXTURES / "assets_page_0.json").read_bytes(), ASSETS_PATH, "10:10:00")
+    write_capture(day, "p1_later.json", (FIXTURES / "assets_page_1.json").read_bytes(), ASSETS_PATH, "10:10:02")
+    conn = db.connect(tmp_path / "t.db")
+    assert db.import_captures(conn)["imported"] == 2  # identical bytes, two capture instants
+    assert db.import_captures(conn)["imported"] == 0  # replaying the same captures adds nothing
 
 
 def test_foreign_currency_is_refused():

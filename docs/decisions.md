@@ -33,7 +33,7 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 - Scope: positions, instruments, ISIN and derived cash (see below). The cash-flow ledger (orders, transactions, dividends, deposits) is deferred to an increment 2b.
 - SQLite through the standard `sqlite3` module, no ORM and no migration tool; schema version in `PRAGMA user_version`. Decimals are stored as TEXT because SQLite numerics are floats (CLAUDE.md 3.9).
 - Tables `instrument`, `snapshot`, `position`. Snapshots and positions are insert-only. `instrument` is reference data, completed later (ISIN, type).
-- A snapshot is the complete set of assets pages (page 0 to `totalPages - 1`), checked against `totalResults` and the summary value. An incomplete set is rejected and reported, never stored partially. The import is idempotent (digest of the source file hashes).
+- A snapshot is the complete set of assets pages (page 0 to `totalPages - 1`), checked against `totalResults` and the summary value. An incomplete set is rejected and reported, never stored partially. The import is idempotent: a snapshot is identified by its capture instant (`captured_at_utc` of page 0), not by its content. The first version deduplicated on content hashes and merged identical payloads captured at different times (closed markets, weekend), which would have left holes in the history; fixed on 2026-11-24. `source_digest` now covers file names and hashes.
 - Only EUR is accepted: another currency fails validation instead of being stored as euros.
 - Fixtures are real captures anonymized: identifiers replaced, quantities and amounts multiplied by one common factor, summary recomputed, meta rewritten for 2 pages. The owner reviews them before commit.
 - `pydantic` declared as a direct dependency.

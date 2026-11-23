@@ -12,6 +12,9 @@
   <p>Positions value: {{ s.positions_value }} {{ s.currency }}
      &middot; P&amp;L: {{ s.total_pnl_amount }} {{ s.currency }} ({{ s.pnl_pct }} %)
      &middot; {{ s.position_count }} positions</p>
+  {% if s.total_value %}
+  <p><strong>Total value: {{ s.total_value }} {{ s.currency }}</strong> <span class="empty">(positions + cash, last value-history point of {{ s.total_value_date }})</span></p>
+  {% endif %}
   {% if s.cash is not none %}
   <p>Cash: {{ s.cash }} {{ s.currency }}
      <span class="empty">(derived: total value {{ s.total_value }} from the value history point of {{ s.total_value_date }}, minus the positions value; not an IG field)</span></p>

@@ -85,13 +85,15 @@ def import_captures(conn: sqlite3.Connection) -> dict:
     imported = present = 0
     with conn:
         for snap in parsed.snapshots:
-            if conn.execute("SELECT 1 FROM snapshot WHERE source_digest = ?", (snap.digest,)).fetchone():
+            # A snapshot is identified by its capture instant, not by its content: the same prices captured twice
+            # (closed markets, weekend) are two snapshots. Rows stored by the first import have a content-only digest.
+            if conn.execute("SELECT 1 FROM snapshot WHERE captured_at_utc = ?", (snap.captured_at_utc,)).fetchone():
                 present += 1
                 if snap.total_value is not None:  # the only late fill: a total value that was unknown, never an overwrite
                     conn.execute(
                         "UPDATE snapshot SET total_value = ?, total_value_date = ?, sources = ? "
-                        "WHERE source_digest = ? AND total_value IS NULL",
-                        (_text(snap.total_value), snap.total_value_date, json.dumps(snap.sources), snap.digest),
+                        "WHERE captured_at_utc = ? AND total_value IS NULL",
+                        (_text(snap.total_value), snap.total_value_date, json.dumps(snap.sources), snap.captured_at_utc),
                     )
                 continue
             for a in snap.positions:

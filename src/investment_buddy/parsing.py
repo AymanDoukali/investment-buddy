@@ -23,7 +23,7 @@ class Snapshot:
     positions: list[Asset]
     summary: dict[str, Decimal]
     sources: list[dict]  # [{role, file, sha256}]
-    digest: str = ""  # of the positions pages only, so that a later pairing does not change the identity
+    digest: str = ""  # of the positions pages (names and hashes) only, so that a later pairing does not change it
     total_value: Decimal | None = None  # last point of the paired value history
     total_value_date: str | None = None
 
@@ -110,7 +110,8 @@ def _close(group: list, out: Parsed, histories: list) -> None:
             "total_pnl_ratio": first.summary.totalProfitAndLossRatio,
         },
         sources=sources,
-        digest=hashlib.sha256("".join(s["sha256"] for s in sources).encode()).hexdigest(),
+        # file names carry the capture time: identical payloads captured at different times are distinct snapshots
+        digest=hashlib.sha256("".join(f"{s['file']}:{s['sha256']}" for s in sources).encode()).hexdigest(),
     )
     at = datetime.fromisoformat(group[0][0])
     nearest = min(histories, key=lambda h: abs(h[0] - at), default=None)
