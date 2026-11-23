@@ -27,3 +27,14 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 
 - Structure du repo : `src/investment_buddy/` pour la logique, `app/` pour l'UI Streamlit (point d'entrée `app/streamlit_app.py`, pages dans `app/pages/`). Raison : UI fine, logique testable.
 - Ajout de la dépendance `streamlit`. `main.py` (hello world de `uv init`) supprimé.
+
+## 2026-11-24 — Increment 2: snapshot schema and parsing
+
+- Scope: positions, instruments and ISIN only. The cash-flow ledger (orders, transactions, dividends, deposits) is deferred to an increment 2b, and cash to a later look (the owner says it is shown on the portfolio page, which loads the positions and the value history).
+- SQLite through the standard `sqlite3` module, no ORM and no migration tool; schema version in `PRAGMA user_version`. Decimals are stored as TEXT because SQLite numerics are floats (CLAUDE.md 3.9).
+- Tables `instrument`, `snapshot`, `position`. Snapshots and positions are insert-only. `instrument` is reference data, completed later (ISIN, type).
+- A snapshot is the complete set of assets pages (page 0 to `totalPages - 1`), checked against `totalResults` and the summary value. An incomplete set is rejected and reported, never stored partially. The import is idempotent (digest of the source file hashes).
+- Only EUR is accepted: another currency fails validation instead of being stored as euros.
+- Fixtures are real captures anonymized: identifiers replaced, quantities and amounts multiplied by one common factor, summary recomputed, meta rewritten for 2 pages. The owner reviews them before commit.
+- `pydantic` declared as a direct dependency.
+- Observed facts used: `totalProfitAndLossRatio` is a fraction (pnl / book cost), and the summary ratio is the sum of the P&L over the sum of the book costs (111 of 111 positions, checked locally).

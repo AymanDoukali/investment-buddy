@@ -5,6 +5,13 @@
 {% include "_explore_panel.html" %}
 
 <div class="card">
+  <strong>Database</strong>
+  <span class="empty">Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.</span>
+  <button hx-post="/raw-data/import" hx-target="#import-result">Import captures into the database</button>
+  <div id="import-result"></div>
+</div>
+
+<div class="card">
   {% if days %}
   <form class="filters" id="filters" hx-get="/raw-data/list" hx-target="#list" hx-trigger="load, change, submit">
     <label>Day <select name="day">{% for d in days %}<option>{{ d }}</option>{% endfor %}</select></label>

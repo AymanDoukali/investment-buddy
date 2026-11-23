@@ -1,0 +1,89 @@
+{
+ "meta": {
+  "pageNumber": 0,
+  "pageSize": 2,
+  "totalPages": 2,
+  "totalResults": 3
+ },
+ "assets": [
+  {
+   "instrument": {
+    "instrumentData": {
+     "id": "eb6189f4-04e6-5172-860b-1c91024a4cae",
+     "name": "Test Instrument 1",
+     "logoURL": "https://example.invalid/logo1.png",
+     "tickerCode": "TST1"
+    },
+    "lastPrice": {
+     "amount": 13.3800,
+     "currencyIsoCode": "EUR"
+    }
+   },
+   "size": 3,
+   "currentValue": {
+    "amount": 40.14,
+    "currencyIsoCode": "EUR"
+   },
+   "bookCost": {
+    "amount": 51.00,
+    "currencyIsoCode": "EUR"
+   },
+   "averagePrice": {
+    "amount": 17.0000,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossAmount": {
+    "amount": -10.86,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossRatio": -0.21294117,
+   "intraDayProfitAndLossRatio": null,
+   "updatedAt": "2026-05-15T05:47:30.634337Z"
+  },
+  {
+   "instrument": {
+    "instrumentData": {
+     "id": "7548b2be-dfa8-5957-9acd-feea7cb0cbd7",
+     "name": "Test Instrument 2",
+     "logoURL": "https://example.invalid/logo2.png",
+     "tickerCode": "TST2"
+    },
+    "lastPrice": {
+     "amount": 12.6380,
+     "currencyIsoCode": "EUR"
+    }
+   },
+   "size": 21.8635925967,
+   "currentValue": {
+    "amount": 276.30,
+    "currencyIsoCode": "EUR"
+   },
+   "bookCost": {
+    "amount": 285.00,
+    "currencyIsoCode": "EUR"
+   },
+   "averagePrice": {
+    "amount": 13.0354,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossAmount": {
+    "amount": -8.70,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossRatio": -0.030526316,
+   "intraDayProfitAndLossRatio": null,
+   "updatedAt": "2026-11-16T15:04:56.373658Z"
+  }
+ ],
+ "summary": {
+  "currentValue": {
+   "amount": 374.55,
+   "currencyIsoCode": "EUR"
+  },
+  "totalProfitAndLossAmount": {
+   "amount": -21.45,
+   "currencyIsoCode": "EUR"
+  },
+  "totalProfitAndLossRatio": -0.05416667
+ }
+}

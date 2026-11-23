@@ -119,7 +119,7 @@ transactions: [ {classification, category, referenceId, bookingDate, valueDate, 
 
 ## 2. Not observed yet
 
-- **Available cash.** No dedicated endpoint was seen, even though the session included the page that shows it. Hypothesis: the page computes it, for example from the total value (`value/history`, last point) minus the sum of the positions, or from the sum of all `delta` of the ledger. A comparison with the cash displayed on the platform is written to a local file for the owner to check.
+- **Available cash.** No dedicated endpoint was seen. The owner confirms that two figures computed locally match the cash shown on the platform: the last point of `value/history` minus the sum of the positions, and the sum of all `delta` of the ledger. The owner also says the platform shows several cash figures (total, uninvested, available) on the portfolio page, which loads the positions and the history: they are probably computed on the page. Only one figure was checked, and only once. The meaning of the other two is unknown.
 - **The `instrumentType` and `details` of an ETF** (only stocks were opened).
 - **An explicit exchange field.** Only the hints in 1.4.
 - **Orders other than FILLED** (cancelled, rejected) and the remaining 12 pages of filled orders.

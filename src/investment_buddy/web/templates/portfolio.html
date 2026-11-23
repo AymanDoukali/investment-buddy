@@ -1,5 +1,30 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Portfolio</h1>
-<p class="card empty">No snapshot yet. The latest one will appear here once the collector exists (increment 3).</p>
+{% if not data %}
+<p class="card empty">No snapshot yet. Import the captures from the <a href="/raw-data">Raw data</a> page.</p>
+{% else %}
+{% set s = data.snapshot %}
+<div class="card">
+  <strong>Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC</strong>
+  <p>Positions value: {{ s.positions_value }} {{ s.currency }}
+     &middot; P&amp;L: {{ s.total_pnl_amount }} {{ s.currency }} ({{ s.pnl_pct }} %)
+     &middot; {{ s.position_count }} positions</p>
+  <p class="empty">Cash: not available yet.</p>
+</div>
+<div class="card">
+  <table>
+    <tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
+        <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th>Price date</th></tr>
+    {% for p in data.positions %}
+    <tr>
+      <td>{{ p.ticker_code }}</td><td>{{ p.name }}</td><td>{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
+      <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
+      <td>{{ p.pnl_amount }}</td><td>{{ p.pnl_pct }}</td>
+      <td>{{ p.price_date }}{% if p.price_age_days > 0 %} <span class="empty">({{ p.price_age_days }} d old)</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
 {% endblock %}

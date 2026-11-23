@@ -1,5 +1,6 @@
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 from datetime import datetime
@@ -11,7 +12,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from investment_buddy import captures
+from investment_buddy import captures, db
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -46,9 +47,42 @@ def index():
     return RedirectResponse("/portfolio")
 
 
+def _pct(ratio: str) -> str:
+    return f"{Decimal(ratio) * 100:.2f}"  # IG sends a fraction (pnl / book cost)
+
+
 @app.get("/portfolio")
 def portfolio(request: Request):
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio"})
+    data = None
+    if db.DB_PATH.exists():  # a page load never creates the database
+        conn = db.connect()
+        try:
+            data = db.latest_snapshot(conn)
+        finally:
+            conn.close()
+    if data:
+        snap = data["snapshot"]
+        taken = datetime.fromisoformat(snap["captured_at_utc"])
+        for p in data["positions"]:
+            p["pnl_pct"] = _pct(p["pnl_ratio"])
+            priced = datetime.fromisoformat(p["price_updated_at_utc"])
+            p["price_date"] = priced.strftime("%Y-%m-%d")
+            p["price_age_days"] = (taken.date() - priced.date()).days
+        snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data})
+
+
+@app.post("/raw-data/import")
+def import_captures(request: Request):
+    try:
+        conn = db.connect()
+        try:
+            result = db.import_captures(conn)
+        finally:
+            conn.close()
+    except (RuntimeError, sqlite3.Error, OSError) as e:
+        result = {"error": str(e)}
+    return templates.TemplateResponse(request, "_import_result.html", {"r": result})
 
 
 @app.get("/sync")

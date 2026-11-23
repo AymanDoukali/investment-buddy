@@ -1,0 +1,12 @@
+{
+ "instrumentType": "STOCK",
+ "instrumentId": "eb6189f4-04e6-5172-860b-1c91024a4cae",
+ "tradegateRic": "TST1.TG",
+ "name": "Test Instrument 1",
+ "isin": "ZZ0000000010",
+ "tickerCode": "TST1",
+ "tradingViewSymbol": "TEST:TST1",
+ "showAllWidgets": true,
+ "primaryRic": "TST1.TS",
+ "logoURL": "https://example.invalid/logo1.png"
+}

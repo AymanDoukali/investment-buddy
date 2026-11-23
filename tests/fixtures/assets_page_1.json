@@ -1,0 +1,55 @@
+{
+ "meta": {
+  "pageNumber": 1,
+  "pageSize": 2,
+  "totalPages": 2,
+  "totalResults": 3
+ },
+ "assets": [
+  {
+   "instrument": {
+    "instrumentData": {
+     "id": "094d8bed-4c8c-5edd-a5f1-2059841a8c27",
+     "name": "Test Instrument 3",
+     "logoURL": "https://example.invalid/logo3.png",
+     "tickerCode": "TST3"
+    },
+    "lastPrice": {
+     "amount": 164.9800,
+     "currencyIsoCode": "EUR"
+    }
+   },
+   "size": 0.3521540085,
+   "currentValue": {
+    "amount": 58.11,
+    "currencyIsoCode": "EUR"
+   },
+   "bookCost": {
+    "amount": 60.00,
+    "currencyIsoCode": "EUR"
+   },
+   "averagePrice": {
+    "amount": 170.3800,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossAmount": {
+    "amount": -1.89,
+    "currencyIsoCode": "EUR"
+   },
+   "totalProfitAndLossRatio": -0.0315,
+   "intraDayProfitAndLossRatio": null,
+   "updatedAt": "2026-11-13T14:55:19.081788Z"
+  }
+ ],
+ "summary": {
+  "currentValue": {
+   "amount": 374.55,
+   "currencyIsoCode": "EUR"
+  },
+  "totalProfitAndLossAmount": {
+   "amount": -21.45,
+   "currencyIsoCode": "EUR"
+  },
+  "totalProfitAndLossRatio": -0.05416667
+ }
+}
