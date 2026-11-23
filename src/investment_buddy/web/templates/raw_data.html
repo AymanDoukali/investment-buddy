@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Raw data</h1>
+
+{% include "_explore_panel.html" %}
+
+<div class="card">
+  {% if days %}
+  <form class="filters" id="filters" hx-get="/raw-data/list" hx-target="#list" hx-trigger="load, change, submit">
+    <label>Day <select name="day">{% for d in days %}<option>{{ d }}</option>{% endfor %}</select></label>
+    <label>Host contains <input name="host"></label>
+    <label>Status <input name="status" size="4"></label>
+    <button type="submit" class="secondary">Refresh</button>
+  </form>
+  <div id="list"></div>
+  {% else %}
+  <p class="empty">No capture yet. Click "Start exploration", log in to IG in the Edge window and browse the pages you want to observe.</p>
+  {% endif %}
+</div>
+
+<div id="detail"></div>
+{% endblock %}

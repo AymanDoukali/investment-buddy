@@ -1,0 +1,12 @@
+<div class="card">
+{% if error %}
+  <p class="error">{{ error }}</p>
+{% else %}
+  <h3>{{ file }}</h3>
+  <p>{{ entry.method }} {{ entry.url }}<br>
+     status {{ entry.status }}, {{ entry.size }} bytes, sha256 {{ entry.sha256 }}, captured {{ entry.captured_at_utc }} (UTC)</p>
+  {% if entry.request_body %}<details><summary>Request body</summary><pre>{{ entry.request_body }}</pre></details>{% endif %}
+  <details open><summary>Structure (keys and types, no values)</summary><pre>{{ shape }}</pre></details>
+  <details><summary>Raw JSON (pretty-printed; decimals shown as strings to keep full precision)</summary><pre>{{ pretty }}</pre></details>
+{% endif %}
+</div>

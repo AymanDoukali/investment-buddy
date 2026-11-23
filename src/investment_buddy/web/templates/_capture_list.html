@@ -1,0 +1,18 @@
+{% if rows %}
+<table>
+  <tr><th>Time</th><th>Method</th><th>Status</th><th>Host</th><th>Path</th><th>Size</th></tr>
+  {% for e in rows %}
+  <tr class="{{ 'row' if e.file }}"
+      {% if e.file %}hx-get="/raw-data/item?day={{ day }}&file={{ e.file }}" hx-target="#detail"{% endif %}>
+    <td>{{ e.captured_at_local[11:19] }}</td>
+    <td>{{ e.method }}</td>
+    <td>{{ e.status }}</td>
+    <td>{{ e.host }}</td>
+    <td>{{ e.path }}</td>
+    <td>{{ e.size if e.file else "body redacted" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty">No capture matches these filters.</p>
+{% endif %}

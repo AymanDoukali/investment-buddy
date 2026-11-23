@@ -1,0 +1,15 @@
+<div id="explore" class="card" hx-get="/explore/status" hx-trigger="every 2s" hx-swap="outerHTML">
+  <strong>Exploration</strong>
+  {% if s.state == "running" %}
+    <span>running, {{ s.count }} capture(s) logged today. Close the Edge window or click Stop to finish.</span>
+    <button class="secondary" hx-post="/explore/stop" hx-target="#explore" hx-swap="outerHTML">Stop</button>
+  {% else %}
+    {% if s.state == "stopped" %}<span>stopped, {{ s.count }} capture(s) logged today.</span>{% endif %}
+    {% if s.state == "error" %}
+      <p class="error">The exploration exited with an error:</p>
+      <pre>{{ s.log }}</pre>
+    {% endif %}
+    {% if s.state == "idle" %}<span class="empty">not running.</span>{% endif %}
+    <button hx-post="/explore/start" hx-target="#explore" hx-swap="outerHTML">Start exploration</button>
+  {% endif %}
+</div>
