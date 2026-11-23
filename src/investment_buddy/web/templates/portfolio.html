@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Portfolio</h1>
-{% if not data %}
+{% if error %}
+<p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
+{% elif not data %}
 <p class="card empty">No snapshot yet. Import the captures from the <a href="/raw-data">Raw data</a> page.</p>
 {% else %}
 {% set s = data.snapshot %}
@@ -10,7 +12,12 @@
   <p>Positions value: {{ s.positions_value }} {{ s.currency }}
      &middot; P&amp;L: {{ s.total_pnl_amount }} {{ s.currency }} ({{ s.pnl_pct }} %)
      &middot; {{ s.position_count }} positions</p>
-  <p class="empty">Cash: not available yet.</p>
+  {% if s.cash is not none %}
+  <p>Cash: {{ s.cash }} {{ s.currency }}
+     <span class="empty">(derived: total value {{ s.total_value }} from the value history point of {{ s.total_value_date }}, minus the positions value; not an IG field)</span></p>
+  {% else %}
+  <p class="empty">Cash: not available (no value history was captured with this snapshot).</p>
+  {% endif %}
 </div>
 <div class="card">
   <table>

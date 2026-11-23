@@ -1,7 +1,7 @@
 """Pydantic models of the IG payloads observed in docs/ig_endpoints.md. Field names mirror IG's."""
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, field_validator, model_validator
@@ -66,6 +66,23 @@ class AssetsPage(BaseModel):
         if any(a.updatedAt.tzinfo is None for a in self.assets):
             raise ValueError("updatedAt without timezone")
         return self
+
+
+class ValuePoint(BaseModel):
+    pointInTime: date
+    value: Decimal
+
+
+class ValueHistory(BaseModel):
+    currency: str
+    totalValueSnapshots: list[ValuePoint]
+
+    @field_validator("currency")
+    @classmethod
+    def only_eur(cls, v: str) -> str:
+        if v != CURRENCY:
+            raise ValueError(f"unsupported currency {v!r}, only {CURRENCY} is handled")
+        return v
 
 
 class InstrumentDetails(BaseModel):

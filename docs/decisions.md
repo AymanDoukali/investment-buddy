@@ -30,11 +30,13 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 
 ## 2026-11-24 — Increment 2: snapshot schema and parsing
 
-- Scope: positions, instruments and ISIN only. The cash-flow ledger (orders, transactions, dividends, deposits) is deferred to an increment 2b, and cash to a later look (the owner says it is shown on the portfolio page, which loads the positions and the value history).
+- Scope: positions, instruments, ISIN and derived cash (see below). The cash-flow ledger (orders, transactions, dividends, deposits) is deferred to an increment 2b.
 - SQLite through the standard `sqlite3` module, no ORM and no migration tool; schema version in `PRAGMA user_version`. Decimals are stored as TEXT because SQLite numerics are floats (CLAUDE.md 3.9).
 - Tables `instrument`, `snapshot`, `position`. Snapshots and positions are insert-only. `instrument` is reference data, completed later (ISIN, type).
 - A snapshot is the complete set of assets pages (page 0 to `totalPages - 1`), checked against `totalResults` and the summary value. An incomplete set is rejected and reported, never stored partially. The import is idempotent (digest of the source file hashes).
 - Only EUR is accepted: another currency fails validation instead of being stored as euros.
 - Fixtures are real captures anonymized: identifiers replaced, quantities and amounts multiplied by one common factor, summary recomputed, meta rewritten for 2 pages. The owner reviews them before commit.
 - `pydantic` declared as a direct dependency.
+- Cash added (decided 2026-11-24, schema v2): `snapshot.total_value` and `total_value_date` hold the last point of the value history captured within 60 seconds of the snapshot's first page (the platform requests it 0.5 to 1.8 s after). Cash = total value minus positions value, computed in Python on read, and shown as derived, not as an IG field. No paired history means no cash, never an estimate. The owner confirmed the figure matches the platform for one capture; the platform's two other cash figures (uninvested, available) are not understood yet.
+- Migration v1 to v2 adds the two nullable columns and only runs from the import button, never from a page load. A later import may fill a `total_value` that was NULL; no other column of an existing snapshot is ever updated.
 - Observed facts used: `totalProfitAndLossRatio` is a fraction (pnl / book cost), and the summary ratio is the sum of the P&L over the sum of the book costs (111 of 111 positions, checked locally).

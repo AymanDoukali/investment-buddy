@@ -4,14 +4,17 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from investment_buddy import captures
-from investment_buddy.models import Asset, AssetsPage, InstrumentDetails
+from investment_buddy.models import Asset, AssetsPage, InstrumentDetails, ValueHistory
 
 _ASSETS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/assets$")
 _DETAILS = re.compile(r"^/eu-investments-api-gateway/instruments/[^/]+/details$")
+_HISTORY = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/value/history$")
+# The platform requests the value history about a second after the first positions page (observed 0.5 to 1.8 s).
+PAIRING_WINDOW = timedelta(seconds=60)
 
 
 @dataclass
@@ -19,8 +22,10 @@ class Snapshot:
     captured_at_utc: str
     positions: list[Asset]
     summary: dict[str, Decimal]
-    sources: list[dict]  # [{file, sha256}]
-    digest: str = ""
+    sources: list[dict]  # [{role, file, sha256}]
+    digest: str = ""  # of the positions pages only, so that a later pairing does not change the identity
+    total_value: Decimal | None = None  # last point of the paired value history
+    total_value_date: str | None = None
 
 
 @dataclass
@@ -46,6 +51,7 @@ def _load(day: str, entry: dict, problems: list[str], model):
 def parse_captures() -> Parsed:
     out = Parsed()
     pages = []  # (captured_at_utc, file, sha256, AssetsPage), in capture order
+    histories = []  # (captured_at, file, sha256, ValueHistory)
     for day in sorted(captures.list_days()):
         for e in captures.read_index(day):
             if not e["file"] or e["host"] != "api.ig.com" or e["status"] != 200:
@@ -58,6 +64,10 @@ def parse_captures() -> Parsed:
                 details = _load(day, e, out.problems, InstrumentDetails)
                 if details:
                     out.details.append(details)
+            elif _HISTORY.match(e["path"]):
+                history = _load(day, e, out.problems, ValueHistory)
+                if history and history.totalValueSnapshots:
+                    histories.append((datetime.fromisoformat(e["captured_at_utc"]), e["file"], e["sha256"], history))
 
     group: list = []
     for item in pages:
@@ -72,14 +82,14 @@ def parse_captures() -> Parsed:
             out.problems.append(f"{item[1]}: page {number} without its predecessors, dropped")
             continue
         if len(group) == group[0][3].meta.totalPages:
-            _close(group, out)
+            _close(group, out, histories)
             group = []
     if group:
         out.problems.append(f"incomplete page set starting {group[0][0]}: dropped")
     return out
 
 
-def _close(group: list, out: Parsed) -> None:
+def _close(group: list, out: Parsed, histories: list) -> None:
     positions = [a for _, _, _, page in group for a in page.assets]
     first = group[0][3]
     problems = []
@@ -90,20 +100,25 @@ def _close(group: list, out: Parsed) -> None:
     if problems:
         out.problems.append(f"page set starting {group[0][0]}: {'; '.join(problems)}: dropped")
         return
-    sources = [{"file": f, "sha256": h} for _, f, h, _ in group]
-    out.snapshots.append(
-        Snapshot(
-            captured_at_utc=group[0][0],
-            positions=positions,
-            summary={
-                "positions_value": first.summary.currentValue.amount,
-                "total_pnl_amount": first.summary.totalProfitAndLossAmount.amount,
-                "total_pnl_ratio": first.summary.totalProfitAndLossRatio,
-            },
-            sources=sources,
-            digest=hashlib.sha256("".join(s["sha256"] for s in sources).encode()).hexdigest(),
-        )
+    sources = [{"role": "assets_page", "file": f, "sha256": h} for _, f, h, _ in group]
+    snapshot = Snapshot(
+        captured_at_utc=group[0][0],
+        positions=positions,
+        summary={
+            "positions_value": first.summary.currentValue.amount,
+            "total_pnl_amount": first.summary.totalProfitAndLossAmount.amount,
+            "total_pnl_ratio": first.summary.totalProfitAndLossRatio,
+        },
+        sources=sources,
+        digest=hashlib.sha256("".join(s["sha256"] for s in sources).encode()).hexdigest(),
     )
+    at = datetime.fromisoformat(group[0][0])
+    nearest = min(histories, key=lambda h: abs(h[0] - at), default=None)
+    if nearest and abs(nearest[0] - at) <= PAIRING_WINDOW:
+        last = max(nearest[3].totalValueSnapshots, key=lambda p: p.pointInTime)
+        snapshot.total_value, snapshot.total_value_date = last.value, last.pointInTime.isoformat()
+        snapshot.sources.append({"role": "value_history", "file": nearest[1], "sha256": nearest[2]})
+    out.snapshots.append(snapshot)
 
 
 def to_utc_text(dt) -> str:

@@ -53,13 +53,16 @@ def _pct(ratio: str) -> str:
 
 @app.get("/portfolio")
 def portfolio(request: Request):
-    data = None
-    if db.DB_PATH.exists():  # a page load never creates the database
-        conn = db.connect()
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
-            data = db.latest_snapshot(conn)
-        finally:
-            conn.close()
+            conn = db.connect(migrate=False)
+            try:
+                data = db.latest_snapshot(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
     if data:
         snap = data["snapshot"]
         taken = datetime.fromisoformat(snap["captured_at_utc"])
@@ -69,7 +72,8 @@ def portfolio(request: Request):
             p["price_date"] = priced.strftime("%Y-%m-%d")
             p["price_age_days"] = (taken.date() - priced.date()).days
         snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data})
+        snap["cash"] = db.cash(snap)
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error})
 
 
 @app.post("/raw-data/import")

@@ -1,11 +1,12 @@
 import json
 import re
+import sqlite3
 from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
-from conftest import FIXTURES, drop_page
+from conftest import FIXTURES, HISTORY_PATH, drop_capture, write_capture
 from investment_buddy import db
 from investment_buddy.models import AssetsPage
 from investment_buddy.parsing import parse_captures
@@ -23,9 +24,42 @@ def test_full_precision_survives_to_the_database(snapshots_dir, tmp_path):
 
 
 def test_incomplete_page_set_is_rejected_and_reported(snapshots_dir):
-    drop_page(snapshots_dir, "p1.json")
+    drop_capture(snapshots_dir, "p1.json")
     parsed = parse_captures()
     assert parsed.snapshots == [] and any("incomplete" in p for p in parsed.problems)
+
+
+def test_cash_is_the_paired_history_value_minus_the_positions(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.import_captures(conn)
+    snap = db.latest_snapshot(conn)["snapshot"]
+    assert db.cash(snap) == Decimal("100.00")  # the fixture history is built for exactly this
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", snap["total_value_date"])
+
+
+def test_history_outside_the_pairing_window_gives_no_cash(snapshots_dir, tmp_path):
+    drop_capture(snapshots_dir, "h.json")
+    write_capture(snapshots_dir / "2026-01-01", "h_late.json", (FIXTURES / "value_history.json").read_bytes(),
+                  HISTORY_PATH, "10:05:00")  # 5 minutes after page 0
+    conn = db.connect(tmp_path / "t.db")
+    db.import_captures(conn)
+    assert db.cash(db.latest_snapshot(conn)["snapshot"]) is None
+
+
+def test_a_v1_database_is_migrated_and_its_missing_total_is_filled(snapshots_dir, tmp_path):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)  # build a v1 database: the v2 schema without the two new columns
+    old.executescript(db.SCHEMA.replace(",\n  total_value TEXT,\n  total_value_date TEXT", ""))
+    old.execute("PRAGMA user_version = 1")
+    old.close()
+    drop_capture(snapshots_dir, "h.json")
+    conn = db.connect(path)  # migrates to v2
+    db.import_captures(conn)  # snapshot stored without any total
+    assert db.cash(db.latest_snapshot(conn)["snapshot"]) is None
+    write_capture(snapshots_dir / "2026-01-01", "h2.json", (FIXTURES / "value_history.json").read_bytes(), HISTORY_PATH, "10:00:01.8")
+    db.import_captures(conn)  # same snapshot, history now available: the unknown total is filled
+    assert db.cash(db.latest_snapshot(conn)["snapshot"]) == Decimal("100.00")
+    assert conn.execute("SELECT COUNT(*) FROM snapshot").fetchone()[0] == 1
 
 
 def test_importing_twice_creates_one_snapshot(snapshots_dir, tmp_path):

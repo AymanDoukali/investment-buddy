@@ -1,0 +1,191 @@
+{
+ "currency": "EUR",
+ "totalValueSnapshots": [
+  {
+   "pointInTime": "2026-10-24",
+   "value": 497.08,
+   "changeAmount": 0,
+   "changeRatio": 0.0
+  },
+  {
+   "pointInTime": "2026-10-25",
+   "value": 497.08,
+   "changeAmount": 0,
+   "changeRatio": 0.0
+  },
+  {
+   "pointInTime": "2026-10-26",
+   "value": 505.65,
+   "changeAmount": 8.56,
+   "changeRatio": 0.0172238
+  },
+  {
+   "pointInTime": "2026-10-27",
+   "value": 517.29,
+   "changeAmount": 20.21,
+   "changeRatio": 0.0406486
+  },
+  {
+   "pointInTime": "2026-10-28",
+   "value": 524.27,
+   "changeAmount": 27.18,
+   "changeRatio": 0.054687373
+  },
+  {
+   "pointInTime": "2026-10-29",
+   "value": 512.49,
+   "changeAmount": 15.41,
+   "changeRatio": 0.030999618
+  },
+  {
+   "pointInTime": "2026-10-30",
+   "value": 498.78,
+   "changeAmount": 1.69,
+   "changeRatio": 0.003407731
+  },
+  {
+   "pointInTime": "2026-10-31",
+   "value": 498.78,
+   "changeAmount": 1.69,
+   "changeRatio": 0.003407731
+  },
+  {
+   "pointInTime": "2026-11-01",
+   "value": 498.78,
+   "changeAmount": 1.69,
+   "changeRatio": 0.003407731
+  },
+  {
+   "pointInTime": "2026-11-02",
+   "value": 486.76,
+   "changeAmount": -10.32,
+   "changeRatio": -0.02077106
+  },
+  {
+   "pointInTime": "2026-11-03",
+   "value": 494.23,
+   "changeAmount": -2.86,
+   "changeRatio": -0.0057475273
+  },
+  {
+   "pointInTime": "2026-11-04",
+   "value": 480.86,
+   "changeAmount": -16.22,
+   "changeRatio": -0.0326364
+  },
+  {
+   "pointInTime": "2026-11-05",
+   "value": 437.15,
+   "changeAmount": -59.93,
+   "changeRatio": -0.12056391
+  },
+  {
+   "pointInTime": "2026-11-06",
+   "value": 452.37,
+   "changeAmount": -44.72,
+   "changeRatio": -0.089956045
+  },
+  {
+   "pointInTime": "2026-11-07",
+   "value": 452.37,
+   "changeAmount": -44.72,
+   "changeRatio": -0.089956045
+  },
+  {
+   "pointInTime": "2026-11-08",
+   "value": 452.37,
+   "changeAmount": -44.72,
+   "changeRatio": -0.089956045
+  },
+  {
+   "pointInTime": "2026-11-09",
+   "value": 469.24,
+   "changeAmount": -27.85,
+   "changeRatio": -0.05602363
+  },
+  {
+   "pointInTime": "2026-11-10",
+   "value": 493.20,
+   "changeAmount": -3.89,
+   "changeRatio": -0.007816315
+  },
+  {
+   "pointInTime": "2026-11-11",
+   "value": 515.89,
+   "changeAmount": 18.81,
+   "changeRatio": 0.03783118
+  },
+  {
+   "pointInTime": "2026-11-12",
+   "value": 508.84,
+   "changeAmount": 11.76,
+   "changeRatio": 0.023655556
+  },
+  {
+   "pointInTime": "2026-11-13",
+   "value": 500.79,
+   "changeAmount": 3.70,
+   "changeRatio": 0.0074487096
+  },
+  {
+   "pointInTime": "2026-11-14",
+   "value": 500.79,
+   "changeAmount": 3.70,
+   "changeRatio": 0.0074487096
+  },
+  {
+   "pointInTime": "2026-11-15",
+   "value": 500.79,
+   "changeAmount": 3.70,
+   "changeRatio": 0.0074487096
+  },
+  {
+   "pointInTime": "2026-11-16",
+   "value": 482.63,
+   "changeAmount": -14.45,
+   "changeRatio": -0.029078411
+  },
+  {
+   "pointInTime": "2026-11-17",
+   "value": 478.68,
+   "changeAmount": -18.41,
+   "changeRatio": -0.037028886
+  },
+  {
+   "pointInTime": "2026-11-18",
+   "value": 477.91,
+   "changeAmount": -19.17,
+   "changeRatio": -0.03857444
+  },
+  {
+   "pointInTime": "2026-11-19",
+   "value": 467.36,
+   "changeAmount": -29.72,
+   "changeRatio": -0.05979092
+  },
+  {
+   "pointInTime": "2026-11-20",
+   "value": 434.99,
+   "changeAmount": -62.10,
+   "changeRatio": -0.1249242
+  },
+  {
+   "pointInTime": "2026-11-21",
+   "value": 434.99,
+   "changeAmount": -62.10,
+   "changeRatio": -0.1249242
+  },
+  {
+   "pointInTime": "2026-11-22",
+   "value": 434.99,
+   "changeAmount": -62.10,
+   "changeRatio": -0.1249242
+  },
+  {
+   "pointInTime": "2026-11-23",
+   "value": 474.55,
+   "changeAmount": -22.53,
+   "changeRatio": -0.045333553
+  }
+ ]
+}
