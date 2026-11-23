@@ -1,7 +1,7 @@
 # IG endpoints observed
 
-Source: one exploration session on 2026-11-23 (Edge, French platform, one account, 51 JSON responses, 17 distinct endpoints).
-Method: structure summary (keys and types), plus a format profile of the useful responses (number precision, string shapes) and boolean consistency checks. No monetary value was read.
+Source: two exploration sessions, 2026-11-23 (51 JSON responses) and 2026-11-24 (306), Edge, French platform, one account, 89 distinct paths (per-instrument paths counted separately).
+Method: structure summary (keys and types), plus a format profile of the useful responses (number precision, string shapes, enumerations) and boolean consistency checks. No monetary value was read.
 
 Legend: **Observed** = seen in the captures. **Hypothesis** = my interpretation, to confirm.
 Account and client identifiers in paths are written `{accountId}` and `{clientId}`. Never commit real values.
@@ -56,15 +56,74 @@ Hypothesis: `value` includes cash. The last point is greater than `summary.curre
 
 `GET api.ig.com/productapplicationsgateway/client/{clientId}/account/{accountId}/pendingrequirementswithstatus` returns `{pendingRequirements: [], accountStatusCode: string}`. Observed, no use for the portfolio so far.
 
+### 1.4 `GET .../instruments/{instrumentId}/details` — ISIN
+
+Observed on 2 instruments (both `STOCK`), prefix `/eu-investments-api-gateway`. The `{instrumentId}` is the UUID found in the positions.
+
+```
+{ instrumentType, instrumentId, name, isin, tickerCode, tradingViewSymbol,
+  tradegateRic, primaryRic, showAllWidgets, logoURL }
+```
+
+- `isin` matches the ISIN pattern (2 letters, 9 alphanumerics, 1 digit) on both. **This is the only place the ISIN was seen.**
+- `tickerCode` differs from `tradingViewSymbol` (shape `LETTERS:LETTERS+digits`). Hypothesis: `tradingViewSymbol` is `EXCHANGE:TICKER`, so it would give the exchange. Not confirmed.
+- `tradegateRic` and `primaryRic` have the shape `LETTERS.LETTERS`. Hypothesis: Reuters-style codes whose suffix identifies the venue. Not confirmed.
+- Only `STOCK` was seen. The value for an ETF was not observed.
+- The ISIN of an instrument does not change: fetch it once per instrument, only when the instrument is new.
+
+### 1.5 `GET .../instruments/{instrumentId}` and `GET .../accounts/{accountId}/assets/{instrumentId}`
+
+- `instruments/{id}`: `{instrumentData: {id, name, instrumentType}, marketSnapshotData: {bid, ask, lastTradedPrice, dailyChangeRatio}, documentData: {kid: {required, available}}}`. `bid`, `ask` and `lastTradedPrice` are **strings** here, unlike elsewhere.
+- `assets/{id}`: `{size, tradableSize, currentValue: {amount, currencyIsoCode}}`. `tradableSize` equals `size` on the 2 instruments observed. Hypothesis: it differs when part of the position is locked by a pending order.
+- `watchlist/instruments/{id}` returns `{inWatchlist: bool}`. Not needed.
+
+### 1.6 `GET .../prices/{instrumentId}` — live price
+
+`{currency, bid, ask, lastTraded, receivedAt, dailyChangeRatio}`. Observed: currency `EUR` on all 159 calls, 4 decimals, `receivedAt` has 13 digits (hypothesis: epoch in milliseconds). 36 distinct instruments were requested, 33 of them held, over 159 calls: the page polls. The positions endpoint already gives `lastPrice` and `updatedAt`, so this one is not needed for a snapshot.
+
+### 1.7 `GET .../orders/history?orderStatus=FILLED&pageNumber=N&pageSize=20` — executed orders
+
+Observed: paginated, `meta` as for positions. **338 filled orders over 17 pages, but only 5 pages (100 orders) were fetched in this session.** A full history needs all pages, once.
+
+```
+orders: [ {orderId, orderReference, createdAt, status, direction, orderType,
+           instrumentId, instrumentName, instrumentLogoURL, size, cashAmount, limitPrice?} ]
+```
+
+- `direction`: `BUY` or `SELL`. `status`: `FILLED` (the only one requested). `orderType`: `MARKET` or `LIMIT`. `limitPrice` is present only on `LIMIT` orders (integer or float).
+- `size`: up to 10 decimals. `cashAmount`: 2 decimals. There is **no execution-price field**. Hypothesis: price = `cashAmount / size`. Whether `cashAmount` includes fees is unknown.
+- `createdAt` has no fractional seconds. It is the order creation time, not necessarily the execution time.
+- `GET .../orders` (no `/history`) returned an empty list: no pending order at capture time.
+
+### 1.8 `GET .../transactions?startDate=...&endDate=...` — cash ledger
+
+Observed: one call from `2025-08-01T00:00:00.000Z` to the capture day. `meta: {limit: 1000, results: 400, resultsIncomplete: false}`, so the whole period was returned. Newest first, all `EUR`, 2 decimals.
+
+```
+transactions: [ {classification, category, referenceId, bookingDate, valueDate, type, delta: {amount, currency}, instrument?: {name}} ]
+```
+
+| `category` | `type` | Count | Notes |
+|---|---|---|---|
+| `TRANSACTION` | `ORDER_EXECUTION` | 338 | Same number as filled orders. No instrument field. |
+| `MISCELLANEOUS` | `VIRTUAL_CASH_INCREASE` | 18 | No instrument, `delta` always positive. **Hypothesis: deposits. Not confirmed.** |
+| `DIVIDEND` | `CASH_DIVIDEND` | 41 | Has `instrument.name` (name only, no ticker or id). `delta` positive. |
+| `DIVIDEND` | `DIVIDEND_OPTION` | 2 | |
+| `DIVIDEND` | `CAPITAL_DISTRIBUTION` | 1 | |
+
+- `classification` is `CashTransaction` on all 400.
+- No withdrawal or fee type appeared in this period. Hypothesis: none occurred. Other types may exist outside it.
+- `referenceId` is unique but **matches neither `orderId` nor `orderReference`** of the 100 fetched orders. To link a transaction to an order, the only candidates are the booking date and the amount. Not needed for now.
+- `valueDate` has two shapes (with and without fractional seconds).
+- Dividends are identified by the instrument **name** only, so they must be matched to a position by name.
+
 ## 2. Not observed yet
 
-Needed by `CLAUDE.md` section 4 and absent from the session:
-- **Available cash** (liquidités). No endpoint observed. Hypothesis: it is on a page that was not visited.
-- **ISIN, exchange (place de cotation), instrument currency** if different from EUR. Only an opaque id, a ticker and euro amounts were seen.
-- **Transactions, dividends, fees.**
-- **Per-position detail pages.**
-
-A second exploration session on those pages is needed. Cash and the transaction history are the priority.
+- **Available cash.** No dedicated endpoint was seen, even though the session included the page that shows it. Hypothesis: the page computes it, for example from the total value (`value/history`, last point) minus the sum of the positions, or from the sum of all `delta` of the ledger. A comparison with the cash displayed on the platform is written to a local file for the owner to check.
+- **The `instrumentType` and `details` of an ETF** (only stocks were opened).
+- **An explicit exchange field.** Only the hints in 1.4.
+- **Orders other than FILLED** (cancelled, rejected) and the remaining 12 pages of filled orders.
+- **A transaction type for withdrawals or fees.**
 
 ## 3. Authentication-related observations
 
@@ -76,6 +135,8 @@ A second exploration session on those pages is needed. Cash and the transaction 
 ## 4. Ignored (third-party or marketing)
 
 Intercom (messenger), OneTrust (cookie consent, geolocation, consent receipts), Optimizely (feature flags), Yahoo pixel config, and two IG content-management carousels (`www.ig.com/graphql/execute.json/frInvestments/fr_inspirationalCarousel...`). None carries portfolio data.
+
+Also seen on the instrument pages: about 30 distinct paths on `widgetlib.trkd-hs.com/inno-data-api_IG/...` (company profile, basic quotes with dividend fields, shareholders, sustainability scores, exchange list, UI translations), authorized by `api.ig.com/eu-investments-api-gateway/inno-data-api/auth/token` (body not stored). It is a third-party market-data widget library embedded by IG. Observation only: using it as a data source is a later decision, and it is not IG's portfolio API.
 
 ## 5. Stability
 
