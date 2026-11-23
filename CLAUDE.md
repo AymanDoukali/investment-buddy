@@ -26,7 +26,7 @@ Ne pas les remettre en question sans élément nouveau.
 - Pas de backtest pour l'instant (pas d'accès aux fondamentaux historiques).
 - Pas d'exécution automatique d'ordres.
 - Les snapshots IG sont la source de vérité du portefeuille (positions, quantités, valorisation, liquidités) et la base du suivi du prix de chaque position en euros.
-- Stack : Python, uv + venv, Streamlit pour l'UI (pas de FastAPI au MVP), SQLite, Parquet pour le cache de données de marché (DuckDB optionnel), Pydantic, Plotly, Playwright pour IG.
+- Stack : Python, uv + venv, FastAPI + Jinja2 + HTMX pour l'UI (Streamlit abandonné le 2026-11-23, voir `docs/decisions.md`), SQLite, Parquet pour le cache de données de marché (DuckDB optionnel), Pydantic, Plotly, Playwright pour IG.
 - Indicateurs techniques codés à la main (pas de TA-Lib ni pandas-ta).
 - Pas de Docker au MVP. Automatisation via le Planificateur de tâches Windows : les commandes proposées doivent fonctionner sous Windows (PowerShell).
 - LLM via les interfaces web, sans automatisation de ces interfaces. Le copier-coller est un adaptateur derrière un contrat stable : Research Pack en entrée, schéma Pydantic en sortie.
@@ -83,8 +83,10 @@ Après TOUTE modification de fichiers, terminer la réponse par les commandes à
 
 ```
 git add <fichier1> <fichier2> ...
-git commit -m "<message court et descriptif>"
+git commit -m "<short descriptive message, in English>"
 ```
+
+- Les messages de commit sont en anglais.
 
 - Ne jamais exécuter toi-même `git add`, `git commit` ou `git push`.
 - Lister les fichiers explicitement, pas de `git add .`.
@@ -92,14 +94,14 @@ git commit -m "<message court et descriptif>"
 
 ### 3.7 UI incrémentale dès le départ
 
-- Une app Streamlit existe dès le premier incrément, même presque vide.
+- Une app web (FastAPI) existe dès le premier incrément, même presque vide. Playwright ne tourne jamais dans le processus du serveur : il est lancé dans un sous-processus.
 - Chaque incrément ajoute ou modifie quelque chose de visible, pour que je teste directement dans l'UI.
 - Tout run réel lancé depuis l'UI passe par un bouton que je clique moi-même, jamais au chargement d'une page.
 - États vides et erreurs affichés clairement : pas de page blanche, pas d'exception brute.
 
 ### 3.8 Sécurité et confidentialité
 
-- Ne jamais stocker mon mot de passe IG. Je me connecte moi-même (2FA compris) dans le navigateur piloté par Playwright ; un profil persistant conserve la session.
+- Connexion IG (décision du 2026-11-23, remplace « ne jamais stocker mon mot de passe ») : `IG_EMAIL` et `IG_PASSWORD` peuvent être lus depuis `.env` (exclu de git) pour remplir le formulaire de connexion dans Playwright. Jamais loggés, jamais écrits dans les captures, jamais envoyés ailleurs. Une seule tentative par run, aucun réessai automatique. La 2FA reste manuelle (aucun secret TOTP stocké) ; un profil persistant dédié (`data/browser_profile/`, navigateur Edge) conserve la session. Les sélecteurs du formulaire viennent d'une observation réelle, jamais d'une supposition.
 - Ne jamais logger ni écrire cookies, tokens ou en-têtes d'authentification.
 - Exclus de git (`.gitignore`) : profil navigateur, base SQLite, payloads bruts, fichiers Parquet, `.env`, logs, fichiers HAR.
 - Aucun envoi automatique de mes données vers un service externe.
@@ -114,6 +116,7 @@ git commit -m "<message court et descriptif>"
 ### 3.10 Communication
 
 - Répondre en français.
+- Tout ce qui est écrit dans le repo à partir du 2026-11-23 est en anglais : noms de fichiers et dossiers, identifiants, textes de l'UI, nouveaux documents, commentaires. Seul ce qui était déjà rédigé en français avant cette date reste en français.
 - Compte rendu de fin d'incrément, dans cet ordre : ce qui a été fait ; décisions à valider ; petits problèmes réglés ; comment tester dans l'UI ; commandes git.
 
 ## 4. Phase 1 : extraction des données IG
@@ -126,7 +129,7 @@ Contexte vérifié :
 
 Approche prévue (à confirmer avec moi après l'exploration) :
 
-- Playwright avec profil persistant ; je me connecte manuellement ; le script ouvre les pages utiles et capture les réponses JSON reçues par le navigateur (`page.on("response")`).
+- Playwright (Edge, `channel="msedge"`) avec profil persistant, mode visible d'abord puis `--headless` une fois validé ; connexion manuelle pour l'incrément 1, connexion automatique depuis `.env` à l'incrément 1b (voir 3.8) ; le script ouvre les pages utiles et capture les réponses JSON reçues par le navigateur (`page.on("response")`).
 - Rejouer les requêtes directement en Python (httpx) seulement si l'interception ne suffit pas, et après ma validation.
 - Fréquence basse : pas de requêtes répétées vers IG.
 
