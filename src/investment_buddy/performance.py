@@ -152,14 +152,23 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
     gain = value - invested
     dividends = Decimal(conn.execute("SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) FROM ledger_entry WHERE category = ?",
                                      (config.get().ledger.dividend_category,)).fetchone()[0]).quantize(Decimal("0.01"))
+    # The comparison is made on one date: the reference prices stop at the last closed day, so the portfolio is read at that date too.
+    last_bar = conn.execute("SELECT MIN(m) FROM (SELECT MAX(bar_date) AS m FROM benchmark_bar GROUP BY instrument_id)").fetchone()[0]
+    ref_series = [(d, v) for d, v in series if d <= date.fromisoformat(last_bar)] if last_bar else series
+    ref_series = ref_series or series
+    ref_end, ref_value = ref_series[-1]
+    ref_flows = [(d, a) for d, a in flows if d <= ref_end]
+    ref_gain = ref_value - sum((a for _, a in ref_flows), ZERO)
+    ref = {"end": ref_end, "value": ref_value, "gain": ref_gain, "gain_after_tax": ref_gain - tax["due_if_sold"],
+           "twr": twr(ref_series, ref_flows), "xirr": xirr(ref_flows, ref_end, ref_value)}
     return {
-        "has_data": True, "end": end, "value": value, "first_point": series[0][0], "points": len(series),
+        "has_data": True, "end": end, "ref": ref, "value": value, "first_point": series[0][0], "points": len(series),
         "span_days": (end - flows[0][0]).days if flows else 0, "first_flow": flows[0][0] if flows else None,
         "invested": invested, "totals": totals, "gain": gain, "gain_ratio": gain / invested if invested else None,
         "gain_after_tax": gain - tax["due_if_sold"], "dividends": dividends,
         "unexplained": gain - tax["realized"] - tax["unrealized"] - dividends, "transaction_tax": cv["fee_total"],
         "twr": twr(series, flows), "xirr": xirr(flows, end, value), "tax": tax,
         "gaps": (end - series[0][0]).days + 1 - len(series),
-        "shadows": [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, flows, [d for d, _ in series], end))],
+        "shadows": [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, ref_flows, [d for d, _ in ref_series], ref_end))],
         "shadow_cost": config.get().benchmark.shadow_cost_rate,
     }
