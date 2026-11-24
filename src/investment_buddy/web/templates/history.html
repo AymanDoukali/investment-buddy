@@ -13,7 +13,7 @@
   <div class="toolbar">
     <label for="position-select">Instrument <select id="position-select"></select></label>
   </div>
-  <div id="price-chart" class="empty"></div>
+  <div id="price-chart" class="chart" role="img" aria-label="Price of the selected position with its average cost and quantity"></div>
   <details>
     <summary>How to read this chart</summary>
     <p class="note">The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot
@@ -36,7 +36,8 @@
   {% endif %}
 </div>
 <script id="history-data" type="application/json">{{ data|tojson }}</script>
-<script src="/static/plotly.min.js"></script>
+<script src="/static/echarts.min.js"></script>
+<script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>
 <script src="/static/history.js?v={{ static_v('history.js') }}"></script>
 {% endif %}
 {% endblock %}

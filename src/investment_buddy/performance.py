@@ -171,7 +171,7 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
     shadows = [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, ref_flows, [d for d, _ in ref_series], ref_end))]
     return {
         "chart": {"shadows": [{"symbol": s["symbol"], "chart": s.get("chart", [])} for s in shadows], "portfolio": [{"t": d.isoformat(), "y": float(v)} for d, v in series], "money_in": steps,
-                  "height": config.get().history.chart_height_px, "colors": config.get().history.colors.model_dump(),
+                  "height": config.get().history.chart_height_px, "colors": config.get().history.palette(),
                   "currency": config.get().general.currency},
         "has_data": True, "end": end, "ref": ref, "value": value, "first_point": series[0][0], "points": len(series),
         "span_days": (end - flows[0][0]).days if flows else 0, "first_flow": flows[0][0] if flows else None,

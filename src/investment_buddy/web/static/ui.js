@@ -1,7 +1,7 @@
 // Small helpers for every page: the menu on narrow screens, numeric columns, sortable and filterable tables.
 // Nothing here changes a value: it only reorders, hides or aligns what the server rendered.
 (() => {
-  const nav = document.querySelector('nav');
+  const nav = document.querySelector('nav.side');
   const toggle = nav && nav.querySelector('.nav-toggle');
   const closeMenu = () => { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); };
   if (toggle) {
@@ -11,7 +11,21 @@
     });
   }
 
-  const numeric = /^(n\/a|[+\-−]?\d[\d.,]*(\s?%)?)$/;
+  // Light / dark: the choice is kept in this browser. The charts redraw on the `themechange` event.
+  const themeButton = document.querySelector('.theme-toggle');
+  const showTheme = () => { themeButton.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
+  if (themeButton) {
+    showTheme();
+    themeButton.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('theme', next);
+      showTheme();
+      document.dispatchEvent(new CustomEvent('themechange'));
+    });
+  }
+
+  const numeric =/^(n\/a|[+\-−]?\d[\d.,]*(\s?%)?)$/;
   const text = (cell) => (cell.dataset.v !== undefined ? cell.dataset.v : cell.textContent).trim();
   const value = (t) => parseFloat(t.replace('−', '-').replace(/[^\d.+\-]/g, ''));
 

@@ -81,21 +81,41 @@ redaction: # case-insensitive patterns, applied to every captured URL
   auth_url_pattern: login|auth|token|session # bodies of matching URLs are never stored
   sensitive_param_pattern: token|key|auth|session|sig|secret|password|jwt # values of matching query parameters are masked
 
-history: # the History page
+history: # the charts (Portfolio, History, Performance)
   chart_height_px: 420
-  colors:
-    ig_daily: "#7a8aa5" # IG's daily total value (source: value/history)
-    snapshots: "#14213d" # total value at each of our snapshots
-    deposits: "#fca311" # cumulative deposits, as classified by the owner
-    price: "#14213d"
-    average_price: "#9a6b00" # IG average purchase price (dashed): it leaves out the transaction tax
-    average_cost: "#fca311" # average cost rebuilt from the orders, tax included (step line)
-    quantity: "#7a8aa5" # quantity held (step line, right axis)
-    portfolio: "#14213d" # Performance chart: the portfolio (IG daily value)
-    shadow_1: "#2a9d8f" # the first reference ETF of `benchmark.instrument_ids`
-    shadow_2: "#8d5fd3" # the second one
-    buy: "#2a9d8f"
-    sell: "#c1121f"
+  heatmap_cap_pct: 10 # a position at +10 % or more (or -10 % or less) gets the full gain (loss) colour
+  colors: # light theme. Series: blue, orange, aqua, violet, in this order, validated for colour-blind readers
+    ig_daily: "#2a78d6" # IG's daily total value (source: value/history)
+    snapshots: "#1baf7a" # total value at each of our snapshots
+    deposits: "#eb6834" # cumulative deposits, as classified by the owner
+    price: "#2a78d6"
+    average_price: "#eb6834" # IG average purchase price (dashed): it leaves out the transaction tax
+    average_cost: "#6250d6" # average cost rebuilt from the orders, tax included (step line)
+    quantity: "#8794a6" # quantity held (step area, lower panel)
+    portfolio: "#2a78d6" # Performance chart: the portfolio (IG daily value)
+    shadow_1: "#1baf7a" # the first reference ETF of `benchmark.instrument_ids`
+    shadow_2: "#6250d6" # the second one
+    buy: "#1baf7a" # upward triangle
+    sell: "#e34948" # downward triangle
+    gain: "#12805c" # heatmap: the colour of a gain, a loss, and the neutral tile at 0 %
+    loss: "#c4302b"
+    neutral: "#e3e8ef"
+  colors_dark: # the same roles for the dark theme (own steps, validated against the dark surface)
+    ig_daily: "#3987e5"
+    snapshots: "#199e70"
+    deposits: "#d95926"
+    price: "#3987e5"
+    average_price: "#d95926"
+    average_cost: "#9085e9"
+    quantity: "#7b8798"
+    portfolio: "#3987e5"
+    shadow_1: "#199e70"
+    shadow_2: "#9085e9"
+    buy: "#199e70"
+    sell: "#e66767"
+    gain: "#16915f"
+    loss: "#d1453b"
+    neutral: "#2b3650"
 
 costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
   pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)

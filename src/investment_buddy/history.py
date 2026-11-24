@@ -1,4 +1,4 @@
-"""Series for the History page. Display only: values become floats for plotting, nothing is computed from them.
+"""Series for the charts of the History and Portfolio pages. Display only: values become floats for plotting, nothing is computed from them.
 
 A price or a total is dated by the instant of its snapshot. A day without snapshot is a gap: the line is broken
 there and the day is listed, never interpolated (CLAUDE.md 3.9). Days are calendar days in the machine's timezone.
@@ -16,7 +16,7 @@ def _local(iso: str, tz=None) -> datetime:
 
 
 def _x(iso: str, tz=None) -> str:
-    """Local wall-clock text, the form Plotly's date axis reads without a timezone suffix."""
+    """Local wall-clock text, the form the charts' time axis reads without a timezone suffix."""
     return _local(iso, tz).strftime("%Y-%m-%d %H:%M:%S")
 
 
@@ -136,5 +136,5 @@ def history_data(conn: sqlite3.Connection, tz=None) -> dict:
         "has_data": len(timestamps) >= 2 or len(total["ig_daily"]) >= 2 or bool(positions["instruments"]),
         "currency": config.get().general.currency,
         "height": cfg.chart_height_px,
-        "colors": cfg.colors.model_dump(),
+        "colors": cfg.palette(),
     }

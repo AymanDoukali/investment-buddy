@@ -75,7 +75,7 @@ def portfolio(request: Request):
                 if data:
                     cfg = config.get().history
                     chart = {"total": history.total_value_series(conn), "currency": config.get().general.currency,
-                             "height": cfg.chart_height_px, "colors": cfg.colors.model_dump()}
+                             "height": cfg.chart_height_px, "colors": cfg.palette(), "cap": cfg.heatmap_cap_pct, "heat": []}
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:
@@ -88,6 +88,10 @@ def portfolio(request: Request):
             p["position_updated"] = p["position_updated_at_utc"][:10]
         snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
         snap["cash"] = db.cash(snap)
+        if chart:  # one tile per position: size = value, colour = P&L %. Amounts stay IG's text, floats only size and colour the tiles.
+            chart["heat"] = [{"ticker": p["ticker_code"], "name": p["name"], "isin": p["isin"], "quantity": str(p["quantity"]),
+                              "average_price": str(p["average_price"]), "last_price": str(p["last_price"]), "value": float(p["current_value"]),
+                              "value_text": str(p["current_value"]), "pnl": str(p["pnl_amount"]), "pct": float(p["pnl_pct"])} for p in data["positions"]]
     return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart})
 
 

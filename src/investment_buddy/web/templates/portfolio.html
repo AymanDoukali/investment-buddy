@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Portfolio · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, range_buttons %}
 <h1>Portfolio</h1>
 {% if error %}
 <p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
@@ -38,8 +38,11 @@
 
 {% if chart %}
 <div class="card">
-  <h2 class="card-title">Total value</h2>
-  <div id="total-chart" aria-label="Chart of the total value over time"></div>
+  <div class="card-head">
+    <h2 class="card-title">Total value</h2>
+    {{ range_buttons("total-range") }}
+  </div>
+  <div id="total-chart" class="chart" role="img" aria-label="Chart of the total value over time"></div>
   <p class="note">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
     snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.</p>
   {% if chart.total.unclassified_credits %}
@@ -47,58 +50,78 @@
     <a href="/cash-flows">Classify them</a>.</p>
   {% endif %}
 </div>
-<script id="history-data" type="application/json">{{ chart|tojson }}</script>
-<script src="/static/plotly.min.js"></script>
-<script src="/static/history.js?v={{ static_v('history.js') }}"></script>
 {% endif %}
 
-<div class="card">
-  <h2 class="card-title">Cash flows</h2>
-  {% if ledger %}
-  {% set c = ledger.credits.by_role %}
-  <dl class="kv">
-    <dt>Deposits, classified by you ({{ c.deposit.count }})</dt><dd>{{ c.deposit.total }} {{ currency }}</dd>
-    <dt>Other credits (bonus, small credits)</dt><dd>{{ c.other.total }} {{ currency }}</dd>
-    <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ ledger.dividends.total }} {{ currency }}</dd>
-  </dl>
-  {% if c.unclassified.count %}
-  <p class="error" style="margin-top: var(--s3)">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
-     incomplete: <a href="/cash-flows">classify them</a>.</p>
-  {% endif %}
-  <details>
-    <summary>Ledger details</summary>
-    <p class="note">Dividends by type: {% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %}.
-       Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
-       to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
-  </details>
-  {% else %}
-  <p class="empty">No transactions capture imported yet.</p>
-  {% endif %}
+<div class="split">
+  <div class="card">
+    <div class="card-head">
+      <h2 class="card-title">Positions</h2>
+      <div id="view-switch" class="btn-group small" role="group" aria-label="Positions view">
+        <button type="button" data-view="heatmap" aria-pressed="true">Heatmap</button>
+        <button type="button" class="off" data-view="table" aria-pressed="false">Table</button>
+      </div>
+    </div>
+    <div id="view-heatmap">
+      <div id="heatmap" class="chart" role="img" aria-label="Heatmap of the positions: tile size is the value, colour is the profit or loss in percent"></div>
+      <div class="heat-legend" aria-hidden="true"><span>Loss</span><span id="heat-ramp" class="ramp"></span><span>Gain</span>
+        <span class="size">Size = value · colour = P&amp;L % (full at ±{{ "%g"|format(chart.cap) if chart else "" }} %)</span></div>
+    </div>
+    <div id="view-table" hidden>
+      <div class="toolbar">
+        <label for="filter">Filter
+          <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
+        </label>
+        <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
+      </div>
+      <div class="table-wrap tall">
+        <table id="holdings" class="sortable sticky-first">
+          <thead><tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
+              <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
+          <tbody>
+          {% for p in data.positions %}
+          <tr>
+            <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
+            <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
+            <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
+            <td>{{ p.position_updated }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Cash flows</h2>
+    {% if ledger %}
+    {% set c = ledger.credits.by_role %}
+    <dl class="kv">
+      <dt>Deposits, classified by you ({{ c.deposit.count }})</dt><dd>{{ c.deposit.total }} {{ currency }}</dd>
+      <dt>Other credits (bonus, small credits)</dt><dd>{{ c.other.total }} {{ currency }}</dd>
+      <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ ledger.dividends.total }} {{ currency }}</dd>
+    </dl>
+    {% if c.unclassified.count %}
+    <p class="error" style="margin-top: var(--s3)">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
+       incomplete: <a href="/cash-flows">classify them</a>.</p>
+    {% endif %}
+    <details>
+      <summary>Ledger details</summary>
+      <p class="note">Dividends by type: {% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %}.
+         Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
+         to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
+    </details>
+    {% else %}
+    <p class="empty">No transactions capture imported yet.</p>
+    {% endif %}
+  </div>
 </div>
 
-<div class="card">
-  <div class="toolbar">
-    <label for="filter">Filter
-      <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
-    </label>
-    <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
-  </div>
-  <div class="table-wrap tall">
-    <table id="holdings" class="sortable sticky-first">
-      <thead><tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
-          <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
-      <tbody>
-      {% for p in data.positions %}
-      <tr>
-        <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
-        <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
-        <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
-        <td>{{ p.position_updated }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+{% if chart %}
+<script id="portfolio-data" type="application/json">{{ chart|tojson }}</script>
+<script src="/static/echarts.min.js"></script>
+<script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>
+<script src="/static/portfolio.js?v={{ static_v('portfolio.js') }}"></script>
+{% endif %}
 {% endif %}
 {% endblock %}

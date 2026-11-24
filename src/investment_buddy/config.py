@@ -156,11 +156,20 @@ class HistoryColors(BaseModel):
     shadow_2: str
     buy: str
     sell: str
+    gain: str  # heatmap tile at the cap, and the gain colour of the charts
+    loss: str
+    neutral: str  # heatmap tile at 0 %
 
 
 class History(BaseModel):
     chart_height_px: int
+    heatmap_cap_pct: float  # the P&L % at which a heatmap tile reaches its full colour
     colors: HistoryColors
+    colors_dark: HistoryColors
+
+    def palette(self) -> dict:
+        """Both themes, as the charts read them: the page picks one at draw time."""
+        return {"light": self.colors.model_dump(), "dark": self.colors_dark.model_dump()}
 
 
 class Costs(BaseModel):

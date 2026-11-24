@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Performance · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, range_buttons %}
 <h1>Performance</h1>
 {% if error %}
   <p class="card error">{{ error }}</p>
@@ -32,8 +32,11 @@
   </div>
 
   <div class="card">
-    <h2 class="card-title">Value over time</h2>
-    <div id="value-chart" aria-label="Chart of the portfolio value against the reference ETFs"></div>
+    <div class="card-head">
+      <h2 class="card-title">Value over time</h2>
+      {{ range_buttons("value-range") }}
+    </div>
+    <div id="value-chart" class="chart" role="img" aria-label="Chart of the portfolio value against the reference ETFs"></div>
     <p class="note">Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF,
       priced up to its last closed day. The dashed step is the money you put in.</p>
   </div>
@@ -97,7 +100,8 @@
     {% if t.no_cost %}<p class="error">IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.</p>{% endif %}
   </div>
   <script id="performance-data" type="application/json">{{ d.chart|tojson }}</script>
-  <script src="/static/plotly.min.js"></script>
+  <script src="/static/echarts.min.js"></script>
+  <script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>
   <script src="/static/performance.js?v={{ static_v('performance.js') }}"></script>
 {% endif %}
 {% endblock %}

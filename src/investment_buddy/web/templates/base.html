@@ -5,23 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <title>{% block title %}{% endblock %}Investment Buddy</title>
+  {# The theme is set before the first paint, so a dark page never flashes white. #}
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
   <link rel="stylesheet" href="/static/style.css?v={{ static_v('style.css') }}">
   <script src="/static/htmx.min.js"></script>
   <script src="/static/ui.js?v={{ static_v('ui.js') }}" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  {% set links = [("portfolio", "Portfolio"), ("history", "History"), ("performance", "Performance"), ("positions", "Positions"),
-                  ("orders", "Orders"), ("cash_flows", "Cash flows"), ("raw_data", "Raw data"), ("sync", "Sync")] %}
-  <nav aria-label="Main">
-    <span class="brand">Investment Buddy</span>
-    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
-    <div id="nav-links" class="nav-links">
-      {% for key, label in links %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% set groups = [("Overview", [("portfolio", "Portfolio"), ("performance", "Performance"), ("history", "History")]),
+                   ("Activity", [("positions", "Positions"), ("orders", "Orders"), ("cash_flows", "Cash flows")]),
+                   ("System", [("raw_data", "Raw data"), ("sync", "Sync")])] %}
+  <div class="shell">
+    <nav class="side" aria-label="Main">
+      <span class="brand">Investment Buddy</span>
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      <div id="nav-links" class="nav-links">
+        {% for heading, links in groups %}
+        <div class="nav-group">
+          <span class="nav-heading">{{ heading }}</span>
+          {% for key, label in links %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="nav-foot"><button type="button" class="theme-toggle" aria-label="Switch colour theme">Dark mode</button></div>
+    </nav>
+    <div class="content">
+      {% set a = alert() if page != 'sync' %}
+      {% if a %}<p class="alert" role="status"><a href="/sync">{{ a }}</a></p>{% endif %}
+      <main id="main">{% block content %}{% endblock %}</main>
     </div>
-  </nav>
-  {% set a = alert() if page != 'sync' %}
-  {% if a %}<p class="alert" role="status"><a href="/sync">{{ a }}</a></p>{% endif %}
-  <main id="main">{% block content %}{% endblock %}</main>
+  </div>
 </body>
 </html>
