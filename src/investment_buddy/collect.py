@@ -19,7 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from investment_buddy import config, db
-from investment_buddy.captures import DATA_DIR, PROFILE_DIR, SYNC_STATUS_FILE
+from investment_buddy.captures import COLLECT_DEBUG_FILE, DATA_DIR, PROFILE_DIR, SYNC_STATUS_FILE
 from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _TRANSACTIONS
 from investment_buddy.recorder import Recorder
 
@@ -47,7 +47,8 @@ def outcome(t: dict) -> tuple[str, str]:
     if t["session_dropped"]:
         issues.append("IG ended the session during the run")
     if not t["full_history_seen"]:
-        issues.append(f"the full value history ({_cfg.ig.value_history.full_range}) was not captured")
+        why = f": {t['range_error']}" if t.get("range_error") else ""
+        issues.append(f"the full value history ({_cfg.ig.value_history.full_range}) was not captured{why}")
     if not t["ledger_seen"]:
         issues.append("the transactions were not captured")
     if t["instruments_failed"]:
@@ -63,9 +64,10 @@ def _portfolio_complete(t: dict) -> bool:
     return bool(t["history_seen"] and t["total_pages"] is not None and set(range(t["total_pages"])) <= t["assets_pages"])
 
 
-def _clean(message: str) -> str:
-    """One line, query strings removed (they can carry tokens)."""
-    return re.sub(r"\?[^\s'\"]*", "?...", message.splitlines()[0])[:300]
+def _clean(message: str, lines: int = 1) -> str:
+    """The first `lines` lines on one line, query strings removed (they can carry tokens)."""
+    text = " | ".join(line.strip() for line in message.splitlines()[:lines] if line.strip())
+    return re.sub(r"\?[^\s'\"]*", "?...", text)[:400]
 
 
 def _write_status(status: dict) -> None:
@@ -129,10 +131,45 @@ def _login(page, email: str, password: str) -> bool:
 
 
 def _select_full_range(page) -> None:
-    """Clicks the label of the full range in the period selector (24H / 1S / 1M / MAX), as the owner does."""
-    vh = _cfg.ig.value_history
-    label = page.locator(vh.range_group).locator("label", has_text=re.compile(rf"^{re.escape(vh.full_range_label)}$"))
-    label.first.click(timeout=_cfg.collector.click_timeout_seconds * 1000)
+    """Selects the full range in the period selector (24H / 1S / 1M / MAX), as the owner does with the mouse.
+
+    A real click first. If the page refuses it (an element covering the label makes Playwright wait and give up),
+    the click event is sent to the label itself, which is what the page reacts to (the click log showed the label
+    as the target)."""
+    vh, timeout = _cfg.ig.value_history, _cfg.collector.click_timeout_seconds * 1000
+    label = page.locator(vh.range_group).locator("label", has_text=re.compile(rf"^{re.escape(vh.full_range_label)}$")).first
+    try:
+        label.click(timeout=timeout)
+    except PlaywrightError:
+        label.dispatch_event("click", timeout=timeout)
+
+
+# What to look at when the range could not be selected: the selector, its labels, and what lies on top of them.
+RANGE_DEBUG_JS = """() => {
+  const visible = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  const groups = [...document.querySelectorAll('[role=radiogroup]')].map((g) => ({
+    aria_label: g.getAttribute('aria-label'), text: (g.innerText || '').trim().slice(0, 60), visible: visible(g)}));
+  const labels = [...document.querySelectorAll('label')]
+    .filter((l) => /^(24H|1[SWMA]|3M|6M|MAX|YTD)$/.test((l.innerText || '').trim()))
+    .map((l) => {
+      const r = l.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return {text: l.innerText.trim(), visible: visible(l), box: [r.x, r.y, r.width, r.height].map(Math.round),
+              top_element: top ? top.tagName.toLowerCase() + '.' + String(top.className).slice(0, 70) : null,
+              top_is_the_label_or_a_child: top ? (l === top || l.contains(top)) : null};
+    });
+  return {path: location.pathname, viewport: [innerWidth, innerHeight], scroll_y: Math.round(scrollY), groups, labels};
+}"""
+
+
+def _dump_range_debug(page) -> None:
+    """Structure only (no value, no amount): written when the full range could not be captured."""
+    try:
+        info = page.evaluate(RANGE_DEBUG_JS)
+    except PlaywrightError as e:
+        info = {"error": _clean(str(e))}
+    COLLECT_DEBUG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    COLLECT_DEBUG_FILE.write_text(json.dumps({"at_utc": datetime.now(timezone.utc).isoformat(), **info}, indent=1), encoding="utf-8")
 
 
 def _instruments_with_isin() -> set[str]:
@@ -214,8 +251,10 @@ def browse(args, t: dict, report) -> None:
             try:
                 _select_full_range(page)
                 _wait_until(page, lambda: t["full_history_seen"], col.wait_timeout_seconds)
-            except PlaywrightError:  # control not found: the run goes on, flagged partial by the outcome
-                pass
+            except PlaywrightError as e:  # control not found: the run goes on, flagged partial by the outcome
+                t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
+            if not t["full_history_seen"]:
+                _dump_range_debug(page)
 
             report("transactions")
             _visit(page, pages.activity)
@@ -243,7 +282,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     args = parser.parse_args()
-    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": set(),
+    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
+         "assets_pages": set(),
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
          "instruments_failed": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),

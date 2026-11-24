@@ -25,6 +25,7 @@ def test_run_outcomes():
     assert _run(ledger_seen=False)[0] == "partial" and _run(instruments_failed=2)[0] == "partial"
     kind, message = _run(full_history_seen=False)
     assert kind == "partial" and "MAXIMUM" in message
+    assert "element intercepts" in _run(full_history_seen=False, range_error="TimeoutError: element intercepts pointer events")[1]
     kind, message = _run(ledger_seen=False, session_dropped=True)
     assert kind == "partial" and "ended the session" in message
 

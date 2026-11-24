@@ -35,6 +35,7 @@ class Paths(BaseModel):
     endpoints_summary: str
     sync_status: str
     sync_log: str
+    collect_debug: str
     explore_log: str
     explore_stop: str
     explore_clicks: str

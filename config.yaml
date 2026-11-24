@@ -15,6 +15,7 @@ paths:
   endpoints_summary: data/endpoints_summary.md
   sync_status: data/sync_status.json
   sync_log: data/sync.log
+  collect_debug: data/collect_debug.json   # structure of the page, written when the full range could not be selected
   explore_log: data/explore.log
   explore_stop: data/explore.stop     # its presence asks the exploration to stop
   explore_clicks: data/explore_clicks.jsonl   # what you click during an exploration: element type and label only

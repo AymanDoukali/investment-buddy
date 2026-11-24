@@ -14,8 +14,10 @@ SNAPSHOTS_DIR = _cfg.path("captures")
 PROFILE_DIR = _cfg.path("browser_profile")
 STOP_FILE = _cfg.path("explore_stop")
 LOG_FILE = _cfg.path("explore_log")
+CLICKS_FILE = _cfg.path("explore_clicks")
 SYNC_STATUS_FILE = _cfg.path("sync_status")
 SYNC_LOG_FILE = _cfg.path("sync_log")
+COLLECT_DEBUG_FILE = _cfg.path("collect_debug")
 
 # shortcut: name-based heuristics, they can miss a secret with an unusual name; review captures before sharing.
 _AUTH_URL = re.compile(_cfg.redaction.auth_url_pattern, re.I)
