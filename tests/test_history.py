@@ -52,6 +52,8 @@ def test_one_price_per_snapshot_and_the_latest_history_capture_wins(snapshots_di
     assert db.import_captures(conn)["history_new"] == 62  # 31 points in each of the 2 captures
     assert db.import_captures(conn)["history_new"] == 0  # replaying adds nothing
     series = history.price_series(conn)
-    assert len(series["instruments"]) == 3 and all(len(i["points"]) == 1 for i in series["instruments"])
+    priced = [i for i in series["instruments"] if i["points"]]  # the fixture orders add instruments without any snapshot
+    assert len(priced) == 3 and all(len(i["points"]) == 1 for i in priced) and len(series["instruments"]) == 8
+    assert all(i["steps"] and i["orders"] for i in series["instruments"] if not i["points"])  # still charted: cost and quantity
     ig = history.total_value_series(conn)["ig_daily"]
     assert len(ig) == 31 and ig[-1]["y"] == float(later["totalValueSnapshots"][-1]["value"])

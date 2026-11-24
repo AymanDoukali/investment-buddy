@@ -8,7 +8,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from investment_buddy import config, db
+from investment_buddy import config, costs, db
 
 
 def _local(iso: str, tz=None) -> datetime:
@@ -90,24 +90,50 @@ def price_series(conn: sqlite3.Connection, tz=None) -> dict:
                                                       "points": [], "latest_value": Decimal(0)})
         item["points"].append({"t": _x(r["captured_at_utc"], tz), "price": float(r["last_price"]), "avg": float(r["average_price"])})
         item["latest_value"] = Decimal(r["current_value"])  # rows are in time order: the last one is the latest
+    cv = costs.cost_view(conn)
+    for instrument_id in cv["events"]:  # sold-out instruments have orders but never a snapshot
+        by_id.setdefault(instrument_id, {"id": instrument_id, "label": cv["names"][instrument_id], "points": [],
+                                         "latest_value": Decimal(0)})
+    right_edge = _x(all_times[-1], tz) if all_times else None
+    for item in by_id.values():
+        item["steps"], item["orders"] = _position_steps(cv["events"].get(item["id"], []), right_edge, tz)
     instruments = sorted(by_id.values(), key=lambda i: i["label"])
     default = max(instruments, key=lambda i: i["latest_value"])["id"] if instruments else None
     for i in instruments:
         i["points"] = with_gaps(i["points"], snapshot_days)
         del i["latest_value"]
-    return {"instruments": instruments, "default": default}
+    return {"instruments": instruments, "default": default, "cost_warnings": cv["warnings"],
+            "quantity_check": _quantity_check(conn, cv)}
+
+
+def _position_steps(events: list[dict], right_edge: str | None, tz=None) -> tuple[list[dict], list[dict]]:
+    """Quantity and average cost after each order (step lines), and the orders as markers. Display floats."""
+    steps = [{"t": _x(e["at"], tz), "qty": float(e["qty"]), "avg": None if e["avg"] is None else float(e["avg"])} for e in events]
+    if steps and steps[-1]["qty"] > 0 and right_edge and right_edge > steps[-1]["t"]:
+        steps.append({**steps[-1], "t": right_edge})  # the level lasts up to the latest snapshot
+    orders = [{"t": _x(e["at"], tz), "side": e["side"], "size": float(e["size"]),
+               "unit": None if e["unit_paid"] is None else float(e["unit_paid"])} for e in events]
+    return steps, orders
+
+
+def _quantity_check(conn: sqlite3.Connection, cv: dict) -> dict | None:
+    snap = db.latest_snapshot(conn)
+    if snap is None:
+        return None
+    return costs.quantity_check(cv["events"], snap["positions"], snap["snapshot"]["captured_at_utc"])
 
 
 def history_data(conn: sqlite3.Connection, tz=None) -> dict:
     cfg = config.get().history
     timestamps = [r[0] for r in conn.execute("SELECT captured_at_utc FROM snapshot ORDER BY captured_at_utc")]
     total = total_value_series(conn, tz)
+    positions = price_series(conn, tz)
     return {
         "total": total,
-        "positions": price_series(conn, tz),
+        "positions": positions,
         "missing_days": missing_days(timestamps, tz),
         "snapshot_count": len(timestamps),
-        "has_data": len(timestamps) >= 2 or len(total["ig_daily"]) >= 2,
+        "has_data": len(timestamps) >= 2 or len(total["ig_daily"]) >= 2 or bool(positions["instruments"]),
         "currency": config.get().general.currency,
         "height": cfg.chart_height_px,
         "colors": cfg.colors.model_dump(),

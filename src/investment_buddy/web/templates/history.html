@@ -20,7 +20,14 @@
   <strong>Price of a position</strong>
   <select id="position-select"></select>
   <div id="price-chart" class="empty"></div>
-  <p class="empty">One point per snapshot, dated by the capture time (IG gives no price time). The dashed line is your average purchase price.</p>
+  <p class="empty">The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot
+    (for example a sold one) shows no price. The average cost and the quantity are rebuilt from your executed orders: a buy adds its quantity
+    and what you paid, tax included; a sale lowers the quantity at the current average. The dashed line is IG's own average price, which leaves
+    the transaction tax out. Triangles are the orders, at the price paid per unit.</p>
+  {% set q = data.positions.quantity_check %}
+  {% if q %}<p class="{{ '' if q.matching == q.positions else 'error' }}">Check: the rebuilt quantity equals IG's for
+    {{ q.matching }} of {{ q.positions }} positions at the latest snapshot{% if q.wrong %} (differs: {{ q.wrong|join(", ") }}){% endif %}.</p>{% endif %}
+  {% for w in data.positions.cost_warnings %}<p class="error">{{ w }}</p>{% endfor %}
 </div>
 <div class="card">
   <strong>Days without a snapshot</strong>

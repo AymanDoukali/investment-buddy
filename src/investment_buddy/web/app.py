@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, db, history
+from investment_buddy import captures, config, costs, db, history
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -93,12 +93,16 @@ def orders_page(request: Request, q: str = ""):
             conn = db.connect(migrate=False)
             try:
                 data = db.orders_view(conn, q)
+                data["costs"] = costs.cost_view(conn)
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:
             error = str(e)
     for r in (data or {"rows": []})["rows"]:
         r["when"] = r["created_at_utc"][:16].replace("T", " ")
+        f = data["costs"]["fees"][r["order_id"]]
+        r["fee"] = f["fee"]
+        r["fee_rate"] = f["fee"] / Decimal(r["cash_amount"]) if f["fee"] and Decimal(r["cash_amount"]) else None
     return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q})
 
 

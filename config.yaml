@@ -86,7 +86,17 @@ history: # the History page
     snapshots: "#14213d" # total value at each of our snapshots
     deposits: "#fca311" # cumulative deposits, as classified by the owner
     price: "#14213d"
-    average_price: "#fca311"
+    average_price: "#9a6b00" # IG average purchase price (dashed): it leaves out the transaction tax
+    average_cost: "#fca311" # average cost rebuilt from the orders, tax included (step line)
+    quantity: "#7a8aa5" # quantity held (step line, right axis)
+    buy: "#2a9d8f"
+    sell: "#c1121f"
+
+costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
+  pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)
+  pairing_after_days: 30 # a limit order can be filled weeks after its creation (observed: 16 days)
+  max_fee_rate: "0.01" # the tax is 0.19 % to 0.42 % of the order amount on the 338 orders; a larger gap is not paired
+  rounding_slack: "0.02" # amounts are rounded to the cent on both sides
 
 probe:
   settle_seconds: 6 # time the structure probe lets a page settle before reading it

@@ -147,11 +147,22 @@ class HistoryColors(BaseModel):
     deposits: str
     price: str
     average_price: str
+    average_cost: str
+    quantity: str
+    buy: str
+    sell: str
 
 
 class History(BaseModel):
     chart_height_px: int
     colors: HistoryColors
+
+
+class Costs(BaseModel):
+    pairing_before_seconds: int
+    pairing_after_days: int
+    max_fee_rate: Decimal
+    rounding_slack: Decimal
 
 
 class Probe(BaseModel):
@@ -183,6 +194,7 @@ class Config(BaseModel):
     ledger: Ledger
     redaction: Redaction
     history: History
+    costs: Costs
     probe: Probe
     schedule: Schedule
     web: Web

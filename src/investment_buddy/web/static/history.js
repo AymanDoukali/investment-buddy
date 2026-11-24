@@ -39,18 +39,37 @@
   const drawPrice = () => {
     const item = instruments.find((i) => i.id === select.value);
     const target = document.getElementById('price-chart');
-    if (!item || item.points.filter((p) => p.price !== null).length < 2) {
+    const priced = item ? item.points.filter((p) => p.price !== null) : [];
+    if (!item || (!priced.length && !item.steps.length)) {
       Plotly.purge(target);
-      target.textContent = 'At least 2 snapshots are needed to draw a price.';
+      target.textContent = 'No snapshot and no order for this instrument.';
       return;
     }
     target.textContent = '';
-    Plotly.newPlot(target, [
-      {name: 'Price', x: xs(item.points), y: ys(item.points, 'price'), mode: 'lines+markers',
-       line: {color: colors.price}, marker: {color: colors.price}, connectgaps: false},
-      {name: 'Average purchase price', x: xs(item.points), y: ys(item.points, 'avg'), mode: 'lines',
-       line: {color: colors.average_price, dash: 'dash'}, connectgaps: false},
-    ], layout(data.currency), options);
+    const traces = [];
+    // The price exists only where we have snapshots: without any, the chart keeps the average cost and the quantity.
+    if (priced.length) {
+      traces.push({name: 'Price', x: xs(item.points), y: ys(item.points, 'price'), mode: 'lines+markers',
+                   line: {color: colors.price}, marker: {color: colors.price}, connectgaps: false});
+      traces.push({name: 'Average price (IG, tax not included)', x: xs(item.points), y: ys(item.points, 'avg'), mode: 'lines',
+                   line: {color: colors.average_price, dash: 'dash'}, connectgaps: false});
+    }
+    if (item.steps.length) {
+      traces.push({name: 'Average cost (rebuilt, tax included)', x: xs(item.steps), y: ys(item.steps, 'avg'), mode: 'lines',
+                   line: {color: colors.average_cost, shape: 'hv', width: 3}, connectgaps: false});
+      traces.push({name: 'Quantity held', x: xs(item.steps), y: ys(item.steps, 'qty'), mode: 'lines', yaxis: 'y2',
+                   line: {color: colors.quantity, shape: 'hv'}, connectgaps: false});
+    }
+    for (const [side, symbol, color] of [['BUY', 'triangle-up', colors.buy], ['SELL', 'triangle-down', colors.sell]]) {
+      const orders = item.orders.filter((o) => o.side === side && o.unit !== null);
+      if (orders.length) {
+        traces.push({name: side === 'BUY' ? 'Buys (price paid)' : 'Sells (price received)', x: xs(orders), y: ys(orders, 'unit'),
+                     mode: 'markers', marker: {symbol, color, size: 9}, text: orders.map((o) => `${o.size} units`), hoverinfo: 'text+y'});
+      }
+    }
+    const base = layout(data.currency);
+    base.yaxis2 = {title: 'Quantity', overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero'};
+    Plotly.newPlot(target, traces, base, options);
   };
   select.value = data.positions.default;
   select.addEventListener('change', drawPrice);
