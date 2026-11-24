@@ -190,35 +190,6 @@ def _dump_range_debug(page) -> None:
     COLLECT_DEBUG_FILE.write_text(json.dumps({"at_utc": datetime.now(timezone.utc).isoformat(), **info}, indent=1), encoding="utf-8")
 
 
-CLICKED_JS = """(e) => {
-  const d = (n) => ({tag: n.tagName.toLowerCase(), role: n.getAttribute('role'), aria_label: n.getAttribute('aria-label'),
-                     id: n.id || null, class: String(n.className || '').slice(0, 80) || null, text: (n.innerText || '').trim().slice(0, 30)});
-  const chain = [];
-  for (let n = e, i = 0; n && i < 4; n = n.parentElement, i++) chain.push(d(n));
-  return chain;
-}"""
-
-
-CONTROLS_JS = """() => {
-  const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
-  return [...document.querySelectorAll('button, [role=button], [role=radio], [role=tab], [role=menuitem], label, [data-name], [data-value]')]
-    .filter(vis).slice(0, 80).map((e) => ({tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), aria_label: e.getAttribute('aria-label'),
-      data_name: e.getAttribute('data-name'), data_value: e.getAttribute('data-value'), title: e.getAttribute('title'),
-      text: (e.innerText || '').trim().slice(0, 40)}));
-}"""
-
-
-def _chart_controls(page) -> dict:
-    """Visible controls of the page and of each of its frames (structure only), to look for a bar-size selector."""
-    out = {}
-    for frame in page.frames:
-        try:
-            out[_host_path(frame.url)] = frame.evaluate(CONTROLS_JS)
-        except PlaywrightError as e:
-            out[_host_path(frame.url)] = _clean(str(e))
-    return out
-
-
 def _pan_back(page, t: dict) -> int:
     """Zooms the chart out then drags it to the right, as the owner would to look at the past: the chart then asks for
     older bars.
@@ -246,19 +217,12 @@ def _pan_back(page, t: dict) -> int:
     return _cfg.benchmark.pan_drags
 
 
-def _select_benchmark_range(page, label: str) -> dict:
+def _select_benchmark_range(page, label: str) -> None:
     """Clicks one range of the chart's selector (observed: 1J, 1M, 6M, 1A, MAX, a radiogroup of labels). The selector is
     the radiogroup that holds the `range_label` text; inside it the control is found by its exact text."""
     group = page.locator('[role="radiogroup"]').filter(has=page.get_by_text(_cfg.benchmark.range_label, exact=True))
     first = group.get_by_text(label, exact=True).locator("visible=true").first
-    info = first.evaluate(CLICKED_JS)  # what is about to be clicked: tag, role and classes of it and its parents
     first.click(timeout=_cfg.collector.click_timeout_seconds * 1000)
-    return {"range": label, "clicked": info}
-
-
-# Page furniture, left out of the benchmark diagnostic so that the data requests are readable.
-_STATIC_TYPES = {"image", "stylesheet", "font", "media", "script"}
-_STATIC_CONTENT = ("text/css", "text/javascript", "application/javascript", "text/html", "image/", "font/", "application/font")
 
 
 def _on_websocket(ws, t: dict) -> None:
@@ -266,7 +230,6 @@ def _on_websocket(ws, t: dict) -> None:
     receives (never the frames the page sends), raw, in this run's file. benchmark.py reads them afterwards."""
     if not t["benchmark_watch"]:
         return
-    t["benchmark_requests"].add(f"websocket {_host_path(ws.url)}")
     if _cfg.benchmark.frames_host not in urlsplit(ws.url).netloc:
         return
     instrument_id = t["benchmark_current"]
@@ -287,18 +250,6 @@ def _on_websocket(ws, t: dict) -> None:
 def _host_path(url: str) -> str:
     parts = urlsplit(url)
     return parts.netloc + parts.path
-
-
-def _dump_benchmark_debug(t: dict) -> None:
-    """Adds the benchmark diagnostic to the debug file, keeping what _dump_range_debug wrote."""
-    if not t["benchmark_debug"]:
-        return
-    try:
-        old = json.loads(COLLECT_DEBUG_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        old = {}
-    COLLECT_DEBUG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    COLLECT_DEBUG_FILE.write_text(json.dumps({**old, "benchmark": t["benchmark_debug"]}, indent=1), encoding="utf-8")
 
 
 def _benchmark_todo() -> list[str]:
@@ -333,10 +284,6 @@ def browse(args, t: dict, report) -> None:
     pages, col = _cfg.ig.pages, _cfg.collector
 
     def track(entry: dict, body: bytes | None) -> None:
-        if body is not None and _cfg.benchmark.instrument_ids[0] in entry["path"]:
-            t["benchmark_page_ok"] = True  # the platform answered for the first reference ETF: logged in, page loaded
-        if t["benchmark_watch"] and body is not None and len(t["benchmark_paths"]) < 30:
-            t["benchmark_paths"].add(entry["host"] + entry["path"])
         if body is None or entry["status"] != 200 or entry["host"] != API_HOST:
             return
         path = entry["path"]
@@ -368,20 +315,12 @@ def browse(args, t: dict, report) -> None:
             str(PROFILE_DIR), channel=_cfg.browser.channel, headless=args.headless, **window)
         try:
             context.on("response", Recorder(track).on_response)
-            context.on("response", lambda r: t["benchmark_requests"].add(  # content type: the recorder keeps JSON only
-                f"response {r.status} {r.headers.get('content-type', '?').split(';')[0]} {_host_path(r.url)}")
-                       if t["benchmark_watch"] and not r.headers.get("content-type", "").startswith(_STATIC_CONTENT) else None)
-            # Diagnostic for the benchmark chart: host and path (no query, no header, no body) of every request and
-            # websocket opened while the watch is on, since the price series may not be a JSON response.
-            context.on("request", lambda r: t["benchmark_requests"].add(f"{r.resource_type} {_host_path(r.url)}")
-                       if t["benchmark_watch"] and r.resource_type not in _STATIC_TYPES else None)
             page = context.pages[0] if context.pages else context.new_page()
             page.on("websocket", lambda ws: _on_websocket(ws, t))
 
-            report("benchmark page" if args.benchmark_only else "portfolio")
-            first = pages.instrument.format(instrument_id=_cfg.benchmark.instrument_ids[0]) if args.benchmark_only else pages.portfolio
-            _visit(page, first)
-            done = (lambda: t["benchmark_page_ok"]) if args.benchmark_only else (lambda: _portfolio_complete(t))  # noqa: E731
+            report("portfolio")
+            _visit(page, pages.portfolio)
+            done = lambda: _portfolio_complete(t)  # noqa: E731
             scroll = lambda: _scroll_down(page) if t["history_seen"] else None  # noqa: E731
             # Stop waiting as soon as the data is there or IG sent the browser away from the platform (no need to wait
             # a full minute).
@@ -405,80 +344,75 @@ def browse(args, t: dict, report) -> None:
                     if not _wait_until(page, lambda: not _at_login(page), col.manual_login_timeout_seconds):
                         t["login_required"] = True
                         return
-                report("benchmark page" if args.benchmark_only else "portfolio")
-                _visit(page, first)
+                report("portfolio")
+                _visit(page, pages.portfolio)
                 _wait_until(page, done, col.wait_timeout_seconds, scroll)
             if not done():
                 t["error"] = f"No portfolio data; the browser is on {urlsplit(page.url).netloc}{urlsplit(page.url).path}"
                 return
 
-            if not args.benchmark_only:  # the full tour; --benchmark-only goes straight to the reference ETFs
-                report("full value history")
-                try:
-                    _select_full_range(page)
-                    _wait_until(page, lambda: t["full_history_seen"], col.wait_timeout_seconds)
-                except PlaywrightError as e:  # control not found: the run goes on, flagged partial by the outcome
-                    t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
-                if not t["full_history_seen"]:
-                    _dump_range_debug(page)
+            report("full value history")
+            try:
+                _select_full_range(page)
+                _wait_until(page, lambda: t["full_history_seen"], col.wait_timeout_seconds)
+            except PlaywrightError as e:  # control not found: the run goes on, flagged partial by the outcome
+                t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
+            if not t["full_history_seen"]:
+                _dump_range_debug(page)
 
-                report("transactions")
-                _visit(page, pages.activity)
-                _wait_until(page, lambda: t["ledger_seen"], col.wait_timeout_seconds)
-                if not t["ledger_seen"] and _at_login(page):
-                    t["session_dropped"] = True  # one login per run: no second attempt, the run ends with what it has
-                    return
+            report("transactions")
+            _visit(page, pages.activity)
+            _wait_until(page, lambda: t["ledger_seen"], col.wait_timeout_seconds)
+            if not t["ledger_seen"] and _at_login(page):
+                t["session_dropped"] = True  # one login per run: no second attempt, the run ends with what it has
+                return
 
-                report("executed orders")
-                _visit(page, pages.orders)
-                orders_scroll = lambda: _scroll_down(page) if t["orders_pages"] else None  # noqa: E731
-                _wait_until(page, lambda: _orders_complete(t), col.orders_wait_timeout_seconds, orders_scroll)
-                if not _orders_complete(t) and _at_login(page):
-                    t["session_dropped"] = True
-                    return
+            report("executed orders")
+            _visit(page, pages.orders)
+            orders_scroll = lambda: _scroll_down(page) if t["orders_pages"] else None  # noqa: E731
+            _wait_until(page, lambda: _orders_complete(t), col.orders_wait_timeout_seconds, orders_scroll)
+            if not _orders_complete(t) and _at_login(page):
+                t["session_dropped"] = True
+                return
 
-                known = _instruments_with_isin()
-                todo = [i for i in t["instrument_ids"] if i not in known][: col.max_new_instruments_per_run]
-                for n, instrument_id in enumerate(todo, 1):
-                    report(f"instrument {n}/{len(todo)}")
-                    _visit(page, pages.instrument.format(instrument_id=instrument_id))
-                    if not _wait_until(page, lambda: instrument_id in t["details"], col.wait_timeout_seconds):
-                        t["instruments_failed"] += 1
-                        if _at_login(page):
-                            t["session_dropped"] = True
-                            return
-                    page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
+            known = _instruments_with_isin()
+            todo = [i for i in t["instrument_ids"] if i not in known][: col.max_new_instruments_per_run]
+            for n, instrument_id in enumerate(todo, 1):
+                report(f"instrument {n}/{len(todo)}")
+                _visit(page, pages.instrument.format(instrument_id=instrument_id))
+                if not _wait_until(page, lambda: instrument_id in t["details"], col.wait_timeout_seconds):
+                    t["instruments_failed"] += 1
+                    if _at_login(page):
+                        t["session_dropped"] = True
+                        return
+                page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
 
             t["benchmark_todo"] = _benchmark_todo()
             for n, instrument_id in enumerate(t["benchmark_todo"], 1):
                 report(f"benchmark chart {n}/{len(t['benchmark_todo'])}")
-                t["benchmark_watch"], t["benchmark_current"], t["benchmark_range"] = True, instrument_id, "page load"  # frames and requests are logged from the page load on
+                t["benchmark_watch"], t["benchmark_current"], t["benchmark_range"] = True, instrument_id, "page load"  # frames are kept from the page load on
                 if not _visit(page, pages.instrument.format(instrument_id=instrument_id)):
                     t["benchmark_failed"] += 1
                     t["benchmark_watch"] = False
                     continue
                 try:
-                    clicks = []
                     for label in _cfg.benchmark.ranges:
                         t["benchmark_range"] = label  # the frames that follow are tagged with this range
-                        clicks.append(_select_benchmark_range(page, label))
+                        _select_benchmark_range(page, label)
                         page.wait_for_timeout(_cfg.benchmark.settle_seconds * 1000)
-                    drags = _pan_back(page, t) if _cfg.benchmark.pan_drags else 0
-                    frames = sorted({_host_path(f.url) for f in page.frames})
-                    t["benchmark_debug"].append({"instrument_id": instrument_id, "clicks": clicks, "drags": drags, "frames": frames, "controls": _chart_controls(page),
-                                                  "requests_since_page_load": sorted(t["benchmark_requests"])})
+                    if _cfg.benchmark.pan_drags and not _pan_back(page, t):
+                        t["benchmark_failed"] += 1  # without the drags the chart only reaches back about 6 months
+                        t["range_error"] = "the chart canvas was not found, the older bars were not requested"
                 except PlaywrightError as e:
                     t["benchmark_failed"] += 1
                     t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
                     _dump_range_debug(page)
                 t["benchmark_watch"] = False
-                t["benchmark_requests"] = set()
                 if _at_login(page):
                     t["session_dropped"] = True
                     return
                 page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)
         finally:
-            _dump_benchmark_debug(t)
             context.close()
 
 
@@ -500,14 +434,12 @@ def _import_benchmark(t: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
-    parser.add_argument("--benchmark-only", action="store_true",
-                        help="temporary: visit only the reference ETF pages and store their bars (no portfolio snapshot)")
     args = parser.parse_args()
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
          "assets_pages": set(),
          "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
-         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_todo": [], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": [], "frames_name": None, "benchmark_page_ok": False, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0, "benchmark_requests": set(), "benchmark_debug": [], "benchmark_paths": set(), "snapshots_new": 0, "ledger_new": 0, "problems": []}
+         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_todo": [], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": [], "frames_name": None, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "finished_at_utc": None, "outcome": None, "message": "", "headless": args.headless}
 
@@ -522,19 +454,6 @@ def main() -> None:
         browse(args, t, report)
     except Exception as e:  # any failure ends the run with a readable status, never a hang
         t["error"] = _clean(f"{type(e).__name__}: {e}")
-    if args.benchmark_only:
-        _import_benchmark(t)
-        kind = ("error" if t["error"] else "login_failed" if t["login_failed"] else "login_required" if t["login_required"]
-                else "partial" if t["benchmark_failed"] or t["session_dropped"] or t["benchmark_missing"] or t["benchmark_problems"]
-                else "success")
-        message = t["error"] or ("Benchmark only: nothing to fetch, every reference ETF was fetched today." if not t["benchmark_todo"]
-                                 else f"Benchmark only: {len(t['benchmark_todo'])} ETF page(s), {t['benchmark_bars_new']} new bar(s)."
-                                 + "".join(f" {x}." for x in t["benchmark_problems"][:3]))
-        status.update(state="finished", step="done", finished_at_utc=datetime.now(timezone.utc).isoformat(), outcome=kind,
-                      message=message, benchmark_paths=sorted(t["benchmark_paths"]))
-        _write_status(status)
-        print(f"{kind}: {message}", flush=True)
-        return
     report("importing")
     try:
         conn = db.connect()  # the one write to the real database: stores what this run (and any earlier capture) produced
@@ -555,7 +474,7 @@ def main() -> None:
                   ledger_seen=t["ledger_seen"], instruments_visited=len(t["details"]), snapshots_new=t["snapshots_new"],
                   ledger_new=t["ledger_new"], orders_new=t["orders_new"],
                   orders_pages=len(t["orders_pages"]), orders_total_pages=t["orders_total_pages"], problems=t["problems"][:5],
-                  benchmark_paths=sorted(t["benchmark_paths"]))
+                  benchmark_bars_new=t["benchmark_bars_new"])
     _write_status(status)
     print(f"{kind}: {message}", flush=True)
 
