@@ -120,6 +120,13 @@ def _at_login(page) -> bool:
         return False
 
 
+def _off_platform(page) -> bool:
+    """On a real page of another host than the platform. Observed 2026-11-24: with an expired session the portfolio
+    address ends on the public site (www.ig.com/fr), which has no login form, so `_at_login` stays false."""
+    here = urlsplit(page.url).netloc
+    return bool(here) and here != urlsplit(_cfg.ig.pages.portfolio).netloc
+
+
 def _login(page, email: str, password: str) -> bool:
     """Fills the observed form once and submits it. True if the browser left the login page. Never retries."""
     form, timeout = _cfg.ig.login_form, _cfg.collector.login_timeout_seconds
@@ -131,17 +138,15 @@ def _login(page, email: str, password: str) -> bool:
 
 
 def _select_full_range(page) -> None:
-    """Selects the full range in the period selector (24H / 1S / 1M / MAX), as the owner does with the mouse.
+    """Clicks the label of the full range in the period selector (24H / 1S / 1M / MAX), as the owner does.
 
-    A real click first. If the page refuses it (an element covering the label makes Playwright wait and give up),
-    the click event is sent to the label itself, which is what the page reacts to (the click log showed the label
-    as the target)."""
-    vh, timeout = _cfg.ig.value_history, _cfg.collector.click_timeout_seconds * 1000
-    label = page.locator(vh.range_group).locator("label", has_text=re.compile(rf"^{re.escape(vh.full_range_label)}$")).first
-    try:
-        label.click(timeout=timeout)
-    except PlaywrightError:
-        label.dispatch_event("click", timeout=timeout)
+    The label is found by a child holding exactly that text, not by its own text: each label stacks two spans with
+    the same text (a regular one and a hidden bold copy, which keeps the button's width), so its full text is
+    "MAXMAX" and an exact match on the label fails (observed on 2026-11-24)."""
+    vh = _cfg.ig.value_history
+    labels = page.locator(vh.range_group).locator("label")
+    labels.filter(has=page.get_by_text(vh.full_range_label, exact=True)).first.click(
+        timeout=_cfg.collector.click_timeout_seconds * 1000)
 
 
 # What to look at when the range could not be selected: the selector, its labels, and what lies on top of them.
@@ -154,7 +159,7 @@ RANGE_DEBUG_JS = """() => {
     .map((l) => {
       const r = l.getBoundingClientRect();
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      return {text: l.innerText.trim(), visible: visible(l), box: [r.x, r.y, r.width, r.height].map(Math.round),
+      return {text: l.innerText.trim(), text_content: (l.textContent || '').trim().slice(0, 30), visible: visible(l), box: [r.x, r.y, r.width, r.height].map(Math.round),
               top_element: top ? top.tagName.toLowerCase() + '.' + String(top.className).slice(0, 70) : null,
               top_is_the_label_or_a_child: top ? (l === top || l.contains(top)) : null};
     });
@@ -222,8 +227,12 @@ def browse(args, t: dict, report) -> None:
             _visit(page, pages.portfolio)
             done = lambda: _portfolio_complete(t)  # noqa: E731
             scroll = lambda: _scroll_down(page) if t["history_seen"] else None  # noqa: E731
-            # Stop waiting as soon as the data is there or IG shows the login page (no need to wait a full minute).
-            _wait_until(page, lambda: done() or _at_login(page), col.wait_timeout_seconds, scroll)
+            # Stop waiting as soon as the data is there or IG sent the browser away from the platform (no need to wait
+            # a full minute).
+            _wait_until(page, lambda: done() or _at_login(page) or _off_platform(page), col.wait_timeout_seconds, scroll)
+            if not done() and _off_platform(page):
+                report("opening the login page")
+                _visit(page, pages.login)  # the session has expired: go where the login form is
             if not done() and _at_login(page):
                 secrets = config.load_env()
                 email, password = secrets.get(_SECRETS.email_var), secrets.get(_SECRETS.password_var)
