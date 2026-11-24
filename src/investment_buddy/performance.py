@@ -103,7 +103,9 @@ def _shadow(conn: sqlite3.Connection, instrument_id: str, flows: list[tuple[date
     value = value_on(end)
     invested = sum((a for _, a in flows), ZERO)
     gain = value - invested
-    return {"symbol": fetch["symbol"], "value": value, "gain": gain, "gain_ratio": gain / invested if invested else None,
+    calendar = [flows[0][0].fromordinal(n) for n in range(flows[0][0].toordinal(), end.toordinal() + 1)] if flows else []
+    chart = [{"t": x.isoformat(), "y": float(v)} for x in calendar if (v := value_on(x)) is not None]  # display only
+    return {"chart": chart, "symbol": fetch["symbol"], "value": value, "gain": gain, "gain_ratio": gain / invested if invested else None,
             "gain_after_tax": gain - max(gain, ZERO) * _T.rate, "twr": twr(points, flows), "xirr": xirr(flows, end, value),
             "priced_until": days[-1], "error": None}
 
@@ -161,7 +163,16 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
     ref_gain = ref_value - sum((a for _, a in ref_flows), ZERO)
     ref = {"end": ref_end, "value": ref_value, "gain": ref_gain, "gain_after_tax": ref_gain - tax["due_if_sold"],
            "twr": twr(ref_series, ref_flows), "xirr": xirr(ref_flows, ref_end, ref_value)}
+    steps, running = [], ZERO
+    for d, a in flows:
+        running += a
+        steps.append({"t": d.isoformat(), "y": float(running)})
+    steps.append({"t": end.isoformat(), "y": float(running)})  # the level lasts up to the latest day
+    shadows = [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, ref_flows, [d for d, _ in ref_series], ref_end))]
     return {
+        "chart": {"shadows": [{"symbol": s["symbol"], "chart": s.get("chart", [])} for s in shadows], "portfolio": [{"t": d.isoformat(), "y": float(v)} for d, v in series], "money_in": steps,
+                  "height": config.get().history.chart_height_px, "colors": config.get().history.colors.model_dump(),
+                  "currency": config.get().general.currency},
         "has_data": True, "end": end, "ref": ref, "value": value, "first_point": series[0][0], "points": len(series),
         "span_days": (end - flows[0][0]).days if flows else 0, "first_flow": flows[0][0] if flows else None,
         "invested": invested, "totals": totals, "gain": gain, "gain_ratio": gain / invested if invested else None,
@@ -169,6 +180,6 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
         "unexplained": gain - tax["realized"] - tax["unrealized"] - dividends, "transaction_tax": cv["fee_total"],
         "twr": twr(series, flows), "xirr": xirr(flows, end, value), "tax": tax,
         "gaps": (end - series[0][0]).days + 1 - len(series),
-        "shadows": [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, ref_flows, [d for d, _ in ref_series], ref_end))],
+        "shadows": shadows,
         "shadow_cost": config.get().benchmark.shadow_cost_rate,
     }

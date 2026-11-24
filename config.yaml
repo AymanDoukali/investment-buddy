@@ -90,6 +90,9 @@ history: # the History page
     average_price: "#9a6b00" # IG average purchase price (dashed): it leaves out the transaction tax
     average_cost: "#fca311" # average cost rebuilt from the orders, tax included (step line)
     quantity: "#7a8aa5" # quantity held (step line, right axis)
+    portfolio: "#14213d" # Performance chart: the portfolio (IG daily value)
+    shadow_1: "#2a9d8f" # the first reference ETF of `benchmark.instrument_ids`
+    shadow_2: "#8d5fd3" # the second one
     buy: "#2a9d8f"
     sell: "#c1121f"
 

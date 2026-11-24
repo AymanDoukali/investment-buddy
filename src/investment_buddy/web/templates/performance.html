@@ -41,6 +41,11 @@
     {% if d.span_days < 365 %}<p class="empty">{{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.</p>{% endif %}
   </div>
   <div class="card">
+    <strong>Value over time</strong>
+    <div id="value-chart"></div>
+    <p class="empty">Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF (priced up to its last closed day; weekends keep the last close). The dashed step is the money you put in.</p>
+  </div>
+  <div class="card">
     <strong>Tax on realized gains</strong>
     <table>
       <tr><th>Year</th><th>Net gain</th><th>Tax due</th><th>Loss carried</th><th>Tax credit</th></tr>
@@ -54,5 +59,8 @@
     <p class="empty">Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends excluded. Tax credit = what the carried loss could save later.</p>
     {% if t.no_cost %}<p class="error">IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.</p>{% endif %}
   </div>
+<script id="performance-data" type="application/json">{{ d.chart|tojson }}</script>
+  <script src="/static/plotly.min.js"></script>
+  <script src="/static/performance.js?v={{ static_v('performance.js') }}"></script>
 {% endif %}
 {% endblock %}

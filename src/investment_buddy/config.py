@@ -150,6 +150,9 @@ class HistoryColors(BaseModel):
     average_price: str
     average_cost: str
     quantity: str
+    portfolio: str
+    shadow_1: str
+    shadow_2: str
     buy: str
     sell: str
 
