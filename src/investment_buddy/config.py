@@ -126,6 +126,19 @@ class Redaction(BaseModel):
         return _regex(v)
 
 
+class HistoryColors(BaseModel):
+    ig_daily: str
+    snapshots: str
+    deposits: str
+    price: str
+    average_price: str
+
+
+class History(BaseModel):
+    chart_height_px: int
+    colors: HistoryColors
+
+
 class Probe(BaseModel):
     settle_seconds: int
 
@@ -144,6 +157,7 @@ class Config(BaseModel):
     parsing: Parsing
     ledger: Ledger
     redaction: Redaction
+    history: History
     probe: Probe
     web: Web
 

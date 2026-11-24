@@ -57,6 +57,7 @@ class Parsed:
     details: list[InstrumentDetails] = field(default_factory=list)
     ledger: list[LedgerRow] = field(default_factory=list)  # one row per referenceId
     ledger_captures: list[dict] = field(default_factory=list)  # one per transactions capture: window and size
+    history_points: list[dict] = field(default_factory=list)  # every point of every value-history capture
     problems: list[str] = field(default_factory=list)
 
 
@@ -99,6 +100,9 @@ def parse_captures() -> Parsed:
                 history = _load(day, e, out.problems, ValueHistory)
                 if history and history.totalValueSnapshots:
                     histories.append((datetime.fromisoformat(e["captured_at_utc"]), e["file"], e["sha256"], history))
+                    out.history_points += [
+                        {"point_date": pt.pointInTime.isoformat(), "value": pt.value, "captured_at_utc": e["captured_at_utc"],
+                         "source_file": e["file"], "source_sha256": e["sha256"]} for pt in history.totalValueSnapshots]
             elif _TRANSACTIONS.match(e["path"]):
                 ledger_page = _load(day, e, out.problems, TransactionsPage)
                 query = parse_qs(urlsplit(e.get("url", "")).query)

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, db
+from investment_buddy import captures, config, db, history
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -79,10 +79,25 @@ def portfolio(request: Request):
         for p in data["positions"]:
             p["pnl_pct"] = _pct(p["pnl_ratio"])
             # `updatedAt` never moves with the price (checked on 6 snapshots): it is shown as a date of the position
-            p["position_updated"] = p["price_updated_at_utc"][:10]
+            p["position_updated"] = p["position_updated_at_utc"][:10]
         snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
         snap["cash"] = db.cash(snap)
     return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger})
+
+
+@app.get("/history")
+def history_page(request: Request):
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = history.history_data(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    return templates.TemplateResponse(request, "history.html", {"page": "history", "data": data, "error": error})
 
 
 def _credits_context() -> dict:

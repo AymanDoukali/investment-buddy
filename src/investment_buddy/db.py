@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -50,7 +50,28 @@ CREATE TABLE IF NOT EXISTS ledger_role (
   decided_at_utc TEXT NOT NULL
 );
 """
-MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA}
+# v5: IG's daily total value (every point of every value/history capture, the latest capture wins per day on reading),
+# and position.price_updated_at_utc renamed position_updated_at_utc: IG's updatedAt is not a price time.
+HISTORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS value_history_point (
+  point_date TEXT NOT NULL,
+  value TEXT NOT NULL,
+  captured_at_utc TEXT NOT NULL,
+  source_file TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL,
+  PRIMARY KEY (point_date, captured_at_utc)
+);
+"""
+
+
+def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
+    conn.executescript(HISTORY_SCHEMA)
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(position)")]
+    if "price_updated_at_utc" in columns:  # a database created with the v5 schema already has the new name
+        conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
+
+
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -83,10 +104,10 @@ CREATE TABLE position (
   current_value TEXT NOT NULL,
   pnl_amount TEXT NOT NULL,
   pnl_ratio TEXT NOT NULL,
-  price_updated_at_utc TEXT NOT NULL,
+  position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
@@ -105,7 +126,8 @@ def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     else:
         while version in MIGRATIONS:
-            conn.executescript(MIGRATIONS[version])
+            step = MIGRATIONS[version]
+            conn.executescript(step) if isinstance(step, str) else step(conn)
             version += 1
             conn.execute(f"PRAGMA user_version = {version}")
         if version != SCHEMA_VERSION:
@@ -167,9 +189,21 @@ def import_captures(conn: sqlite3.Connection, since: str | None = None) -> dict:
                 (det.instrumentId, det.name, det.tickerCode, det.isin, det.instrumentType, det.tradingViewSymbol),
             )
         ledger_new = _store_ledger(conn, parsed)
+        history_new = _store_history(conn, parsed)
     new_problems = [p for p in parsed.problems if since is None or p.at >= since]
-    return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "problems": parsed.problems,
-            "new_problems": new_problems}
+    return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "history_new": history_new,
+            "problems": parsed.problems, "new_problems": new_problems}
+
+
+def _store_history(conn: sqlite3.Connection, parsed: Parsed) -> int:
+    """Every point of every value-history capture, insert-only (a re-import adds nothing)."""
+    before = conn.total_changes
+    conn.executemany(
+        "INSERT OR IGNORE INTO value_history_point VALUES (?, ?, ?, ?, ?)",
+        [(p["point_date"], _text(p["value"]), p["captured_at_utc"], p["source_file"], p["source_sha256"])
+         for p in parsed.history_points],
+    )
+    return conn.total_changes - before
 
 
 def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:

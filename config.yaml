@@ -65,6 +65,15 @@ redaction:                            # case-insensitive patterns, applied to ev
   auth_url_pattern: login|auth|token|session                         # bodies of matching URLs are never stored
   sensitive_param_pattern: token|key|auth|session|sig|secret|password|jwt   # values of matching query parameters are masked
 
+history:                              # the History page
+  chart_height_px: 420
+  colors:
+    ig_daily: "#7a8aa5"               # IG's daily total value (source: value/history)
+    snapshots: "#14213d"              # total value at each of our snapshots
+    deposits: "#fca311"               # cumulative deposits, as classified by the owner
+    price: "#14213d"
+    average_price: "#fca311"
+
 probe:
   settle_seconds: 6                   # time the structure probe lets a page settle before reading it
 
