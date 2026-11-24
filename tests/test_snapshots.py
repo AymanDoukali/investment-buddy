@@ -29,6 +29,42 @@ def test_incomplete_page_set_is_rejected_and_reported(snapshots_dir):
     assert parsed.snapshots == [] and any("incomplete" in p for p in parsed.problems)
 
 
+def _replace_pages(base, page0, page1):
+    """Replace both positions pages by modified ones, keeping capture order (page 0 before page 1)."""
+    drop_capture(base, "p0.json")
+    drop_capture(base, "p1.json")
+    day = base / "2026-01-01"
+    write_capture(day, "p0x.json", json.dumps(page0, default=str).encode(), ASSETS_PATH, "10:00:01")
+    write_capture(day, "p1x.json", json.dumps(page1, default=str).encode(), ASSETS_PATH, "10:00:03")
+
+
+@pytest.mark.parametrize("factor, snapshots", [("1.0001", 1), ("1.01", 0)])
+def test_live_price_drift_is_tolerated_up_to_a_limit(snapshots_dir, factor, snapshots):
+    page = lambda n: json.loads((FIXTURES / f"assets_page_{n}.json").read_text("utf-8"), parse_float=Decimal)  # noqa: E731
+    page0 = page(0)
+    page0["summary"]["currentValue"]["amount"] *= Decimal(factor)  # prices moved between the two requests
+    _replace_pages(snapshots_dir, page0, page(1))
+    parsed = parse_captures()
+    assert len(parsed.snapshots) == snapshots
+    assert snapshots == 1 or any("differs from the summary" in p for p in parsed.problems)
+
+
+def test_a_position_listed_on_two_pages_is_rejected(snapshots_dir):
+    page = lambda n: json.loads((FIXTURES / f"assets_page_{n}.json").read_text("utf-8"), parse_float=Decimal)  # noqa: E731
+    page0, page1 = page(0), page(1)
+    page1["assets"] = [page0["assets"][0]]  # the list shifted between the two requests: same count, one position twice
+    _replace_pages(snapshots_dir, page0, page1)
+    parsed = parse_captures()
+    assert parsed.snapshots == [] and any("two pages" in p for p in parsed.problems)
+
+
+def test_a_run_is_not_blamed_for_older_problems(snapshots_dir, tmp_path):
+    drop_capture(snapshots_dir, "p1.json")  # an old failed capture: page 0 alone
+    conn = db.connect(tmp_path / "t.db")
+    result = db.import_captures(conn, since="2026-01-01T10:00:02+00:00")  # the run started after that capture
+    assert result["problems"] and result["new_problems"] == []
+
+
 def test_cash_is_the_paired_history_value_minus_the_positions(snapshots_dir, tmp_path):
     conn = db.connect(tmp_path / "t.db")
     db.import_captures(conn)
@@ -105,13 +141,13 @@ def test_credit_roles_drive_the_deposit_total(snapshots_dir, tmp_path):
     assert len(rows) == 3 and all(r["role"] is None for r in rows)
     assert db.ledger_summary(conn)["credits"]["by_role"]["unclassified"]["count"] == 3  # flagged until the owner decides
     db.set_role(conn, rows[0]["reference_id"], "deposit")
-    db.set_role(conn, rows[1]["reference_id"], "bonus")
+    db.set_role(conn, rows[1]["reference_id"], "deposit")
     db.set_role(conn, rows[1]["reference_id"], "other")  # a decision can be changed
     by_role = db.ledger_summary(conn)["credits"]["by_role"]
     assert by_role["deposit"]["total"] == Decimal(rows[0]["amount"]) and by_role["deposit"]["count"] == 1
-    assert by_role["other"]["count"] == 1 and by_role["bonus"]["count"] == 0 and by_role["unclassified"]["count"] == 1
+    assert by_role["other"]["count"] == 1 and by_role["unclassified"]["count"] == 1 and "bonus" not in by_role
     dividend = conn.execute("SELECT reference_id FROM ledger_entry WHERE category = 'DIVIDEND'").fetchone()[0]
-    for ref, role in ((dividend, "deposit"), (rows[2]["reference_id"], "gift")):
+    for ref, role in ((dividend, "deposit"), (rows[2]["reference_id"], "bonus")):
         with pytest.raises(ValueError):
             db.set_role(conn, ref, role)
 

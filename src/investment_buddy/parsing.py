@@ -19,6 +19,18 @@ _HISTORY = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/value/histor
 _TRANSACTIONS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/transactions$")
 # The platform requests the value history about a second after the first positions page (observed 0.5 to 1.8 s).
 PAIRING_WINDOW = timedelta(seconds=60)
+# Live prices move between the two positions pages (observed 0.2 bps with 1 s between them, markets open).
+# A missing or duplicated position is caught by the count and identifier checks, not by this value check.
+VALUE_TOLERANCE = Decimal("0.001")  # 0.1 % of the summary value
+
+
+class Problem(str):
+    """A problem message that remembers when the capture it is about was taken (`at`, UTC ISO text)."""
+
+    def __new__(cls, text: str, at: str):
+        obj = super().__new__(cls, text)
+        obj.at = at
+        return obj
 
 
 @dataclass
@@ -59,10 +71,10 @@ def _load(day: str, entry: dict, problems: list[str], model):
     except ValidationError as e:
         first = e.errors()[0]
         where = ".".join(str(p) for p in first["loc"])
-        problems.append(f"{entry['file']}: {where + ': ' if where else ''}{first['msg']}")
+        problems.append(Problem(f"{entry['file']}: {where + ': ' if where else ''}{first['msg']}", entry["captured_at_utc"]))
         return None
     except (OSError, ValueError) as e:  # includes JSONDecodeError
-        problems.append(f"{entry['file']}: {str(e).splitlines()[0]}")
+        problems.append(Problem(f"{entry['file']}: {str(e).splitlines()[0]}", entry["captured_at_utc"]))
         return None
 
 
@@ -91,7 +103,8 @@ def parse_captures() -> Parsed:
                 ledger_page = _load(day, e, out.problems, TransactionsPage)
                 query = parse_qs(urlsplit(e.get("url", "")).query)
                 if ledger_page and ("startDate" not in query or "endDate" not in query):
-                    out.problems.append(f"{e['file']}: query without startDate/endDate, the covered period is unknown")
+                    out.problems.append(Problem(f"{e['file']}: query without startDate/endDate, the covered period is unknown",
+                                                e["captured_at_utc"]))
                 elif ledger_page:
                     out.ledger_captures.append({
                         "captured_at_utc": e["captured_at_utc"], "window_start": query["startDate"][0][:10],
@@ -103,25 +116,27 @@ def parse_captures() -> Parsed:
                             ledger_by_ref[t.referenceId] = row = LedgerRow(t, e["file"], e["sha256"])
                             out.ledger.append(row)
                         elif known.tx != t:
-                            out.problems.append(f"{e['file']}: entry {t.referenceId} differs from the same entry in {known.source_file}")
+                            out.problems.append(Problem(
+                                f"{e['file']}: entry {t.referenceId} differs from the same entry in {known.source_file}",
+                                e["captured_at_utc"]))
 
     group: list = []
     for item in pages:
         number = item[3].meta.pageNumber
         if number == 0:
             if group:
-                out.problems.append(f"incomplete page set starting {group[0][0]}: dropped")
+                out.problems.append(Problem(f"incomplete page set starting {group[0][0]}: dropped", group[0][0]))
             group = [item]
         elif group and number == len(group):
             group.append(item)
         else:
-            out.problems.append(f"{item[1]}: page {number} without its predecessors, dropped")
+            out.problems.append(Problem(f"{item[1]}: page {number} without its predecessors, dropped", item[0]))
             continue
         if len(group) == group[0][3].meta.totalPages:
             _close(group, out, histories)
             group = []
     if group:
-        out.problems.append(f"incomplete page set starting {group[0][0]}: dropped")
+        out.problems.append(Problem(f"incomplete page set starting {group[0][0]}: dropped", group[0][0]))
     return out
 
 
@@ -129,12 +144,18 @@ def _close(group: list, out: Parsed, histories: list) -> None:
     positions = [a for _, _, _, page in group for a in page.assets]
     first = group[0][3]
     problems = []
+    ids = [a.instrument.instrumentData.id for a in positions]
     if len(positions) != first.meta.totalResults:
         problems.append(f"{len(positions)} positions, expected {first.meta.totalResults}")
-    if abs(sum(a.currentValue.amount for a in positions) - first.summary.currentValue.amount) > Decimal("0.01"):
-        problems.append("sum of position values differs from the summary")
+    if len(set(ids)) != len(ids):
+        problems.append("a position appears on two pages (the list changed between the page requests)")
+    summary_value = first.summary.currentValue.amount
+    drift = abs(sum(a.currentValue.amount for a in positions) - summary_value)
+    if drift > VALUE_TOLERANCE * summary_value:
+        bps = drift / summary_value * 10000 if summary_value else drift
+        problems.append(f"sum of position values differs from the summary by {bps:.1f} bps")
     if problems:
-        out.problems.append(f"page set starting {group[0][0]}: {'; '.join(problems)}: dropped")
+        out.problems.append(Problem(f"page set starting {group[0][0]}: {'; '.join(problems)}: dropped", group[0][0]))
         return
     sources = [{"role": "assets_page", "file": f, "sha256": h} for _, f, h, _ in group]
     snapshot = Snapshot(

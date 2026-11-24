@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from investment_buddy import captures
 from investment_buddy.models import CURRENCY
-from investment_buddy.parsing import Parsed, parse_captures, to_utc_text
+from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_text
 
 DB_PATH = captures.DATA_DIR / "investment.db"
 SCHEMA_VERSION = 4
@@ -116,8 +116,11 @@ def _text(d: Decimal) -> str:
     return format(d, "f")
 
 
-def import_captures(conn: sqlite3.Connection) -> dict:
-    """Parse the captures on disk and store the snapshots not stored yet. Snapshots are never modified."""
+def import_captures(conn: sqlite3.Connection, since: str | None = None) -> dict:
+    """Parse the captures on disk and store the snapshots not stored yet. Snapshots are never modified.
+
+    `problems` lists every problem found on disk, old ones included; `new_problems` only those about captures
+    taken at or after `since` (UTC ISO text), so that a run is not blamed for an earlier failed capture."""
     parsed: Parsed = parse_captures()
     imported = present = 0
     with conn:
@@ -163,7 +166,9 @@ def import_captures(conn: sqlite3.Connection) -> dict:
                 (det.instrumentId, det.name, det.tickerCode, det.isin, det.instrumentType, det.tradingViewSymbol),
             )
         ledger_new = _store_ledger(conn, parsed)
-    return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "problems": parsed.problems}
+    new_problems = [p for p in parsed.problems if since is None or p.at >= since]
+    return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "problems": parsed.problems,
+            "new_problems": new_problems}
 
 
 def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:
@@ -185,7 +190,8 @@ def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:
                          (t.referenceId, *values, row.source_file, row.source_sha256))
             new += 1
         elif tuple(stored) != values:
-            parsed.problems.append(f"ledger entry {t.referenceId} differs from the stored one: kept the stored one")
+            parsed.problems.append(Problem(f"ledger entry {t.referenceId} differs from the stored one: kept the stored one",
+                                           datetime.now(timezone.utc).isoformat()))
     return new
 
 

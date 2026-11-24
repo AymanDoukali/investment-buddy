@@ -234,10 +234,11 @@ def main() -> None:
     try:
         conn = db.connect()  # the one write to the real database: stores what this run (and any earlier capture) produced
         try:
-            result = db.import_captures(conn)
+            result = db.import_captures(conn, since=status["started_at_utc"])
         finally:
             conn.close()
-        t["snapshots_new"], t["ledger_new"], t["problems"] = result["imported"], result["ledger_new"], result["problems"]
+        # only the problems of this run's captures: earlier failed runs must not make every later run "partial"
+        t["snapshots_new"], t["ledger_new"], t["problems"] = result["imported"], result["ledger_new"], result["new_problems"]
     except Exception as e:
         t["error"] = t["error"] or _clean(f"import failed, {type(e).__name__}: {e}")
     kind, message = outcome(t)
