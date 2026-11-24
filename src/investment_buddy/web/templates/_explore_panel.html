@@ -1,6 +1,7 @@
 <div id="explore" class="card" hx-get="/explore/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
   <strong>Exploration</strong>
+  <span class="empty">Records the JSON responses and which buttons you click (element type and label, never what you type).</span>
   {% if s.state == "running" %}
     <span>running, {{ s.count }} capture(s) logged today. Close the Edge window or click Stop to finish.</span>
     <button class="secondary" hx-post="/explore/stop" hx-target="#explore" hx-swap="outerHTML">Stop</button>
