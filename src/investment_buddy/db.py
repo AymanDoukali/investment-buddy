@@ -9,12 +9,36 @@ from investment_buddy.models import CURRENCY
 from investment_buddy.parsing import Parsed, parse_captures, to_utc_text
 
 DB_PATH = captures.DATA_DIR / "investment.db"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
 ALTER TABLE snapshot ADD COLUMN total_value_date TEXT;
 """
+# v3 adds the cash ledger (transactions endpoint).
+LEDGER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS ledger_entry (
+  reference_id TEXT PRIMARY KEY,
+  booking_at_utc TEXT NOT NULL,
+  value_at_utc TEXT NOT NULL,
+  category TEXT NOT NULL,
+  type TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  instrument_name TEXT,
+  source_file TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ledger_capture (
+  captured_at_utc TEXT PRIMARY KEY,
+  window_start TEXT NOT NULL,
+  window_end TEXT NOT NULL,
+  entry_count INTEGER NOT NULL,
+  source_file TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL
+);
+"""
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -50,7 +74,7 @@ CREATE TABLE position (
   price_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-"""
+""" + LEDGER_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
@@ -67,11 +91,13 @@ def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
     if version == 0:
         conn.executescript(SCHEMA)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    elif version == 1:
-        conn.executescript(MIGRATE_1_TO_2)
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    elif version != SCHEMA_VERSION:
-        raise RuntimeError(f"database schema version {version}, expected {SCHEMA_VERSION}")
+    else:
+        while version in MIGRATIONS:
+            conn.executescript(MIGRATIONS[version])
+            version += 1
+            conn.execute(f"PRAGMA user_version = {version}")
+        if version != SCHEMA_VERSION:
+            raise RuntimeError(f"database schema version {version}, expected {SCHEMA_VERSION}")
     return conn
 
 
@@ -125,7 +151,55 @@ def import_captures(conn: sqlite3.Connection) -> dict:
                 "instrument_type = excluded.instrument_type, trading_view_symbol = excluded.trading_view_symbol",
                 (det.instrumentId, det.name, det.tickerCode, det.isin, det.instrumentType, det.tradingViewSymbol),
             )
-    return {"imported": imported, "already_present": present, "problems": parsed.problems}
+        ledger_new = _store_ledger(conn, parsed)
+    return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "problems": parsed.problems}
+
+
+def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:
+    """Insert-only: an entry already stored is never modified; a difference is reported."""
+    new = 0
+    for cap in parsed.ledger_captures:
+        conn.execute(
+            "INSERT OR IGNORE INTO ledger_capture VALUES (:captured_at_utc, :window_start, :window_end, :entry_count, "
+            ":source_file, :source_sha256)", cap)
+    for row in parsed.ledger:
+        t = row.tx
+        values = (to_utc_text(t.bookingDate), to_utc_text(t.valueDate), t.category, t.type, _text(t.delta.amount),
+                  t.delta.currency, t.instrument.name if t.instrument else None)
+        stored = conn.execute(
+            "SELECT booking_at_utc, value_at_utc, category, type, amount, currency, instrument_name "
+            "FROM ledger_entry WHERE reference_id = ?", (t.referenceId,)).fetchone()
+        if stored is None:
+            conn.execute("INSERT INTO ledger_entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                         (t.referenceId, *values, row.source_file, row.source_sha256))
+            new += 1
+        elif tuple(stored) != values:
+            parsed.problems.append(f"ledger entry {t.referenceId} differs from the stored one: kept the stored one")
+    return new
+
+
+CREDIT_TYPE = "VIRTUAL_CASH_INCREASE"  # observed on 18 entries; NOT all of them are deposits (see docs/decisions.md)
+
+
+def ledger_summary(conn: sqlite3.Connection) -> dict | None:
+    """Totals over the stored ledger. None if no transactions capture was imported."""
+    cap = conn.execute("SELECT * FROM ledger_capture ORDER BY captured_at_utc DESC LIMIT 1").fetchone()
+    if cap is None:
+        return None
+    rows = conn.execute("SELECT category, type, amount, booking_at_utc FROM ledger_entry").fetchall()
+    credits = [Decimal(r["amount"]) for r in rows if r["type"] == CREDIT_TYPE]
+    by_type: dict[str, list] = {}
+    for r in rows:
+        if r["category"] == "DIVIDEND":
+            n, total = by_type.get(r["type"], [0, Decimal(0)])
+            by_type[r["type"]] = [n + 1, total + Decimal(r["amount"])]
+    return {
+        "captured_at_utc": cap["captured_at_utc"], "window_start": cap["window_start"], "window_end": cap["window_end"],
+        "first_entry": min(r["booking_at_utc"] for r in rows)[:10] if rows else None, "entries": len(rows),
+        "credits": {"count": len(credits), "total": sum(credits, Decimal(0))},
+        "dividends": {"count": sum(n for n, _ in by_type.values()), "total": sum((t for _, t in by_type.values()), Decimal(0)),
+                      "by_type": {k: {"count": n, "total": t} for k, (n, t) in sorted(by_type.items())}},
+    }
 
 
 def cash(snapshot: dict) -> Decimal | None:

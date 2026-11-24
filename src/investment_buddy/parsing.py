@@ -6,13 +6,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
+
+from pydantic import ValidationError
 
 from investment_buddy import captures
-from investment_buddy.models import Asset, AssetsPage, InstrumentDetails, ValueHistory
+from investment_buddy.models import Asset, AssetsPage, InstrumentDetails, Transaction, TransactionsPage, ValueHistory
 
 _ASSETS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/assets$")
 _DETAILS = re.compile(r"^/eu-investments-api-gateway/instruments/[^/]+/details$")
 _HISTORY = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/value/history$")
+_TRANSACTIONS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/transactions$")
 # The platform requests the value history about a second after the first positions page (observed 0.5 to 1.8 s).
 PAIRING_WINDOW = timedelta(seconds=60)
 
@@ -29,9 +33,18 @@ class Snapshot:
 
 
 @dataclass
+class LedgerRow:
+    tx: Transaction
+    source_file: str
+    source_sha256: str
+
+
+@dataclass
 class Parsed:
     snapshots: list[Snapshot] = field(default_factory=list)
     details: list[InstrumentDetails] = field(default_factory=list)
+    ledger: list[LedgerRow] = field(default_factory=list)  # one row per referenceId
+    ledger_captures: list[dict] = field(default_factory=list)  # one per transactions capture: window and size
     problems: list[str] = field(default_factory=list)
 
 
@@ -43,7 +56,12 @@ def _load(day: str, entry: dict, problems: list[str], model):
         if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
             raise ValueError("file does not match the hash recorded at capture time")
         return model.model_validate(json.loads(raw, parse_float=Decimal))
-    except (OSError, ValueError) as e:  # pydantic's ValidationError and JSONDecodeError are ValueErrors
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(str(p) for p in first["loc"])
+        problems.append(f"{entry['file']}: {where + ': ' if where else ''}{first['msg']}")
+        return None
+    except (OSError, ValueError) as e:  # includes JSONDecodeError
         problems.append(f"{entry['file']}: {str(e).splitlines()[0]}")
         return None
 
@@ -52,6 +70,7 @@ def parse_captures() -> Parsed:
     out = Parsed()
     pages = []  # (captured_at_utc, file, sha256, AssetsPage), in capture order
     histories = []  # (captured_at, file, sha256, ValueHistory)
+    ledger_by_ref: dict[str, LedgerRow] = {}
     for day in sorted(captures.list_days()):
         for e in captures.read_index(day):
             if not e["file"] or e["host"] != "api.ig.com" or e["status"] != 200:
@@ -68,6 +87,23 @@ def parse_captures() -> Parsed:
                 history = _load(day, e, out.problems, ValueHistory)
                 if history and history.totalValueSnapshots:
                     histories.append((datetime.fromisoformat(e["captured_at_utc"]), e["file"], e["sha256"], history))
+            elif _TRANSACTIONS.match(e["path"]):
+                ledger_page = _load(day, e, out.problems, TransactionsPage)
+                query = parse_qs(urlsplit(e.get("url", "")).query)
+                if ledger_page and ("startDate" not in query or "endDate" not in query):
+                    out.problems.append(f"{e['file']}: query without startDate/endDate, the covered period is unknown")
+                elif ledger_page:
+                    out.ledger_captures.append({
+                        "captured_at_utc": e["captured_at_utc"], "window_start": query["startDate"][0][:10],
+                        "window_end": query["endDate"][0][:10], "entry_count": len(ledger_page.transactions),
+                        "source_file": e["file"], "source_sha256": e["sha256"]})
+                    for t in ledger_page.transactions:
+                        known = ledger_by_ref.get(t.referenceId)
+                        if known is None:
+                            ledger_by_ref[t.referenceId] = row = LedgerRow(t, e["file"], e["sha256"])
+                            out.ledger.append(row)
+                        elif known.tx != t:
+                            out.problems.append(f"{e['file']}: entry {t.referenceId} differs from the same entry in {known.source_file}")
 
     group: list = []
     for item in pages:

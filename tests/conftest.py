@@ -12,10 +12,14 @@ ASSETS_PATH = f"{ACCOUNT}/assets"
 HISTORY_PATH = f"{ACCOUNT}/value/history"
 
 
-def write_capture(day_dir: Path, name: str, body: bytes, path: str, at: str) -> None:
+TRANSACTIONS_PATH = f"{ACCOUNT}/transactions"
+TRANSACTIONS_URL = "https://api.ig.com" + TRANSACTIONS_PATH + "?startDate=2025-08-01T00:00:00.000Z&endDate=2026-11-24T23:59:59.999Z"
+
+
+def write_capture(day_dir: Path, name: str, body: bytes, path: str, at: str, url: str = "") -> None:
     """Store a capture and index it; `at` is the time of day, e.g. '10:00:01.5'."""
     (day_dir / name).write_bytes(body)
-    entry = {"file": name, "captured_at_utc": f"2026-01-01T{at}+00:00", "host": "api.ig.com", "path": path,
+    entry = {"file": name, "captured_at_utc": f"2026-01-01T{at}+00:00", "host": "api.ig.com", "path": path, "url": url,
              "status": 200, "sha256": hashlib.sha256(body).hexdigest(), "redacted": False}
     with (day_dir / "index.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
@@ -34,6 +38,7 @@ def snapshots_dir(tmp_path, monkeypatch):
     write_capture(day, "p1.json", (FIXTURES / "assets_page_1.json").read_bytes(), ASSETS_PATH, "10:00:03")
     details = (FIXTURES / "instrument_details.json").read_bytes()
     write_capture(day, "d.json", details, "/eu-investments-api-gateway/instruments/X/details", "10:00:04")
+    write_capture(day, "t.json", (FIXTURES / "transactions.json").read_bytes(), TRANSACTIONS_PATH, "10:00:05", TRANSACTIONS_URL)
     return base
 
 

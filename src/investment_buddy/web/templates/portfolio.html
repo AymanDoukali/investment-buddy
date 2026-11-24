@@ -23,6 +23,19 @@
   {% endif %}
 </div>
 <div class="card">
+  <strong>Cash flows</strong>
+  {% if ledger %}
+  <p>Credits (type VIRTUAL_CASH_INCREASE): {{ ledger.credits.total }} EUR over {{ ledger.credits.count }} entries
+     <span class="empty">&mdash; not all of them are deposits (small credits with odd cents are not): deposits are not computed yet.</span></p>
+  <p>Dividends received: {{ ledger.dividends.total }} EUR over {{ ledger.dividends.count }} entries
+     <span class="empty">({% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} EUR, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %})</span></p>
+  <p class="empty">Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
+     to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
+  {% else %}
+  <p class="empty">No transactions capture imported yet.</p>
+  {% endif %}
+</div>
+<div class="card">
   <table>
     <tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
         <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th>Price date</th></tr>

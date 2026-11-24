@@ -85,6 +85,51 @@ class ValueHistory(BaseModel):
         return v
 
 
+class Delta(BaseModel):
+    amount: Decimal  # signed: credits positive, debits negative
+    currency: str
+
+    @field_validator("currency")
+    @classmethod
+    def only_eur(cls, v: str) -> str:
+        if v != CURRENCY:
+            raise ValueError(f"unsupported currency {v!r}, only {CURRENCY} is handled")
+        return v
+
+
+class LedgerInstrument(BaseModel):
+    name: str
+
+
+class Transaction(BaseModel):
+    classification: str
+    category: str
+    referenceId: str
+    bookingDate: datetime
+    valueDate: datetime
+    type: str
+    delta: Delta
+    instrument: LedgerInstrument | None = None
+
+
+class TransactionsMeta(BaseModel):
+    limit: int
+    results: int
+    resultsIncomplete: bool
+
+
+class TransactionsPage(BaseModel):
+    meta: TransactionsMeta
+    transactions: list[Transaction]
+
+    @model_validator(mode="after")
+    def complete(self):
+        # totals over a truncated ledger would be silently wrong
+        if self.meta.resultsIncomplete or self.meta.results != len(self.transactions):
+            raise ValueError("incomplete transactions capture")
+        return self
+
+
 class InstrumentDetails(BaseModel):
     instrumentId: str
     name: str

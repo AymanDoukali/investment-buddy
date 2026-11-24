@@ -1,0 +1,129 @@
+{
+ "meta": {
+  "limit": 1000,
+  "results": 9,
+  "resultsIncomplete": false
+ },
+ "transactions": [
+  {
+   "classification": "CashTransaction",
+   "category": "MISCELLANEOUS",
+   "referenceId": "456a639b-28d8-534b-abd1-6be5fc9159d5",
+   "bookingDate": "2026-11-10T12:42:39.816936Z",
+   "valueDate": "2026-11-10T12:42:39.816936Z",
+   "type": "VIRTUAL_CASH_INCREASE",
+   "delta": {
+    "amount": 600.00,
+    "currency": "EUR"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "MISCELLANEOUS",
+   "referenceId": "ecc7190e-ced9-5b24-886c-84763aae6187",
+   "bookingDate": "2026-10-01T20:49:25.076918Z",
+   "valueDate": "2026-10-01T20:49:25.076918Z",
+   "type": "VIRTUAL_CASH_INCREASE",
+   "delta": {
+    "amount": 2250.00,
+    "currency": "EUR"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "MISCELLANEOUS",
+   "referenceId": "d8524ded-fc9a-5923-9e1f-3a55d29c231b",
+   "bookingDate": "2026-08-27T14:50:25.350558Z",
+   "valueDate": "2026-08-27T14:50:25.350558Z",
+   "type": "VIRTUAL_CASH_INCREASE",
+   "delta": {
+    "amount": 39.93,
+    "currency": "EUR"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "DIVIDEND",
+   "referenceId": "4002063c-509c-5603-a806-a6e5013ecbfe",
+   "bookingDate": "2026-11-05T14:19:06.716154Z",
+   "valueDate": "2026-11-04T00:00:00Z",
+   "type": "CASH_DIVIDEND",
+   "delta": {
+    "amount": 0.75,
+    "currency": "EUR"
+   },
+   "instrument": {
+    "name": "Test Instrument 1"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "DIVIDEND",
+   "referenceId": "f116c889-0098-5ccb-8c93-c67a6350e7e0",
+   "bookingDate": "2026-10-30T14:32:11.515374Z",
+   "valueDate": "2026-10-29T00:00:00Z",
+   "type": "CASH_DIVIDEND",
+   "delta": {
+    "amount": 0.21,
+    "currency": "EUR"
+   },
+   "instrument": {
+    "name": "Test Instrument 2"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "DIVIDEND",
+   "referenceId": "98492c64-b604-5cc0-a6ec-0b9fc7bb9953",
+   "bookingDate": "2026-07-23T13:17:03.597116Z",
+   "valueDate": "2026-07-23T00:00:00Z",
+   "type": "DIVIDEND_OPTION",
+   "delta": {
+    "amount": 2.25,
+    "currency": "EUR"
+   },
+   "instrument": {
+    "name": "Test Instrument 3"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "DIVIDEND",
+   "referenceId": "3083b70e-423e-57d7-ab6a-10df3d6fc63a",
+   "bookingDate": "2026-05-07T13:44:00.407045Z",
+   "valueDate": "2026-05-07T13:44:00.407045Z",
+   "type": "CAPITAL_DISTRIBUTION",
+   "delta": {
+    "amount": 4.56,
+    "currency": "EUR"
+   },
+   "instrument": {
+    "name": "Test Instrument 4"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "TRANSACTION",
+   "referenceId": "e29cc52c-d910-5a10-be94-5b80ba97e73a",
+   "bookingDate": "2026-11-16T15:04:55.551634Z",
+   "valueDate": "2026-11-18T00:00:00Z",
+   "type": "ORDER_EXECUTION",
+   "delta": {
+    "amount": -195.00,
+    "currency": "EUR"
+   }
+  },
+  {
+   "classification": "CashTransaction",
+   "category": "TRANSACTION",
+   "referenceId": "bd8d960c-f986-50c8-af54-96f61e5b36de",
+   "bookingDate": "2026-11-19T16:02:53.151003Z",
+   "valueDate": "2026-11-23T00:00:00Z",
+   "type": "ORDER_EXECUTION",
+   "delta": {
+    "amount": 120.00,
+    "currency": "EUR"
+   }
+  }
+ ]
+}

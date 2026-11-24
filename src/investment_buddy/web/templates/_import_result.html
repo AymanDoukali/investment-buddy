@@ -1,7 +1,8 @@
 {% if r.error %}
   <p class="error">Import failed: {{ r.error }}</p>
 {% else %}
-  <p>{{ r.imported }} new snapshot(s) stored, {{ r.already_present }} already present. <a href="/portfolio">View portfolio</a></p>
+  <p>{{ r.imported }} new snapshot(s) stored, {{ r.already_present }} already present; {{ r.ledger_new }} new ledger entries.
+     <a href="/portfolio">View portfolio</a></p>
   {% if r.problems %}
   <p class="error">{{ r.problems|length }} problem(s), the affected captures were skipped:</p>
   <ul>{% for p in r.problems %}<li>{{ p }}</li>{% endfor %}</ul>

@@ -106,7 +106,7 @@ transactions: [ {classification, category, referenceId, bookingDate, valueDate, 
 | `category` | `type` | Count | Notes |
 |---|---|---|---|
 | `TRANSACTION` | `ORDER_EXECUTION` | 338 | Same number as filled orders. No instrument field. |
-| `MISCELLANEOUS` | `VIRTUAL_CASH_INCREASE` | 18 | No instrument, `delta` always positive. **Hypothesis: deposits. Not confirmed.** |
+| `MISCELLANEOUS` | `VIRTUAL_CASH_INCREASE` | 18 | No instrument, `delta` always positive. **Not only deposits:** the owner's own total of deposits is lower than the sum of these entries. Seven entries do not match a deposit: six small amounts with odd cents and one round amount (found by subset-sum, the only combination matching the owner's total). Nothing in the payload distinguishes them: the fields are identical. |
 | `DIVIDEND` | `CASH_DIVIDEND` | 41 | Has `instrument.name` (name only, no ticker or id). `delta` positive. |
 | `DIVIDEND` | `DIVIDEND_OPTION` | 2 | |
 | `DIVIDEND` | `CAPITAL_DISTRIBUTION` | 1 | |

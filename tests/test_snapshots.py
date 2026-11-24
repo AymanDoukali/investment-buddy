@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from conftest import ASSETS_PATH, FIXTURES, HISTORY_PATH, drop_capture, write_capture
+from conftest import ASSETS_PATH, FIXTURES, HISTORY_PATH, TRANSACTIONS_PATH, TRANSACTIONS_URL, drop_capture, write_capture
 from investment_buddy import db
 from investment_buddy.models import AssetsPage
 from investment_buddy.parsing import parse_captures
@@ -77,6 +77,47 @@ def test_same_payload_captured_at_another_time_is_another_snapshot(snapshots_dir
     conn = db.connect(tmp_path / "t.db")
     assert db.import_captures(conn)["imported"] == 2  # identical bytes, two capture instants
     assert db.import_captures(conn)["imported"] == 0  # replaying the same captures adds nothing
+
+
+def _fixture_ledger():
+    return json.loads((FIXTURES / "transactions.json").read_text("utf-8"), parse_float=Decimal)
+
+
+def test_ledger_totals_are_exact_and_the_import_is_idempotent(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    assert db.import_captures(conn)["ledger_new"] == 9
+    assert db.import_captures(conn)["ledger_new"] == 0
+    tx = _fixture_ledger()["transactions"]
+    s = db.ledger_summary(conn)
+    assert s["credits"]["total"] == sum(t["delta"]["amount"] for t in tx if t["type"] == "VIRTUAL_CASH_INCREASE")
+    assert s["dividends"]["total"] == sum(t["delta"]["amount"] for t in tx if t["category"] == "DIVIDEND")
+    assert (s["credits"]["count"], s["dividends"]["count"]) == (3, 4)
+    assert set(s["dividends"]["by_type"]) == {"CASH_DIVIDEND", "DIVIDEND_OPTION", "CAPITAL_DISTRIBUTION"}
+    assert (s["window_start"], s["window_end"]) == ("2025-08-01", "2026-11-24")
+
+
+def test_a_changed_ledger_entry_is_reported_and_the_stored_one_kept(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.import_captures(conn)
+    changed = _fixture_ledger()
+    changed["transactions"][0]["delta"]["amount"] += 1
+    body = json.dumps(changed, default=str).encode()  # Decimal -> string is fine for the parser
+    write_capture(snapshots_dir / "2026-01-01", "t2.json", body, TRANSACTIONS_PATH, "10:30:00", TRANSACTIONS_URL)
+    result = db.import_captures(conn)
+    assert any("differs" in p for p in result["problems"])
+    kept = conn.execute("SELECT amount FROM ledger_entry WHERE reference_id = ?", (changed["transactions"][0]["referenceId"],)).fetchone()[0]
+    assert Decimal(kept) == _fixture_ledger()["transactions"][0]["delta"]["amount"]
+
+
+def test_a_truncated_ledger_capture_is_refused(snapshots_dir, tmp_path):
+    drop_capture(snapshots_dir, "t.json")
+    truncated = _fixture_ledger()
+    truncated["meta"]["resultsIncomplete"] = True
+    write_capture(snapshots_dir / "2026-01-01", "t3.json", json.dumps(truncated, default=str).encode(), TRANSACTIONS_PATH, "10:00:05",
+                  TRANSACTIONS_URL)
+    conn = db.connect(tmp_path / "t.db")
+    result = db.import_captures(conn)
+    assert any("incomplete" in p for p in result["problems"]) and db.ledger_summary(conn) is None
 
 
 def test_foreign_currency_is_refused():
