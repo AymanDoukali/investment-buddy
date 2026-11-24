@@ -65,13 +65,17 @@ def _pct(ratio: str) -> str:
 
 @app.get("/portfolio")
 def portfolio(request: Request):
-    data = error = ledger = None
+    data = error = ledger = chart = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 data = db.latest_snapshot(conn)
                 ledger = db.ledger_summary(conn)
+                if data:
+                    cfg = config.get().history
+                    chart = {"total": history.total_value_series(conn), "currency": config.get().general.currency,
+                             "height": cfg.chart_height_px, "colors": cfg.colors.model_dump()}
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:
@@ -84,7 +88,7 @@ def portfolio(request: Request):
             p["position_updated"] = p["position_updated_at_utc"][:10]
         snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
         snap["cash"] = db.cash(snap)
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger})
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart})
 
 
 @app.get("/orders")

@@ -36,6 +36,22 @@
   </div>
 </div>
 
+{% if chart %}
+<div class="card">
+  <h2 class="card-title">Total value</h2>
+  <div id="total-chart" aria-label="Chart of the total value over time"></div>
+  <p class="note">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
+    snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.</p>
+  {% if chart.total.unclassified_credits %}
+  <p class="error">{{ chart.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
+    <a href="/cash-flows">Classify them</a>.</p>
+  {% endif %}
+</div>
+<script id="history-data" type="application/json">{{ chart|tojson }}</script>
+<script src="/static/plotly.min.js"></script>
+<script src="/static/history.js?v={{ static_v('history.js') }}"></script>
+{% endif %}
+
 <div class="card">
   <h2 class="card-title">Cash flows</h2>
   {% if ledger %}

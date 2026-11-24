@@ -14,24 +14,27 @@
   const xs = (points) => points.map((p) => p.t);
   const ys = (points, key) => points.map((p) => p[key]);
 
-  // Total value: IG's daily series, our snapshots, cumulative deposits. A null breaks the line (a day without data).
-  const total = data.total;
-  const traces = [];
-  if (total.ig_daily.length) {
-    traces.push({name: 'IG daily total value', x: xs(total.ig_daily), y: ys(total.ig_daily, 'y'), mode: 'lines',
-                 line: {color: colors.ig_daily}, connectgaps: false});
+  // Total value (Portfolio page): IG's daily series, our snapshots, cumulative deposits. A null breaks the line (a day without data).
+  if (data.total) {
+    const total = data.total;
+    const traces = [];
+    if (total.ig_daily.length) {
+      traces.push({name: 'IG daily total value', x: xs(total.ig_daily), y: ys(total.ig_daily, 'y'), mode: 'lines',
+                   line: {color: colors.ig_daily}, connectgaps: false});
+    }
+    if (total.snapshots.length) {
+      traces.push({name: 'Our snapshots', x: xs(total.snapshots), y: ys(total.snapshots, 'y'), mode: 'lines+markers',
+                   line: {color: colors.snapshots}, marker: {color: colors.snapshots}, connectgaps: false});
+    }
+    if (total.deposits.length) {
+      traces.push({name: 'Deposits (cumulative, as you classified them)', x: xs(total.deposits), y: ys(total.deposits, 'y'),
+                   mode: 'lines', line: {color: colors.deposits, shape: 'hv'}});
+    }
+    Plotly.newPlot('total-chart', traces, layout(data.currency), options);
   }
-  if (total.snapshots.length) {
-    traces.push({name: 'Our snapshots', x: xs(total.snapshots), y: ys(total.snapshots, 'y'), mode: 'lines+markers',
-                 line: {color: colors.snapshots}, marker: {color: colors.snapshots}, connectgaps: false});
-  }
-  if (total.deposits.length) {
-    traces.push({name: 'Deposits (cumulative, as you classified them)', x: xs(total.deposits), y: ys(total.deposits, 'y'),
-                 mode: 'lines', line: {color: colors.deposits, shape: 'hv'}});
-  }
-  Plotly.newPlot('total-chart', traces, layout(data.currency), options);
+  if (!data.positions) return;
 
-  // Price of one position, at each snapshot.
+  // Price of one position, at each snapshot (History page).
   const select = document.getElementById('position-select');
   const instruments = data.positions.instruments;
   for (const item of instruments) {

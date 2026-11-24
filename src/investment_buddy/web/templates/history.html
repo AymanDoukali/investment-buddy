@@ -9,16 +9,6 @@
   from the <a href="/raw-data">Raw data</a> page, or <a href="/sync">run a sync</a>.</p>
 {% else %}
 <div class="card">
-  <h2 class="card-title">Total value</h2>
-  <div id="total-chart" aria-label="Chart of the total value over time"></div>
-  <p class="note">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
-    snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.</p>
-  {% if data.total.unclassified_credits %}
-  <p class="error">{{ data.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
-    <a href="/cash-flows">Classify them</a>.</p>
-  {% endif %}
-</div>
-<div class="card">
   <h2 class="card-title">Price of a position</h2>
   <div class="toolbar">
     <label for="position-select">Instrument <select id="position-select"></select></label>
