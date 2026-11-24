@@ -23,6 +23,8 @@ templates = Jinja2Templates(directory=HERE / "templates")
 _cfg = config.get()
 templates.env.globals["poll_seconds"] = _cfg.web.poll_seconds  # refresh rate of the live panels
 templates.env.globals["currency"] = _cfg.general.currency
+# a changed static file gets a new address, so that the browser never keeps an old script or stylesheet
+templates.env.globals["static_v"] = lambda name: int((HERE / "static" / name).stat().st_mtime)
 
 # shortcut: the handle lives in server memory, a server restart forgets a running exploration; upgrade with a pid file if needed.
 proc: subprocess.Popen | None = None

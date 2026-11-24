@@ -49,7 +49,7 @@
     const traces = [];
     // The price exists only where we have snapshots: without any, the chart keeps the average cost and the quantity.
     if (priced.length) {
-      traces.push({name: 'Price', x: xs(item.points), y: ys(item.points, 'price'), mode: 'lines+markers',
+      traces.push({name: 'Price (our snapshots)', x: xs(item.points), y: ys(item.points, 'price'), mode: 'lines+markers',
                    line: {color: colors.price}, marker: {color: colors.price}, connectgaps: false});
       traces.push({name: 'Average price (IG, tax not included)', x: xs(item.points), y: ys(item.points, 'avg'), mode: 'lines',
                    line: {color: colors.average_price, dash: 'dash'}, connectgaps: false});
@@ -59,6 +59,12 @@
                    line: {color: colors.average_cost, shape: 'hv', width: 3}, connectgaps: false});
       traces.push({name: 'Quantity held', x: xs(item.steps), y: ys(item.steps, 'qty'), mode: 'lines', yaxis: 'y2',
                    line: {color: colors.quantity, shape: 'hv'}, connectgaps: false});
+    }
+    // The price derived from your movements: what you paid (or received) per unit at each order, joined in time order.
+    const priced_orders = item.orders.filter((o) => o.unit !== null);
+    if (priced_orders.length) {
+      traces.push({name: 'Price at your orders (derived)', x: xs(priced_orders), y: ys(priced_orders, 'unit'), mode: 'lines',
+                   line: {color: colors.price, width: 1}, hoverinfo: 'skip'});
     }
     for (const [side, symbol, color] of [['BUY', 'triangle-up', colors.buy], ['SELL', 'triangle-down', colors.sell]]) {
       const orders = item.orders.filter((o) => o.side === side && o.unit !== null);
