@@ -165,6 +165,12 @@ class Costs(BaseModel):
     rounding_slack: Decimal
 
 
+class Benchmark(BaseModel):
+    instrument_ids: list[str]
+    range_label: str
+    settle_seconds: int
+
+
 class Tax(BaseModel):
     rate: Decimal
     loss_carryforward_years: int
@@ -200,6 +206,7 @@ class Config(BaseModel):
     redaction: Redaction
     history: History
     costs: Costs
+    benchmark: Benchmark
     tax: Tax
     probe: Probe
     schedule: Schedule

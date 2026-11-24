@@ -98,6 +98,13 @@ costs: # pairing of the filled orders with the ledger, to find the transaction t
   max_fee_rate: "0.01" # the tax is 0.19 % to 0.42 % of the order amount on the 338 orders; a larger gap is not paired
   rounding_slack: "0.02" # amounts are rounded to the cent on both sides
 
+benchmark: # the reference ETFs of the shadow portfolio (owner's ids, 2026-11-24)
+  instrument_ids:
+    - 5a9fc525-c671-4029-af7f-4e814e0c7c43 # Vanguard FTSE All-World (VWRA, IE00BK5BQT80)
+    - 967ee4d9-d84e-4f34-93e1-6f3c35cd900b # VUAG (not seen in any capture yet, name and ISIN unknown)
+  range_label: MAX # text of the chart control that selects the longest range, on the instrument page
+  settle_seconds: 8 # after the click: time left for the chart request to arrive
+
 tax: # estimate of the French tax on realized gains (flat tax), used by the Performance page
   rate: "0.314" # owner's figure (2026-11-24); applies to a net realized gain of the calendar year
   loss_carryforward_years: 10 # a net loss can be set against the gains of this many following years

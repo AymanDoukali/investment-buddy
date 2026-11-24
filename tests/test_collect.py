@@ -12,7 +12,7 @@ def _run(**over):
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": {0, 1}, "orders_pages": {0}, "orders_total_pages": 1,
          "total_pages": 2, "history_seen": True, "full_history_seen": True, "ledger_seen": True, "instrument_ids": {},
          "details": set(),
-         "instruments_failed": 0, "snapshots_new": 1, "ledger_new": 0, "problems": []}
+         "instruments_failed": 0, "benchmark_failed": 0, "snapshots_new": 1, "ledger_new": 0, "problems": []}
     return outcome({**t, **over})
 
 
@@ -22,7 +22,7 @@ def test_run_outcomes():
     assert _run(login_failed=True)[0] == "login_failed"
     assert _run(assets_pages={0})[0] == "error"  # page 1 never arrived: no complete portfolio
     assert _run(snapshots_new=0)[0] == "error"  # captured but the parser stored nothing
-    assert _run(ledger_seen=False)[0] == "partial" and _run(instruments_failed=2)[0] == "partial"
+    assert _run(ledger_seen=False)[0] == "partial" and _run(instruments_failed=2)[0] == "partial" and _run(benchmark_failed=1)[0] == "partial"
     kind, message = _run(full_history_seen=False)
     assert kind == "partial" and "MAXIMUM" in message
     assert "element intercepts" in _run(full_history_seen=False, range_error="TimeoutError: element intercepts pointer events")[1]

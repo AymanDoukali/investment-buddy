@@ -54,6 +54,8 @@ def outcome(t: dict) -> tuple[str, str]:
     if not _orders_complete(t):
         seen, total = len(t["orders_pages"]), t["orders_total_pages"]
         issues.append(f"the executed orders are incomplete ({seen} of {total if total is not None else '?'} pages)")
+    if t["benchmark_failed"]:
+        issues.append(f"{t['benchmark_failed']} benchmark chart(s) not loaded or not clicked ({t.get('range_error') or 'no detail'})")
     if t["instruments_failed"]:
         issues.append(f"{t['instruments_failed']} instrument page(s) gave no details")
     if t["problems"]:
@@ -161,7 +163,7 @@ RANGE_DEBUG_JS = """() => {
   const visible = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   const groups = [...document.querySelectorAll('[role=radiogroup]')].map((g) => ({
     aria_label: g.getAttribute('aria-label'), text: (g.innerText || '').trim().slice(0, 60), visible: visible(g)}));
-  const labels = [...document.querySelectorAll('label')]
+  const labels = [...document.querySelectorAll('label, button, [role=tab], [role=radio]')]
     .filter((l) => /^(24H|1[SWMA]|3M|6M|MAX|YTD)$/.test((l.innerText || '').trim()))
     .map((l) => {
       const r = l.getBoundingClientRect();
@@ -184,6 +186,14 @@ def _dump_range_debug(page) -> None:
     COLLECT_DEBUG_FILE.write_text(json.dumps({"at_utc": datetime.now(timezone.utc).isoformat(), **info}, indent=1), encoding="utf-8")
 
 
+def _select_benchmark_range(page) -> None:
+    """Clicks the longest range (MAX) of the chart on an instrument page. Only the text of the control is known (owner:
+    "click MAX"), not its structure, so any visible element holding exactly that text is used. The first real run shows
+    whether it is the right one: the paths received after the click are listed in the sync status."""
+    page.get_by_text(_cfg.benchmark.range_label, exact=True).locator("visible=true").first.click(
+        timeout=_cfg.collector.click_timeout_seconds * 1000)
+
+
 def _instruments_with_isin() -> set[str]:
     if not db.DB_PATH.exists():
         return set()
@@ -201,6 +211,8 @@ def browse(args, t: dict, report) -> None:
     pages, col = _cfg.ig.pages, _cfg.collector
 
     def track(entry: dict, body: bytes | None) -> None:
+        if t["benchmark_watch"] and body is not None and len(t["benchmark_paths"]) < 30:
+            t["benchmark_paths"].add(entry["host"] + entry["path"])
         if body is None or entry["status"] != 200 or entry["host"] != API_HOST:
             return
         path = entry["path"]
@@ -302,6 +314,25 @@ def browse(args, t: dict, report) -> None:
                         t["session_dropped"] = True
                         return
                 page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
+
+            for n, instrument_id in enumerate(_cfg.benchmark.instrument_ids, 1):
+                report(f"benchmark chart {n}/{len(_cfg.benchmark.instrument_ids)}")
+                if not _visit(page, pages.instrument.format(instrument_id=instrument_id)):
+                    t["benchmark_failed"] += 1
+                    continue
+                t["benchmark_watch"] = True  # every JSON path received from the click on is listed in the status
+                try:
+                    _select_benchmark_range(page)
+                    page.wait_for_timeout(_cfg.benchmark.settle_seconds * 1000)
+                except PlaywrightError as e:
+                    t["benchmark_failed"] += 1
+                    t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
+                    _dump_range_debug(page)
+                t["benchmark_watch"] = False
+                if _at_login(page):
+                    t["session_dropped"] = True
+                    return
+                page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)
         finally:
             context.close()
 
@@ -314,7 +345,7 @@ def main() -> None:
          "assets_pages": set(),
          "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
-         "instruments_failed": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
+         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_paths": set(), "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "finished_at_utc": None, "outcome": None, "message": "", "headless": args.headless}
 
@@ -346,7 +377,8 @@ def main() -> None:
                   full_history_seen=t["full_history_seen"],
                   ledger_seen=t["ledger_seen"], instruments_visited=len(t["details"]), snapshots_new=t["snapshots_new"],
                   ledger_new=t["ledger_new"], orders_new=t["orders_new"],
-                  orders_pages=len(t["orders_pages"]), orders_total_pages=t["orders_total_pages"], problems=t["problems"][:5])
+                  orders_pages=len(t["orders_pages"]), orders_total_pages=t["orders_total_pages"], problems=t["problems"][:5],
+                  benchmark_paths=sorted(t["benchmark_paths"]))
     _write_status(status)
     print(f"{kind}: {message}", flush=True)
 
