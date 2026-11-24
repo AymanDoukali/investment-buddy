@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 
 from investment_buddy import config, db
 from investment_buddy.captures import COLLECT_DEBUG_FILE, DATA_DIR, PROFILE_DIR, SYNC_STATUS_FILE
-from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _TRANSACTIONS
+from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _ORDERS, _TRANSACTIONS
 from investment_buddy.recorder import Recorder
 
 _cfg = config.get()
@@ -51,6 +51,9 @@ def outcome(t: dict) -> tuple[str, str]:
         issues.append(f"the full value history ({_cfg.ig.value_history.full_range}) was not captured{why}")
     if not t["ledger_seen"]:
         issues.append("the transactions were not captured")
+    if not _orders_complete(t):
+        seen, total = len(t["orders_pages"]), t["orders_total_pages"]
+        issues.append(f"the executed orders are incomplete ({seen} of {total if total is not None else '?'} pages)")
     if t["instruments_failed"]:
         issues.append(f"{t['instruments_failed']} instrument page(s) gave no details")
     if t["problems"]:
@@ -62,6 +65,10 @@ def outcome(t: dict) -> tuple[str, str]:
 
 def _portfolio_complete(t: dict) -> bool:
     return bool(t["history_seen"] and t["total_pages"] is not None and set(range(t["total_pages"])) <= t["assets_pages"])
+
+
+def _orders_complete(t: dict) -> bool:
+    return t["orders_total_pages"] is not None and set(range(t["orders_total_pages"])) <= t["orders_pages"]
 
 
 def _clean(message: str, lines: int = 1) -> str:
@@ -209,6 +216,10 @@ def browse(args, t: dict, report) -> None:
                 t["full_history_seen"] = True
         elif _TRANSACTIONS.match(path):
             t["ledger_seen"] = True
+        elif _ORDERS.match(path):
+            meta = json.loads(body)["meta"]
+            t["orders_pages"].add(meta["pageNumber"])
+            t["orders_total_pages"] = meta["totalPages"]
         elif _DETAILS.match(path):
             t["details"].add(path.rstrip("/").split("/")[-2])
 
@@ -272,6 +283,14 @@ def browse(args, t: dict, report) -> None:
                 t["session_dropped"] = True  # one login per run: no second attempt, the run ends with what it has
                 return
 
+            report("executed orders")
+            _visit(page, pages.orders)
+            orders_scroll = lambda: _scroll_down(page) if t["orders_pages"] else None  # noqa: E731
+            _wait_until(page, lambda: _orders_complete(t), col.orders_wait_timeout_seconds, orders_scroll)
+            if not _orders_complete(t) and _at_login(page):
+                t["session_dropped"] = True
+                return
+
             known = _instruments_with_isin()
             todo = [i for i in t["instrument_ids"] if i not in known][: col.max_new_instruments_per_run]
             for n, instrument_id in enumerate(todo, 1):
@@ -293,6 +312,7 @@ def main() -> None:
     args = parser.parse_args()
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
          "assets_pages": set(),
+         "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
          "instruments_failed": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -317,6 +337,7 @@ def main() -> None:
             conn.close()
         # only the problems of this run's captures: earlier failed runs must not make every later run "partial"
         t["snapshots_new"], t["ledger_new"], t["problems"] = result["imported"], result["ledger_new"], result["new_problems"]
+        t["orders_new"] = result["orders_new"]
     except Exception as e:
         t["error"] = t["error"] or _clean(f"import failed, {type(e).__name__}: {e}")
     kind, message = outcome(t)
@@ -324,7 +345,8 @@ def main() -> None:
                   message=message, assets_pages=len(t["assets_pages"]), history_seen=t["history_seen"],
                   full_history_seen=t["full_history_seen"],
                   ledger_seen=t["ledger_seen"], instruments_visited=len(t["details"]), snapshots_new=t["snapshots_new"],
-                  ledger_new=t["ledger_new"], problems=t["problems"][:5])
+                  ledger_new=t["ledger_new"], orders_new=t["orders_new"],
+                  orders_pages=len(t["orders_pages"]), orders_total_pages=t["orders_total_pages"], problems=t["problems"][:5])
     _write_status(status)
     print(f"{kind}: {message}", flush=True)
 

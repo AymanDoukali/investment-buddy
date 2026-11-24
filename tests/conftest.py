@@ -10,6 +10,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 ACCOUNT = "/eu-investments-api-gateway/accounts/ACC"
 ASSETS_PATH = f"{ACCOUNT}/assets"
 HISTORY_PATH = f"{ACCOUNT}/value/history"
+ORDERS_PATH = f"{ACCOUNT}/orders/history"
 
 
 TRANSACTIONS_PATH = f"{ACCOUNT}/transactions"
@@ -39,6 +40,7 @@ def snapshots_dir(tmp_path, monkeypatch):
     details = (FIXTURES / "instrument_details.json").read_bytes()
     write_capture(day, "d.json", details, "/eu-investments-api-gateway/instruments/X/details", "10:00:04")
     write_capture(day, "t.json", (FIXTURES / "transactions.json").read_bytes(), TRANSACTIONS_PATH, "10:00:05", TRANSACTIONS_URL)
+    write_capture(day, "o.json", (FIXTURES / "orders_page_0.json").read_bytes(), ORDERS_PATH, "10:00:06")
     return base
 
 

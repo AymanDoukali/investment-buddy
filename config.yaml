@@ -26,11 +26,13 @@ ig:
     login: https://www.ig.com/fr/login
     portfolio: https://deal.ig.com/eu/web-platform/portfolio
     activity: https://deal.ig.com/eu/web-platform/activity # deposits, withdrawals, dividends
+    orders: https://deal.ig.com/eu/web-platform/orders/executed # filled orders, 20 per page, the next page loads on scroll
     instrument: https://deal.ig.com/eu/web-platform/instrument/{instrument_id}
   endpoints: # regular expressions on the path of the responses we parse (docs/ig_endpoints.md)
     assets: ^/eu-investments-api-gateway/accounts/[^/]+/assets$
     value_history: ^/eu-investments-api-gateway/accounts/[^/]+/value/history$
     transactions: ^/eu-investments-api-gateway/accounts/[^/]+/transactions$
+    orders_history: ^/eu-investments-api-gateway/accounts/[^/]+/orders/history$
     instrument_details: ^/eu-investments-api-gateway/instruments/[^/]+/details$
   value_history: # the portfolio chart's ranges (observed with the click log, 2026-11-24)
     stored_ranges:
@@ -56,6 +58,7 @@ browser:
 
 collector:
   wait_timeout_seconds: 60 # per step: how long to wait for the expected responses
+  orders_wait_timeout_seconds: 180 # the executed orders load 20 per scroll step (17 pages observed): longer wait
   manual_login_timeout_seconds: 300 # visible mode without credentials in .env: time left to log in by hand
   login_timeout_seconds: 30 # automatic login: time to show the form and to leave the login page after the click
   click_timeout_seconds: 15 # time allowed to find and click a control on a page
@@ -70,6 +73,7 @@ parsing:
 ledger:
   credit_type: VIRTUAL_CASH_INCREASE # credits IG does not label: the owner classifies them (deposit or other)
   dividend_category: DIVIDEND # category of the dividend entries (CASH_DIVIDEND, DIVIDEND_OPTION, CAPITAL_DISTRIBUTION)
+  order_execution_type: ORDER_EXECUTION # one ledger entry per filled order: used to cross-check the orders
 
 redaction: # case-insensitive patterns, applied to every captured URL
   auth_url_pattern: login|auth|token|session # bodies of matching URLs are never stored

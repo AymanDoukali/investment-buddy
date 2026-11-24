@@ -181,3 +181,18 @@ def test_foreign_currency_is_refused():
     page["assets"][0]["bookCost"]["currencyIsoCode"] = "USD"
     with pytest.raises(ValidationError):
         AssetsPage.model_validate(page)
+
+
+def test_orders_keep_their_exact_size_and_the_import_is_idempotent(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    assert db.import_captures(conn)["orders_new"] == 5
+    assert db.import_captures(conn)["orders_new"] == 0
+    view = db.orders_view(conn)
+    sizes = {r["size"] for r in view["rows"]}
+    assert "0.8324084349" in sizes and "3" in sizes  # ten decimals and an integer, as IG sends them
+    limit = next(r for r in view["rows"] if r["order_type"] == "LIMIT")
+    assert limit["limit_price"] == "17" and limit["unit_price"] == Decimal(17)  # derived: cash / size
+    check = view["check"]
+    assert check["stored"] == 5 and check["net_invested"] == check["buys"] - check["sells"]
+    assert check["ledger"] == 2 and "ledger_net_invested" not in check  # counts differ: no total comparison
+    assert len(db.orders_view(conn, "instrument c")["rows"]) == 1

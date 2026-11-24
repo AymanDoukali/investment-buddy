@@ -1,0 +1,71 @@
+{
+  "meta": {
+   "pageNumber": 0,
+   "pageSize": 20,
+   "totalPages": 1,
+   "totalResults": 5
+  },
+  "orders": [
+   {
+    "orderId": "5c73a871-3c61-5e6c-9afb-a066f0302ad8",
+    "cashAmount": 60.00,
+    "size": 0.1984126983,
+    "direction": "BUY",
+    "orderReference": "REF1",
+    "createdAt": "2026-04-16T14:16:50Z",
+    "status": "FILLED",
+    "instrumentId": "9f16bb37-a891-5cd0-af09-93ef2b77df17",
+    "instrumentName": "Instrument A",
+    "orderType": "MARKET"
+   },
+   {
+    "orderId": "9d8c8286-935e-52b9-bb0e-898e49aaddb6",
+    "cashAmount": 51.00,
+    "size": 3,
+    "direction": "BUY",
+    "orderReference": "REF2",
+    "createdAt": "2026-05-13T20:00:12Z",
+    "status": "FILLED",
+    "instrumentId": "10901123-dda0-55df-8c49-aba0acd5c358",
+    "instrumentName": "Instrument B",
+    "orderType": "LIMIT",
+    "limitPrice": 17
+   },
+   {
+    "orderId": "2af6b2cb-31b4-5226-a968-29f6ec16aabd",
+    "cashAmount": 150.00,
+    "size": 0.8324084349,
+    "direction": "SELL",
+    "orderReference": "REF3",
+    "createdAt": "2026-05-04T17:58:33Z",
+    "status": "FILLED",
+    "instrumentId": "e7e217e4-2623-50bc-8b0e-37f01f5e01a2",
+    "instrumentName": "Instrument C",
+    "orderType": "MARKET"
+   },
+   {
+    "orderId": "6179cf3d-41ae-5633-84e8-b7898dec0d28",
+    "cashAmount": 30.00,
+    "size": 0.1634432034,
+    "direction": "BUY",
+    "orderReference": "REF4",
+    "createdAt": "2026-04-16T14:17:25Z",
+    "status": "FILLED",
+    "instrumentId": "7f8016e5-92f5-55ac-8769-9044030f0360",
+    "instrumentName": "Instrument D",
+    "orderType": "MARKET"
+   },
+   {
+    "orderId": "50097edf-d10c-5e2b-9a9c-b1a8a23c11ab",
+    "cashAmount": 30.00,
+    "size": 0.2165439582,
+    "direction": "BUY",
+    "orderReference": "REF5",
+    "createdAt": "2026-04-17T13:28:07Z",
+    "status": "FILLED",
+    "instrumentId": "97d09e8d-9d04-5381-82d1-1dd7dd9a68f9",
+    "instrumentName": "Instrument E",
+    "orderType": "MARKET"
+   }
+  ]
+ }

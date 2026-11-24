@@ -85,6 +85,23 @@ def portfolio(request: Request):
     return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger})
 
 
+@app.get("/orders")
+def orders_page(request: Request, q: str = ""):
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = db.orders_view(conn, q)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    for r in (data or {"rows": []})["rows"]:
+        r["when"] = r["created_at_utc"][:16].replace("T", " ")
+    return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q})
+
+
 @app.get("/history")
 def history_page(request: Request):
     data = error = None

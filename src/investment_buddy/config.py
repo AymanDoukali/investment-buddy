@@ -45,6 +45,7 @@ class Pages(BaseModel):
     login: str
     portfolio: str
     activity: str
+    orders: str
     instrument: str
 
     @field_validator("instrument")
@@ -59,9 +60,10 @@ class Endpoints(BaseModel):
     assets: str
     value_history: str
     transactions: str
+    orders_history: str
     instrument_details: str
 
-    @field_validator("assets", "value_history", "transactions", "instrument_details")
+    @field_validator("assets", "value_history", "transactions", "orders_history", "instrument_details")
     @classmethod
     def valid_regex(cls, v: str) -> str:
         return _regex(v)
@@ -109,6 +111,7 @@ class Browser(BaseModel):
 
 class Collector(BaseModel):
     wait_timeout_seconds: int
+    orders_wait_timeout_seconds: int
     manual_login_timeout_seconds: int
     login_timeout_seconds: int
     click_timeout_seconds: int
@@ -125,6 +128,7 @@ class Parsing(BaseModel):
 class Ledger(BaseModel):
     credit_type: str
     dividend_category: str
+    order_execution_type: str
 
 
 class Redaction(BaseModel):

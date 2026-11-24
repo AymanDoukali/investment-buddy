@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Orders</h1>
+{% if error %}
+  <p class="error">{{ error }}</p>
+{% elif not data or not data.check.stored %}
+  <p class="empty">No executed order stored yet. Run a sync (the collector opens the executed orders page), or import the captures in Raw data.</p>
+{% else %}
+  {% set c = data.check %}
+  <div class="card">
+    <p><strong>{{ c.stored }}</strong> filled orders stored: bought {{ "%.2f"|format(c.buys) }} {{ currency }}, sold {{ "%.2f"|format(c.sells) }} {{ currency }},
+      net invested {{ "%.2f"|format(c.net_invested) }} {{ currency }}.</p>
+    {% if c.ledger is none %}
+      <p class="empty">Cross-check impossible: no cash ledger imported yet.</p>
+    {% elif c.ledger != c.stored %}
+      <p class="error">Incomplete: the cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.</p>
+    {% elif c.ledger_net_invested == c.net_invested %}
+      <p>Cross-check with the cash ledger: same count ({{ c.ledger }}) and same net amount.</p>
+    {% else %}
+      <p class="error">Cross-check with the cash ledger: same count ({{ c.ledger }}) but the net amount differs
+        (ledger {{ "%.2f"|format(c.ledger_net_invested) }} {{ currency }}). The ledger is the cash that really moved. Observed on the first 100 orders: 2 differ from their ledger entry by a few cents, cause unknown.</p>
+    {% endif %}
+  </div>
+  <form class="filters" method="get" action="/orders">
+    <label>Instrument <input name="q" value="{{ q }}" placeholder="part of the name"></label>
+    <button>Filter</button>
+  </form>
+  <table>
+    <tr><th>Date (UTC)</th><th>Side</th><th>Instrument</th><th>Quantity</th><th>Amount ({{ currency }})</th>
+      <th title="Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.">Unit price (derived)</th>
+      <th>Type</th></tr>
+    {% for r in data.rows %}
+    <tr>
+      <td>{{ r.when }}</td><td>{{ r.direction }}</td><td>{{ r.instrument_name }}</td><td>{{ r.size }}</td>
+      <td>{{ r.cash_amount }}</td>
+      <td>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
+      <td>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="empty">No order matches this filter.</td></tr>
+    {% endfor %}
+  </table>
+{% endif %}
+{% endblock %}

@@ -9,7 +9,7 @@ from investment_buddy.collect import outcome
 
 
 def _run(**over):
-    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": {0, 1},
+    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": {0, 1}, "orders_pages": {0}, "orders_total_pages": 1,
          "total_pages": 2, "history_seen": True, "full_history_seen": True, "ledger_seen": True, "instrument_ids": {},
          "details": set(),
          "instruments_failed": 0, "snapshots_new": 1, "ledger_new": 0, "problems": []}
@@ -26,6 +26,8 @@ def test_run_outcomes():
     kind, message = _run(full_history_seen=False)
     assert kind == "partial" and "MAXIMUM" in message
     assert "element intercepts" in _run(full_history_seen=False, range_error="TimeoutError: element intercepts pointer events")[1]
+    kind, message = _run(orders_pages={0, 1}, orders_total_pages=3)
+    assert kind == "partial" and "2 of 3 pages" in message
     kind, message = _run(ledger_seen=False, session_dropped=True)
     assert kind == "partial" and "ended the session" in message
 
@@ -69,6 +71,8 @@ def test_scheduled_run_retries_only_what_is_configured(monkeypatch):
         return seen["attempts"], seen["outcome"]
 
     seen = {}
+    monkeypatch.setattr(schedule._S, "retries", 2)  # the test does not depend on the owner's config values
+    monkeypatch.setattr(schedule._S, "retry_outcomes", ["error"])
     assert attempts_for(["error", "error", "success"]) == (3, "success")
     assert attempts_for(["error"] * 5) == (3, "error")  # 2 retries at most, then the alert stays
     assert attempts_for(["login_failed"]) == (1, "login_failed")  # a rejected login is not retried by default

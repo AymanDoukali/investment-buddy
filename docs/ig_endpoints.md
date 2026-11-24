@@ -104,6 +104,8 @@ orders: [ {orderId, orderReference, createdAt, status, direction, orderType,
 - `direction`: `BUY` or `SELL`. `status`: `FILLED` (the only one requested). `orderType`: `MARKET` or `LIMIT`. `limitPrice` is present only on `LIMIT` orders (integer or float).
 - `size`: up to 10 decimals. `cashAmount`: 2 decimals. There is **no execution-price field**. Hypothesis: price = `cashAmount / size`. Whether `cashAmount` includes fees is unknown.
 - `createdAt` has no fractional seconds. It is the order creation time, not necessarily the execution time.
+- Checked against the ledger on the first 100 orders (2026-11-24): `cashAmount` is positive for BUY and SELL; 98 of 100 equal the amount of one `ORDER_EXECUTION` entry (negative for a buy). The 2 others differ by 0.30 and 0.07 EUR (both `size` 1, market orders); one was created on the evening of 04-22 and its ledger entry is booked the next morning, so `createdAt` is not the execution time. Cause of the difference unknown (hypothesis: `cashAmount` is an estimate at order time, or includes something the ledger does not).
+- The collector visits the page and scrolls until all pages arrived (`ig.pages.orders`, `collector.orders_wait_timeout_seconds`). Not yet verified on IG: the 5 pages captured so far came from the owner's scrolling.
 - `GET .../orders` (no `/history`) returned an empty list: no pending order at capture time.
 
 ### 1.8 `GET .../transactions?startDate=...&endDate=...` — cash ledger
@@ -159,7 +161,7 @@ Given by the owner on 2026-11-24 (addresses of the pages he browsed, no account 
 | Login | `https://www.ig.com/fr/login` | `encryptionkey`, `validate/api/session` |
 | Portfolio | `https://deal.ig.com/eu/web-platform/portfolio` | `assets` pages 0 and 1, then `value/history`, within about 2 s of each other; `prices/{id}` polling |
 | Activity (deposits, withdrawals, dividends) | `https://deal.ig.com/eu/web-platform/activity` | `transactions` |
-| Executed orders | `https://deal.ig.com/eu/web-platform/orders/executed` | `orders/history`, 20 per page; the 5 pages captured came from scrolling. Not visited by the collector yet (no orders parser). |
+| Executed orders | `https://deal.ig.com/eu/web-platform/orders/executed` | `orders/history`, 20 per page; the 5 pages captured came from scrolling. Visited by the collector since increment 6 (see decisions.md). |
 | Instrument | `https://deal.ig.com/eu/web-platform/instrument/{instrumentId}` | `instruments/{id}`, `instruments/{id}/details` (ISIN), `assets/{id}`, `watchlist/instruments/{id}`, `prices/{id}`, third-party widgets |
 
 `{instrumentId}` is the UUID found in the positions. The collector reads these addresses from `config.yaml`.

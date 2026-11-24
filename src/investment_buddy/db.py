@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -62,6 +62,23 @@ CREATE TABLE IF NOT EXISTS value_history_point (
   PRIMARY KEY (point_date, captured_at_utc)
 );
 """
+# v6: the filled orders (orders/history). An order is an event, identified by IG's orderId, insert-only. No foreign key
+# to instrument: a fully sold instrument is not in the positions, so it may not be there.
+ORDERS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS executed_order (
+  order_id TEXT PRIMARY KEY,
+  created_at_utc TEXT NOT NULL,
+  instrument_id TEXT NOT NULL,
+  instrument_name TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('BUY', 'SELL')),
+  order_type TEXT NOT NULL,
+  size TEXT NOT NULL,
+  cash_amount TEXT NOT NULL,
+  limit_price TEXT,
+  source_file TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL
+);
+"""
 
 
 def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
@@ -71,7 +88,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
 
 
-MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5}
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -107,7 +124,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
@@ -190,9 +207,10 @@ def import_captures(conn: sqlite3.Connection, since: str | None = None) -> dict:
             )
         ledger_new = _store_ledger(conn, parsed)
         history_new = _store_history(conn, parsed)
+        orders_new = _store_orders(conn, parsed)
     new_problems = [p for p in parsed.problems if since is None or p.at >= since]
     return {"imported": imported, "already_present": present, "ledger_new": ledger_new, "history_new": history_new,
-            "problems": parsed.problems, "new_problems": new_problems}
+            "orders_new": orders_new,            "problems": parsed.problems, "new_problems": new_problems}
 
 
 def _store_history(conn: sqlite3.Connection, parsed: Parsed) -> int:
@@ -204,6 +222,47 @@ def _store_history(conn: sqlite3.Connection, parsed: Parsed) -> int:
          for p in parsed.history_points],
     )
     return conn.total_changes - before
+
+
+def _store_orders(conn: sqlite3.Connection, parsed: Parsed) -> int:
+    """Insert-only: an order already stored is never modified; a difference is reported."""
+    new = 0
+    for row in parsed.orders:
+        o = row.order
+        values = (to_utc_text(o.createdAt), o.instrumentId, o.instrumentName, o.direction, o.orderType, _text(o.size),
+                  _text(o.cashAmount), None if o.limitPrice is None else _text(o.limitPrice))
+        stored = conn.execute(
+            "SELECT created_at_utc, instrument_id, instrument_name, direction, order_type, size, cash_amount, limit_price "
+            "FROM executed_order WHERE order_id = ?", (o.orderId,)).fetchone()
+        if stored is None:
+            conn.execute("INSERT INTO executed_order VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                         (o.orderId, *values, row.source_file, row.source_sha256))
+            new += 1
+        elif tuple(stored) != values:
+            parsed.problems.append(Problem(f"order {o.orderId} differs from the stored one: kept the stored one",
+                                           datetime.now(timezone.utc).isoformat()))
+    return new
+
+
+def orders_view(conn: sqlite3.Connection, name_filter: str = "") -> dict:
+    """The stored orders (newest first, filtered on the instrument name) and a cross-check with the cash ledger.
+
+    The ledger has one ORDER_EXECUTION entry per filled order (signed: a buy is negative). The totals are only compared
+    when both counts are equal: otherwise the orders are known to be incomplete."""
+    all_rows = [dict(r) for r in conn.execute("SELECT * FROM executed_order ORDER BY created_at_utc DESC, order_id")]
+    needle = name_filter.strip().lower()
+    rows = [r for r in all_rows if needle in r["instrument_name"].lower()]
+    for r in rows:
+        r["unit_price"] = Decimal(r["cash_amount"]) / Decimal(r["size"]) if Decimal(r["size"]) else None  # derived
+    ledger = conn.execute("SELECT amount FROM ledger_entry WHERE type = ?", (_cfg.ledger.order_execution_type,)).fetchall()
+    has_ledger = conn.execute("SELECT 1 FROM ledger_capture LIMIT 1").fetchone() is not None
+    buys = sum((Decimal(r["cash_amount"]) for r in all_rows if r["direction"] == "BUY"), Decimal(0))
+    sells = sum((Decimal(r["cash_amount"]) for r in all_rows if r["direction"] == "SELL"), Decimal(0))
+    check = {"stored": len(all_rows), "ledger": len(ledger) if has_ledger else None, "buys": buys, "sells": sells,
+             "net_invested": buys - sells}
+    if has_ledger and len(ledger) == len(all_rows):
+        check["ledger_net_invested"] = -sum((Decimal(r["amount"]) for r in ledger), Decimal(0))
+    return {"rows": rows, "check": check}
 
 
 def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:

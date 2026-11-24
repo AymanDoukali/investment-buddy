@@ -11,7 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import ValidationError
 
 from investment_buddy import captures, config
-from investment_buddy.models import Asset, AssetsPage, InstrumentDetails, Transaction, TransactionsPage, ValueHistory
+from investment_buddy.models import (
+    Asset, AssetsPage, InstrumentDetails, Order, OrdersPage, Transaction, TransactionsPage, ValueHistory)
 
 _cfg = config.get()
 API_HOST = _cfg.ig.api_host
@@ -19,6 +20,7 @@ _ASSETS = re.compile(_cfg.ig.endpoints.assets)
 _DETAILS = re.compile(_cfg.ig.endpoints.instrument_details)
 _HISTORY = re.compile(_cfg.ig.endpoints.value_history)
 _TRANSACTIONS = re.compile(_cfg.ig.endpoints.transactions)
+_ORDERS = re.compile(_cfg.ig.endpoints.orders_history)
 PAIRING_WINDOW = timedelta(seconds=_cfg.parsing.history_pairing_window_seconds)
 # A missing or duplicated position is caught by the count and identifier checks, not by this value check.
 VALUE_TOLERANCE = _cfg.parsing.value_tolerance
@@ -52,10 +54,18 @@ class LedgerRow:
 
 
 @dataclass
+class OrderRow:
+    order: Order
+    source_file: str
+    source_sha256: str
+
+
+@dataclass
 class Parsed:
     snapshots: list[Snapshot] = field(default_factory=list)
     details: list[InstrumentDetails] = field(default_factory=list)
     ledger: list[LedgerRow] = field(default_factory=list)  # one row per referenceId
+    orders: list[OrderRow] = field(default_factory=list)  # one row per orderId, any page of any capture
     ledger_captures: list[dict] = field(default_factory=list)  # one per transactions capture: window and size
     history_points: list[dict] = field(default_factory=list)  # every point of every value-history capture
     problems: list[str] = field(default_factory=list)
@@ -84,6 +94,7 @@ def parse_captures() -> Parsed:
     pages = []  # (captured_at_utc, file, sha256, AssetsPage), in capture order
     histories = []  # (captured_at, file, sha256, ValueHistory)
     ledger_by_ref: dict[str, LedgerRow] = {}
+    orders_by_id: dict[str, OrderRow] = {}
     for day in sorted(captures.list_days()):
         for e in captures.read_index(day):
             if not e["file"] or e["host"] != API_HOST or e["status"] != 200:
@@ -106,6 +117,16 @@ def parse_captures() -> Parsed:
                     out.history_points += [
                         {"point_date": pt.pointInTime.isoformat(), "value": pt.value, "captured_at_utc": e["captured_at_utc"],
                          "source_file": e["file"], "source_sha256": e["sha256"]} for pt in history.totalValueSnapshots]
+            elif _ORDERS.match(e["path"]):
+                orders_page = _load(day, e, out.problems, OrdersPage)
+                for o in orders_page.orders if orders_page else []:
+                    known = orders_by_id.get(o.orderId)
+                    if known is None:
+                        orders_by_id[o.orderId] = row = OrderRow(o, e["file"], e["sha256"])
+                        out.orders.append(row)
+                    elif known.order != o:
+                        out.problems.append(Problem(
+                            f"{e['file']}: order {o.orderId} differs from the same order in {known.source_file}", e["captured_at_utc"]))
             elif _TRANSACTIONS.match(e["path"]):
                 ledger_page = _load(day, e, out.problems, TransactionsPage)
                 query = parse_qs(urlsplit(e.get("url", "")).query)

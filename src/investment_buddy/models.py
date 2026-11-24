@@ -132,6 +132,47 @@ class TransactionsPage(BaseModel):
         return self
 
 
+class Order(BaseModel):
+    """A filled order. IG gives no currency, no price and no fee field: cashAmount is always positive (also for a SELL)
+    and is taken as euros, the account currency."""
+
+    orderId: str
+    createdAt: datetime
+    status: str
+    direction: str
+    orderType: str
+    instrumentId: str
+    instrumentName: str
+    size: Decimal
+    cashAmount: Decimal
+    limitPrice: Decimal | None = None  # LIMIT orders only
+
+    @field_validator("status")
+    @classmethod
+    def filled(cls, v: str) -> str:
+        if v != "FILLED":  # only filled orders were requested and observed
+            raise ValueError(f"unexpected order status {v!r}")
+        return v
+
+    @field_validator("direction")
+    @classmethod
+    def known_direction(cls, v: str) -> str:
+        if v not in ("BUY", "SELL"):
+            raise ValueError(f"unexpected direction {v!r}")
+        return v
+
+    @model_validator(mode="after")
+    def tz_aware(self):
+        if self.createdAt.tzinfo is None:
+            raise ValueError("createdAt without timezone")
+        return self
+
+
+class OrdersPage(BaseModel):
+    meta: Meta
+    orders: list[Order]
+
+
 class InstrumentDetails(BaseModel):
     instrumentId: str
     name: str
