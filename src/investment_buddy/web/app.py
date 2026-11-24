@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, costs, db, history, performance
+from investment_buddy import captures, config, costs, db, history, performance, positions_pnl
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -136,6 +136,21 @@ def performance_page(request: Request):
         except (RuntimeError, sqlite3.Error) as e:
             error = str(e)
     return templates.TemplateResponse(request, "performance.html", {"page": "performance", "data": data, "error": error})
+
+
+@app.get("/positions")
+def positions_page(request: Request):
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = positions_pnl.positions_view(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    return templates.TemplateResponse(request, "positions.html", {"page": "positions", "data": data, "error": error})
 
 
 def _credits_context() -> dict:
