@@ -3,16 +3,18 @@ import re
 import sqlite3
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
+import yaml
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
 
-from investment_buddy import captures, db
+from investment_buddy import captures, config, db
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -21,6 +23,7 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 # shortcut: the handle lives in server memory, a server restart forgets a running exploration; upgrade with a pid file if needed.
 proc: subprocess.Popen | None = None
+sync_proc: subprocess.Popen | None = None  # same shortcut as above
 
 
 def _today() -> str:
@@ -38,8 +41,8 @@ def explore_state() -> dict:
     return {"state": "stopped" if code == 0 else "error", "count": count, "log": "\n".join(log.splitlines()[-15:])}
 
 
-def _panel(request: Request):
-    return templates.TemplateResponse(request, "_explore_panel.html", {"s": explore_state()})
+def _panel(request: Request, note: str | None = None):
+    return templates.TemplateResponse(request, "_explore_panel.html", {"s": explore_state(), "note": note})
 
 
 @app.get("/")
@@ -125,9 +128,73 @@ def import_captures(request: Request):
     return templates.TemplateResponse(request, "_import_result.html", {"r": result})
 
 
+def _running(p: subprocess.Popen | None) -> bool:
+    return p is not None and p.poll() is None
+
+
+def sync_view() -> dict:
+    status = None
+    if captures.SYNC_STATUS_FILE.exists():
+        try:
+            status = json.loads(captures.SYNC_STATUS_FILE.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:  # caught while being replaced: the next poll reads it
+            pass
+    running = _running(sync_proc)
+    died = sync_proc is not None and not running and sync_proc.returncode != 0 and (status is None or status["state"] == "running")
+    log = ""
+    if died and captures.SYNC_LOG_FILE.exists():
+        log = "\n".join(captures.SYNC_LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])
+    last = age = None
+    if db.DB_PATH.exists():
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                last = db.latest_snapshot_time(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error):
+            pass
+    if last:
+        age = round((datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 3600, 1)
+    # a stale "running" status without a live process (server restarted) is shown as unknown, not as running
+    return {"running": running, "status": status, "died": died, "log": log, "last_snapshot_at": last, "age_hours": age,
+            "stale": bool(status and status["state"] == "running" and sync_proc is None)}
+
+
+def _sync_panel(request: Request, note: str | None = None):
+    return templates.TemplateResponse(request, "_sync_panel.html", {"v": sync_view(), "note": note})
+
+
 @app.get("/sync")
 def sync(request: Request):
-    return templates.TemplateResponse(request, "sync.html", {"page": "sync"})
+    return templates.TemplateResponse(request, "sync.html", {"page": "sync", "v": sync_view(), "note": None})
+
+
+@app.get("/sync/status")
+def sync_status(request: Request):
+    return _sync_panel(request)
+
+
+@app.post("/sync/start")
+def sync_start(request: Request):
+    global sync_proc
+    if _running(proc):  # same browser profile: two Edge instances cannot share it
+        return _sync_panel(request, "The exploration is running and uses the same browser profile: stop it first.")
+    if not _running(sync_proc):
+        try:
+            config.load()
+        except (OSError, yaml.YAMLError, ValidationError) as e:
+            return _sync_panel(request, f"config.yaml is not usable: {str(e).splitlines()[0]}")
+        captures.DATA_DIR.mkdir(exist_ok=True)
+        log = captures.SYNC_LOG_FILE.open("w", encoding="utf-8")
+        sync_proc = subprocess.Popen(
+            [sys.executable, "-m", "investment_buddy.collect"],
+            cwd=captures.ROOT,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    return _sync_panel(request)
 
 
 @app.get("/raw-data")
@@ -144,6 +211,8 @@ def status(request: Request):
 @app.post("/explore/start")
 def start(request: Request):
     global proc
+    if _running(sync_proc):
+        return _panel(request, "A sync is running and uses the same browser profile: wait for it to finish.")
     if proc is None or proc.poll() is not None:
         captures.DATA_DIR.mkdir(exist_ok=True)
         captures.STOP_FILE.unlink(missing_ok=True)

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Sync</h1>
-<p class="card empty">No sync yet. Session status, last run and the launch button will arrive in increment 3.</p>
+<p class="empty">One click opens Edge on your IG session, loads the portfolio and activity pages and stores a snapshot.
+  If the session has expired, log in yourself in the Edge window (2FA included): the run waits for you.</p>
+{% include "_sync_panel.html" %}
 {% endblock %}

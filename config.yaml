@@ -1,0 +1,13 @@
+# Non-secret settings. Secrets (IG_EMAIL, IG_PASSWORD) belong in .env, never here.
+ig:
+  # Pages the collector opens. Observed addresses, given by the owner on 2026-11-24.
+  login_url: https://www.ig.com/fr/login
+  portfolio_url: https://deal.ig.com/eu/web-platform/portfolio
+  activity_url: https://deal.ig.com/eu/web-platform/activity   # deposits, withdrawals, dividends
+  instrument_url: https://deal.ig.com/eu/web-platform/instrument/{instrument_id}
+
+collector:
+  wait_timeout_seconds: 60             # per step: how long to wait for the expected responses
+  manual_login_timeout_seconds: 300    # visible mode only: time left to log in (2FA included) when the session expired
+  max_new_instruments_per_run: 10      # instrument pages opened per run, only for instruments without ISIN
+  pause_between_instruments_seconds: 5

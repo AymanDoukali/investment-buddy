@@ -9,6 +9,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "playwright>=1.65.2",
     "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
     "uvicorn>=0.54.0",
 ]
 

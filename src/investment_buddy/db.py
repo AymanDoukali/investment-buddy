@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS ledger_capture (
 );
 """
 # v4: the owner's classification of the credits (a credit is not necessarily a deposit, see docs/decisions.md).
-ROLES = ("deposit", "bonus", "other")
+# The CHECK below still lists 'bonus' because schema v4 shipped with it; the application only writes ROLES.
+ROLES = ("deposit", "other")
 ROLE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger_role (
   reference_id TEXT PRIMARY KEY REFERENCES ledger_entry,
@@ -246,6 +247,10 @@ def ledger_summary(conn: sqlite3.Connection) -> dict | None:
         "dividends": {"count": sum(n for n, _ in by_type.values()), "total": sum((t for _, t in by_type.values()), Decimal(0)),
                       "by_type": {k: {"count": n, "total": t} for k, (n, t) in sorted(by_type.items())}},
     }
+
+
+def latest_snapshot_time(conn: sqlite3.Connection) -> str | None:
+    return conn.execute("SELECT MAX(captured_at_utc) FROM snapshot").fetchone()[0]
 
 
 def cash(snapshot: dict) -> Decimal | None:

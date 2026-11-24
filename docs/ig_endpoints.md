@@ -138,6 +138,20 @@ Intercom (messenger), OneTrust (cookie consent, geolocation, consent receipts), 
 
 Also seen on the instrument pages: about 30 distinct paths on `widgetlib.trkd-hs.com/inno-data-api_IG/...` (company profile, basic quotes with dividend fields, shareholders, sustainability scores, exchange list, UI translations), authorized by `api.ig.com/eu-investments-api-gateway/inno-data-api/auth/token` (body not stored). It is a third-party market-data widget library embedded by IG. Observation only: using it as a data source is a later decision, and it is not IG's portfolio API.
 
-## 5. Stability
+## 5. Platform pages
+
+Given by the owner on 2026-11-24 (addresses of the pages he browsed, no account identifier in them). The endpoint each page triggers is what the owner reported plus the capture timing; it was not verified page by page.
+
+| Page | Address | Triggers (observed or reported) |
+|---|---|---|
+| Login | `https://www.ig.com/fr/login` | `encryptionkey`, `validate/api/session` |
+| Portfolio | `https://deal.ig.com/eu/web-platform/portfolio` | `assets` pages 0 and 1, then `value/history`, within about 2 s of each other; `prices/{id}` polling |
+| Activity (deposits, withdrawals, dividends) | `https://deal.ig.com/eu/web-platform/activity` | `transactions` |
+| Executed orders | `https://deal.ig.com/eu/web-platform/orders/executed` | `orders/history`, 20 per page; the 5 pages captured came from scrolling. Not visited by the collector yet (no orders parser). |
+| Instrument | `https://deal.ig.com/eu/web-platform/instrument/{instrumentId}` | `instruments/{id}`, `instruments/{id}/details` (ISIN), `assets/{id}`, `watchlist/instruments/{id}`, `prices/{id}`, third-party widgets |
+
+`{instrumentId}` is the UUID found in the positions. The collector reads these addresses from `config.yaml`.
+
+## 6. Stability
 
 Nothing here is documented by IG, so none of it is guaranteed stable. Raw responses are kept so that parsing can be redone if the format changes.

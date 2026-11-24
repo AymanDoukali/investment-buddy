@@ -12,6 +12,8 @@ SNAPSHOTS_DIR = DATA_DIR / "snapshots"
 PROFILE_DIR = DATA_DIR / "browser_profile"
 STOP_FILE = DATA_DIR / "explore.stop"
 LOG_FILE = DATA_DIR / "explore.log"
+SYNC_STATUS_FILE = DATA_DIR / "sync_status.json"
+SYNC_LOG_FILE = DATA_DIR / "sync.log"
 
 # shortcut: name-based heuristics, they can miss a secret with an unusual name; review captures before sharing.
 _AUTH_URL = re.compile(r"login|auth|token|session", re.I)
