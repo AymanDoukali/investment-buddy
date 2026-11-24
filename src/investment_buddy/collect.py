@@ -24,8 +24,12 @@ from investment_buddy.recorder import Recorder
 
 def outcome(t: dict) -> tuple[str, str]:
     """(status, message) of a run, from what was captured and imported."""
+    if t["login_failed"]:
+        return "login_failed", ("IG did not accept the login, or the login page changed. No retry was made (one attempt per run): "
+                                "check IG_EMAIL and IG_PASSWORD in .env, then log in by hand once to make sure the account is not locked.")
     if t["login_required"]:
-        return "login_required", "The session has expired (the login page was reached). Run again with the visible browser and log in."
+        return "login_required", ("The session has expired and the login was not completed. Set IG_EMAIL and IG_PASSWORD in .env "
+                                  "for an automatic login, or run again and log in by hand in the Edge window.")
     if t["error"]:
         return "error", t["error"]
     if not _portfolio_complete(t):
@@ -33,6 +37,8 @@ def outcome(t: dict) -> tuple[str, str]:
     if t["snapshots_new"] == 0:
         return "error", "The portfolio was captured but no snapshot was stored. " + "; ".join(t["problems"][:3])
     issues = []
+    if t["session_dropped"]:
+        issues.append("IG ended the session during the run")
     if not t["ledger_seen"]:
         issues.append("the transactions were not captured")
     if t["instruments_failed"]:
@@ -93,8 +99,23 @@ def _visit(page, url: str) -> bool:
 
 
 def _at_login(page, login_url: str) -> bool:
+    """On the login page: by address, or because the observed login form (form#loginForm) is on the page."""
     here, login = urlsplit(page.url), urlsplit(login_url)
-    return here.netloc == login.netloc and here.path.startswith(login.path)
+    if here.netloc == login.netloc and here.path.startswith(login.path):
+        return True
+    try:
+        return page.locator("#loginForm").count() > 0
+    except PlaywrightError:  # page navigating
+        return False
+
+
+def _login(page, email: str, password: str, login_url: str, timeout: int) -> bool:
+    """Fills the observed form once and submits it. True if the browser left the login page. Never retries."""
+    page.wait_for_selector("#loginForm", state="visible", timeout=timeout * 1000)
+    page.fill("#account_id", email)
+    page.fill("#nonEncryptedPassword", password)  # the "remember me" box (#remember) is left alone
+    page.click("#loginbutton")
+    return _wait_until(page, lambda: not _at_login(page, login_url), timeout)
 
 
 def _instruments_with_isin() -> set[str]:
@@ -142,14 +163,24 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
             _visit(page, ig.portfolio_url)
             done = lambda: _portfolio_complete(t)  # noqa: E731
             scroll = lambda: _scroll_down(page) if t["history_seen"] else None  # noqa: E731
-            if not _wait_until(page, done, col.wait_timeout_seconds, scroll) and _at_login(page, ig.login_url):
-                if args.headless:
+            # Stop waiting as soon as the data is there or IG shows the login page (no need to wait a full minute).
+            _wait_until(page, lambda: done() or _at_login(page, ig.login_url), col.wait_timeout_seconds, scroll)
+            if not done() and _at_login(page, ig.login_url):
+                secrets = config.load_env()
+                email, password = secrets.get("IG_EMAIL"), secrets.get("IG_PASSWORD")
+                if email and password:
+                    report("logging in")
+                    if not _login(page, email, password, ig.login_url, col.login_timeout_seconds):
+                        t["login_failed"] = True
+                        return
+                elif args.headless:
                     t["login_required"] = True
                     return
-                report("waiting for you to log in")
-                if not _wait_until(page, lambda: not _at_login(page, ig.login_url), col.manual_login_timeout_seconds):
-                    t["login_required"] = True
-                    return
+                else:
+                    report("waiting for you to log in")
+                    if not _wait_until(page, lambda: not _at_login(page, ig.login_url), col.manual_login_timeout_seconds):
+                        t["login_required"] = True
+                        return
                 report("portfolio")
                 _visit(page, ig.portfolio_url)
                 _wait_until(page, done, col.wait_timeout_seconds, scroll)
@@ -160,6 +191,9 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
             report("transactions")
             _visit(page, ig.activity_url)
             _wait_until(page, lambda: t["ledger_seen"], col.wait_timeout_seconds)
+            if not t["ledger_seen"] and _at_login(page, ig.login_url):
+                t["session_dropped"] = True  # one login per run: no second attempt, the run ends with what it has
+                return
 
             known = _instruments_with_isin()
             todo = [i for i in t["instrument_ids"] if i not in known][: col.max_new_instruments_per_run]
@@ -168,6 +202,9 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
                 _visit(page, ig.instrument_url.format(instrument_id=instrument_id))
                 if not _wait_until(page, lambda: instrument_id in t["details"], col.wait_timeout_seconds):
                     t["instruments_failed"] += 1
+                    if _at_login(page, ig.login_url):
+                        t["session_dropped"] = True
+                        return
                 page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
         finally:
             context.close()
@@ -177,7 +214,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     args = parser.parse_args()
-    t = {"login_required": False, "error": None, "assets_pages": set(), "total_pages": None, "history_seen": False,
+    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": set(), "total_pages": None, "history_seen": False,
          "ledger_seen": False, "instrument_ids": {}, "details": set(), "instruments_failed": 0,
          "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),

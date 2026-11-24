@@ -8,6 +8,7 @@ ig:
 
 collector:
   wait_timeout_seconds: 60             # per step: how long to wait for the expected responses
-  manual_login_timeout_seconds: 300    # visible mode only: time left to log in (2FA included) when the session expired
+  manual_login_timeout_seconds: 300    # visible mode without credentials in .env: time left to log in by hand
+  login_timeout_seconds: 30            # automatic login: time to show the form and to leave the login page after the click
   max_new_instruments_per_run: 10      # instrument pages opened per run, only for instruments without ISIN
   pause_between_instruments_seconds: 5
