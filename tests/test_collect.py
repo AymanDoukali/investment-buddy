@@ -12,7 +12,7 @@ def _run(**over):
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": {0, 1}, "orders_pages": {0}, "orders_total_pages": 1,
          "total_pages": 2, "history_seen": True, "full_history_seen": True, "ledger_seen": True, "instrument_ids": {},
          "details": set(),
-         "instruments_failed": 0, "benchmark_failed": 0, "snapshots_new": 1, "ledger_new": 0, "problems": []}
+         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_missing": [], "benchmark_problems": [], "snapshots_new": 1, "ledger_new": 0, "problems": []}
     return outcome({**t, **over})
 
 

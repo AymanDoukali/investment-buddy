@@ -36,6 +36,7 @@ class Paths(BaseModel):
     sync_status: str
     sync_log: str
     collect_debug: str
+    benchmark_frames: str
     explore_log: str
     explore_stop: str
     explore_clicks: str
@@ -167,7 +168,14 @@ class Costs(BaseModel):
 
 class Benchmark(BaseModel):
     instrument_ids: list[str]
+    shadow_cost_rate: Decimal
+    ranges: list[str]
+    pan_drags: int
+    zoom_out_wheel_pixels: int
+    pan_pause_seconds: int
     range_label: str
+    frames_host: str
+    frames_max_bytes: int
     settle_seconds: int
 
 

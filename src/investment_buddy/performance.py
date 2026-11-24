@@ -7,6 +7,7 @@ in it. Rates (returns) are floats for display; amounts stay Decimal.
 """
 
 import sqlite3
+from bisect import bisect_left, bisect_right
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -72,6 +73,41 @@ def tax_years(realized: dict[int, Decimal]) -> list[dict]:
     return rows
 
 
+def _shadow(conn: sqlite3.Connection, instrument_id: str, flows: list[tuple[date, Decimal]], dates: list[date], end: date) -> dict | None:
+    """The same credits on the same dates, put into a reference ETF: each credit buys at the mean of the open and the
+    close of the first trading day on or after it, paying the cost rate of config.yaml. It is valued at the close of the
+    latest stored bar (days without a bar keep the last close, nothing is interpolated). None if no bar is stored."""
+    bars = conn.execute("SELECT bar_date, open, close FROM benchmark_bar WHERE instrument_id = ? ORDER BY bar_date", (instrument_id,)).fetchall()
+    fetch = conn.execute("SELECT symbol FROM benchmark_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1", (instrument_id,)).fetchone()
+    if not bars:
+        return None
+    days = [date.fromisoformat(b["bar_date"]) for b in bars]
+    if flows and flows[0][0] < days[0]:
+        return {"symbol": fetch["symbol"], "error": f"the stored prices start on {days[0]}, after the first credit ({flows[0][0]})"}
+    cost = config.get().benchmark.shadow_cost_rate
+    buys = []  # (credit date, units bought or None if no bar yet, amount)
+    for d, amount in flows:
+        k = bisect_left(days, d)
+        buys.append((d, None, amount) if k == len(days) else
+                    (d, amount * (1 - cost) / ((Decimal(bars[k]["open"]) + Decimal(bars[k]["close"])) / 2), amount))
+
+    def value_on(x: date) -> Decimal | None:
+        k = bisect_right(days, x) - 1
+        if k < 0:
+            return None
+        units = sum((u for d, u, _ in buys if d <= x and u is not None), ZERO)
+        waiting = sum((a for d, u, a in buys if d <= x and u is None), ZERO)  # credited after the last bar: still cash
+        return units * Decimal(bars[k]["close"]) + waiting
+
+    points = [(x, v) for x in dates if (v := value_on(x)) is not None]
+    value = value_on(end)
+    invested = sum((a for _, a in flows), ZERO)
+    gain = value - invested
+    return {"symbol": fetch["symbol"], "value": value, "gain": gain, "gain_ratio": gain / invested if invested else None,
+            "gain_after_tax": gain - max(gain, ZERO) * _T.rate, "twr": twr(points, flows), "xirr": xirr(flows, end, value),
+            "priced_until": days[-1], "error": None}
+
+
 def _tax_view(conn: sqlite3.Connection, cv: dict, tz=None) -> dict:
     realized: dict[int, Decimal] = {}
     for events in cv["events"].values():
@@ -124,4 +160,6 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
         "unexplained": gain - tax["realized"] - tax["unrealized"] - dividends, "transaction_tax": cv["fee_total"],
         "twr": twr(series, flows), "xirr": xirr(flows, end, value), "tax": tax,
         "gaps": (end - series[0][0]).days + 1 - len(series),
+        "shadows": [s for i in config.get().benchmark.instrument_ids if (s := _shadow(conn, i, flows, [d for d, _ in series], end))],
+        "shadow_cost": config.get().benchmark.shadow_cost_rate,
     }

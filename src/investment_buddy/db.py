@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -81,6 +81,35 @@ CREATE TABLE IF NOT EXISTS executed_order (
 """
 
 
+# v7: daily bars of the reference ETFs (benchmark.py). A fetch is one visit of the chart (one raw frames file for one
+# instrument); a bar is one closed trading day, insert-only. No foreign key to instrument: the reference ETFs may not be held.
+BENCHMARK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS benchmark_fetch (
+  fetch_id INTEGER PRIMARY KEY,
+  instrument_id TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  captured_at_utc TEXT NOT NULL,
+  bar_count INTEGER NOT NULL,
+  first_bar_date TEXT NOT NULL,
+  last_bar_date TEXT NOT NULL,
+  source_file TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL,
+  UNIQUE (instrument_id, source_file)
+);
+CREATE TABLE IF NOT EXISTS benchmark_bar (
+  instrument_id TEXT NOT NULL,
+  bar_date TEXT NOT NULL,
+  open TEXT NOT NULL,
+  high TEXT NOT NULL,
+  low TEXT NOT NULL,
+  close TEXT NOT NULL,
+  volume TEXT NOT NULL,
+  fetch_id INTEGER NOT NULL REFERENCES benchmark_fetch,
+  PRIMARY KEY (instrument_id, bar_date)
+);
+"""
+
+
 def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
     conn.executescript(HISTORY_SCHEMA)
     columns = [r[1] for r in conn.execute("PRAGMA table_info(position)")]
@@ -88,7 +117,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
 
 
-MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA}
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -124,7 +153,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

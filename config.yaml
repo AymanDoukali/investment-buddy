@@ -16,6 +16,7 @@ paths:
   sync_status: data/sync_status.json
   sync_log: data/sync.log
   collect_debug: data/collect_debug.json # structure of the page, written when the full range could not be selected
+  benchmark_frames: data/benchmark_frames # one .jsonl file per run: the frames received on the chart's websocket, kept raw before parsing
   explore_log: data/explore.log
   explore_stop: data/explore.stop # its presence asks the exploration to stop
   explore_clicks: data/explore_clicks.jsonl # what you click during an exploration: element type and label only
@@ -100,9 +101,16 @@ costs: # pairing of the filled orders with the ledger, to find the transaction t
 
 benchmark: # the reference ETFs of the shadow portfolio (owner's ids, 2026-11-24)
   instrument_ids:
-    - 5a9fc525-c671-4029-af7f-4e814e0c7c43 # Vanguard FTSE All-World (VWRA, IE00BK5BQT80)
-    - 967ee4d9-d84e-4f34-93e1-6f3c35cd900b # VUAG (not seen in any capture yet, name and ISIN unknown)
+    - 5a9fc525-c671-4029-af7f-4e814e0c7c43 # TRADEGATE:VWCE (Vanguard FTSE All-World, IE00BK5BQT80, EUR): the shadow portfolio's main reference
+    - 967ee4d9-d84e-4f34-93e1-6f3c35cd900b # TRADEGATE:VUAA (S&P 500, EUR), owner's second comparison
+  shadow_cost_rate: "0.006" # owner's choice (2026-11-24): cost of each purchase of the shadow portfolio, as a share of the amount
+  ranges: [6M] # chart ranges clicked in this order (the selector offers 1J, 1M, 6M, 1A, MAX); observed: 1J = 15 min bars, 1M = 4 h, 6M = daily (about 130 bars), 1A = weekly, MAX = monthly
+  pan_drags: 2 # after the last range: drags of the chart to the right, each one asks the chart for older bars (observation)
+  zoom_out_wheel_pixels: 600 # wheel turn over the chart before each drag (down = zoom out in TradingView, hypothesis); 0 = no zoom
+  pan_pause_seconds: 3 # wait after each drag
   range_label: MAX # text of the chart control that selects the longest range, on the instrument page
+  frames_host: tradingview # the chart's websocket whose received frames are kept (observed: widgetdata.tradingview.com)
+  frames_max_bytes: 8000000 # stop keeping frames after this many bytes in one run
   settle_seconds: 8 # after the click: time left for the chart request to arrive
 
 tax: # estimate of the French tax on realized gains (flat tax), used by the Performance page
