@@ -1,65 +1,102 @@
 {% extends "base.html" %}
+{% block title %}Performance · {% endblock %}
 {% block content %}
+{% from "_macros.html" import sign %}
 <h1>Performance</h1>
 {% if error %}
-  <p class="error">{{ error }}</p>
+  <p class="card error">{{ error }}</p>
 {% elif not data or not data.has_data %}
-  <p class="empty">Not enough data: run a sync, or import the captures in Raw data.</p>
+  <p class="card empty">Not enough data yet. <a href="/sync">Run a sync</a>, or import the captures in <a href="/raw-data">Raw data</a>.</p>
 {% else %}
   {% set d = data %}
   {% set t = d.tax %}
-  <div class="card">
-    <table>
-      <tr><td>Value on {{ d.end }}</td><td>{{ "%.2f"|format(d.value) }} {{ currency }}</td></tr>
-      <tr><td title="Deposits {{ '%.2f'|format(d.totals.deposit) }}, other credits {{ '%.2f'|format(d.totals.other) }}{% if d.totals.unclassified %}, not classified {{ '%.2f'|format(d.totals.unclassified) }}{% endif %}">Money in since {{ d.first_flow }}</td>
-        <td>{{ "%.2f"|format(d.invested) }} {{ currency }}</td></tr>
-      <tr><td><strong>Gain</strong></td><td><strong>{{ "%+.2f"|format(d.gain) }} {{ currency }}</strong>
-        {% if d.gain_ratio is not none %}({{ "%+.1f %%"|format(d.gain_ratio * 100) }}){% endif %}</td></tr>
-      <tr><td title="Rate {{ '%.1f %%'|format(t.rate * 100) }} on realized gains and on today's unrealized gain, losses offset and carried forward.">Gain after estimated tax</td>
-        <td>{{ "%+.2f"|format(d.gain_after_tax) }} {{ currency }}</td></tr>
-      <tr><td title="Realized {{ '%+.2f'|format(t.realized) }}, unrealized {{ '%+.2f'|format(t.unrealized) }}, dividends {{ '%.2f'|format(d.dividends) }}, transaction tax paid {{ '%.2f'|format(d.transaction_tax) }} (inside the gain), not explained {{ '%+.2f'|format(d.unexplained) }}.">Realized / unrealized</td>
-        <td>{{ "%+.2f"|format(t.realized) }} / {{ "%+.2f"|format(t.unrealized) }} {{ currency }}</td></tr>
-    </table>
+  {% set best = d.shadows|selectattr('error', 'none')|first %}
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Portfolio value on {{ d.end }}</div>
+      <div class="value">{{ "%.2f"|format(d.value) }} <small>{{ currency }}</small></div>
+      <div class="sub">{{ "%.2f"|format(d.invested) }} {{ currency }} put in since {{ d.first_flow }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Gain</div>
+      <div class="value {{ sign(d.gain) }}">{{ "%+.2f"|format(d.gain) }} <small>{{ currency }}</small></div>
+      <div class="sub">{% if d.gain_ratio is not none %}{{ "%+.1f %%"|format(d.gain_ratio * 100) }} of the money in · {% endif %}{{ "%+.2f"|format(d.gain_after_tax) }} after estimated tax</div>
+    </div>
+    {% if best %}
+    <div class="stat">
+      <div class="label">Versus {{ best.symbol.split(":")[-1] }}, same deposits</div>
+      <div class="value {{ sign(d.ref.gain - best.gain) }}">{{ "%+.2f"|format(d.ref.gain - best.gain) }} <small>{{ currency }}</small></div>
+      <div class="sub">on {{ d.ref.end }}: portfolio {{ "%+.2f"|format(d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ "%+.2f"|format(best.gain) }}</div>
+    </div>
+    {% endif %}
   </div>
+
   <div class="card">
-    <table>
-      <tr><th></th><th title="Read on {{ d.ref.end }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.">Portfolio on {{ d.ref.end }}</th>
-        {% for s in d.shadows %}<th title="The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ '%.2f %%'|format(d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until }}.">Shadow {{ s.symbol }}</th>{% endfor %}</tr>
-      {% for s in d.shadows if s.error %}<tr><td colspan="9" class="error">{{ s.symbol }}: {{ s.error }}.</td></tr>{% endfor %}
-      <tr><td>Value</td><td>{{ "%.2f"|format(d.ref.value) }}</td>{% for s in d.shadows %}<td>{{ "%.2f"|format(s.value) if not s.error else "n/a" }}</td>{% endfor %}</tr>
-      <tr><td>Gain</td><td>{{ "%+.2f"|format(d.ref.gain) }}</td>{% for s in d.shadows %}<td>{{ "%+.2f"|format(s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>
-      <tr><td>Gain after estimated tax</td><td>{{ "%+.2f"|format(d.ref.gain_after_tax) }}</td>{% for s in d.shadows %}<td>{{ "%+.2f"|format(s.gain_after_tax) if not s.error else "n/a" }}</td>{% endfor %}</tr>
-      <tr><td title="Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point }}.">Time-weighted return</td>
-        <td>{{ "%+.1f %%"|format(d.ref.twr * 100) if d.ref.twr is not none else "n/a" }}</td>
-        {% for s in d.shadows %}<td>{{ "%+.1f %%"|format(s.twr * 100) if not s.error and s.twr is not none else "n/a" }}</td>{% endfor %}</tr>
-      <tr><td title="Yearly rate that makes the money in grow to today's value, each credit counted from its own date.">Money-weighted return (XIRR, per year)</td>
-        <td>{{ "%+.1f %%"|format(d.ref.xirr * 100) if d.ref.xirr is not none else "n/a" }}</td>
-        {% for s in d.shadows %}<td>{{ "%+.1f %%"|format(s.xirr * 100) if not s.error and s.xirr is not none else "n/a" }}</td>{% endfor %}</tr>
-      {% if d.shadows %}<tr><td>Portfolio minus shadow (gain)</td><td></td>{% for s in d.shadows %}<td>{{ "%+.2f"|format(d.ref.gain - s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>{% endif %}
-    </table>
-    {% if not d.shadows %}<p class="empty">No reference prices yet: the next sync fetches them.</p>{% endif %}
-    {% if d.span_days < 365 %}<p class="empty">{{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.</p>{% endif %}
+    <h2 class="card-title">Value over time</h2>
+    <div id="value-chart" aria-label="Chart of the portfolio value against the reference ETFs"></div>
+    <p class="note">Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF,
+      priced up to its last closed day. The dashed step is the money you put in.</p>
   </div>
+
   <div class="card">
-    <strong>Value over time</strong>
-    <div id="value-chart"></div>
-    <p class="empty">Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF (priced up to its last closed day; weekends keep the last close). The dashed step is the money you put in.</p>
+    <h2 class="card-title">Portfolio against the shadow portfolios</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>{{ currency }}</th>
+          <th title="Read on {{ d.ref.end }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.">Portfolio <small>{{ d.ref.end }}</small></th>
+          {% for s in d.shadows %}<th title="The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ '%.2f %%'|format(d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until }}.">Shadow {{ s.symbol.split(":")[-1] }}</th>{% endfor %}
+        </tr></thead>
+        <tbody>
+          {% for s in d.shadows if s.error %}<tr><td colspan="9" class="error">{{ s.symbol }}: {{ s.error }}.</td></tr>{% endfor %}
+          <tr><td>Value</td><td>{{ "%.2f"|format(d.ref.value) }}</td>{% for s in d.shadows %}<td>{{ "%.2f"|format(s.value) if not s.error else "n/a" }}</td>{% endfor %}</tr>
+          <tr><td>Gain</td><td class="{{ sign(d.ref.gain) }}">{{ "%+.2f"|format(d.ref.gain) }}</td>{% for s in d.shadows %}<td class="{{ sign(s.gain) if not s.error }}">{{ "%+.2f"|format(s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>
+          <tr><td>Gain after estimated tax</td><td class="{{ sign(d.ref.gain_after_tax) }}">{{ "%+.2f"|format(d.ref.gain_after_tax) }}</td>{% for s in d.shadows %}<td class="{{ sign(s.gain_after_tax) if not s.error }}">{{ "%+.2f"|format(s.gain_after_tax) if not s.error else "n/a" }}</td>{% endfor %}</tr>
+          <tr><td title="Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point }}.">Time-weighted return</td>
+            <td class="{{ sign(d.ref.twr) }}">{{ "%+.1f %%"|format(d.ref.twr * 100) if d.ref.twr is not none else "n/a" }}</td>
+            {% for s in d.shadows %}<td class="{{ sign(s.twr) if not s.error }}">{{ "%+.1f %%"|format(s.twr * 100) if not s.error and s.twr is not none else "n/a" }}</td>{% endfor %}</tr>
+          <tr><td title="Yearly rate that makes the money in grow to today's value, each credit counted from its own date.">Money-weighted return (XIRR, per year)</td>
+            <td class="{{ sign(d.ref.xirr) }}">{{ "%+.1f %%"|format(d.ref.xirr * 100) if d.ref.xirr is not none else "n/a" }}</td>
+            {% for s in d.shadows %}<td class="{{ sign(s.xirr) if not s.error }}">{{ "%+.1f %%"|format(s.xirr * 100) if not s.error and s.xirr is not none else "n/a" }}</td>{% endfor %}</tr>
+          {% if d.shadows %}<tr><td>Portfolio minus shadow (gain)</td><td></td>{% for s in d.shadows %}<td class="{{ sign(d.ref.gain - s.gain) if not s.error }}">{{ "%+.2f"|format(d.ref.gain - s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if not d.shadows %}<p class="note">No reference prices yet: the next sync fetches them.</p>{% endif %}
+    {% if d.span_days < 365 %}<p class="note">{{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.</p>{% endif %}
   </div>
+
   <div class="card">
-    <strong>Tax on realized gains</strong>
-    <table>
-      <tr><th>Year</th><th>Net gain</th><th>Tax due</th><th>Loss carried</th><th>Tax credit</th></tr>
-      {% for r in t.rows %}
-      <tr><td>{{ r.year }}</td><td>{{ "%+.2f"|format(r.net) }}</td><td>{{ "%.2f"|format(r.tax) }}</td>
-        <td>{{ "%.2f"|format(r.loss_left) }}</td><td>{{ "%.2f"|format(r.credit_left) }}</td></tr>
-      {% else %}
-      <tr><td colspan="5" class="empty">No sale yet.</td></tr>
-      {% endfor %}
-    </table>
-    <p class="empty">Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends excluded. Tax credit = what the carried loss could save later.</p>
+    <h2 class="card-title">Where the gain comes from</h2>
+    <dl class="kv">
+      <dt>Realized (sales)</dt><dd class="{{ sign(t.realized) }}">{{ "%+.2f"|format(t.realized) }}</dd>
+      <dt>Unrealized (still held)</dt><dd class="{{ sign(t.unrealized) }}">{{ "%+.2f"|format(t.unrealized) }}</dd>
+      <dt>Dividends</dt><dd>{{ "%.2f"|format(d.dividends) }}</dd>
+      <dt>Not explained</dt><dd>{{ "%+.2f"|format(d.unexplained) }}</dd>
+      <dt>Transaction tax paid, inside the gain</dt><dd>{{ "%.2f"|format(d.transaction_tax) }}</dd>
+    </dl>
+    <p class="note">Money in: deposits {{ "%.2f"|format(d.totals.deposit) }}, other credits {{ "%.2f"|format(d.totals.other) }}{% if d.totals.unclassified %}, not classified {{ "%.2f"|format(d.totals.unclassified) }} (<a href="/cash-flows">classify them</a>){% endif %}. All amounts in {{ currency }}.</p>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Tax on realized gains</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Year</th><th>Net gain</th><th>Tax due</th><th title="A net loss is carried forward and offsets later gains.">Loss carried</th><th title="What the carried loss could save later.">Tax credit</th></tr></thead>
+        <tbody>
+          {% for r in t.rows %}
+          <tr><td>{{ r.year }}</td><td class="{{ sign(r.net) }}">{{ "%+.2f"|format(r.net) }}</td><td>{{ "%.2f"|format(r.tax) }}</td>
+            <td>{{ "%.2f"|format(r.loss_left) }}</td><td>{{ "%.2f"|format(r.credit_left) }}</td></tr>
+          {% else %}
+          <tr><td colspan="5" class="empty">No sale yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends excluded.</p>
     {% if t.no_cost %}<p class="error">IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.</p>{% endif %}
   </div>
-<script id="performance-data" type="application/json">{{ d.chart|tojson }}</script>
+  <script id="performance-data" type="application/json">{{ d.chart|tojson }}</script>
   <script src="/static/plotly.min.js"></script>
   <script src="/static/performance.js?v={{ static_v('performance.js') }}"></script>
 {% endif %}

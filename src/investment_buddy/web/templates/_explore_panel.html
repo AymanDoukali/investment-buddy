@@ -1,17 +1,19 @@
 <div id="explore" class="card" hx-get="/explore/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
-  <strong>Exploration</strong>
-  <span class="empty">Records the JSON responses and which buttons you click (element type and label, never what you type).</span>
+  <h2 class="card-title">Exploration</h2>
+  <p class="note" style="margin-top: 0">Records the JSON responses and which buttons you click (element type and label, never what you type).</p>
+  <p style="margin-top: var(--s3)" aria-live="polite">
   {% if s.state == "running" %}
-    <span>running, {{ s.count }} capture(s) logged today. Close the Edge window or click Stop to finish.</span>
-    <button class="secondary" hx-post="/explore/stop" hx-target="#explore" hx-swap="outerHTML">Stop</button>
+    <span class="tag">running</span> {{ s.count }} capture(s) logged today. Close the Edge window or click Stop to finish.
+    <button class="secondary" hx-post="/explore/stop" hx-target="#explore" hx-swap="outerHTML">Stop exploration</button>
   {% else %}
-    {% if s.state == "stopped" %}<span>stopped, {{ s.count }} capture(s) logged today.</span>{% endif %}
+    {% if s.state == "stopped" %}<span class="tag">stopped</span> {{ s.count }} capture(s) logged today.{% endif %}
     {% if s.state == "error" %}
-      <p class="error">The exploration exited with an error:</p>
-      <pre>{{ s.log }}</pre>
+      <span class="tag bad">error</span> The exploration exited with an error:</p>
+      <pre>{{ s.log }}</pre><p>
     {% endif %}
-    {% if s.state == "idle" %}<span class="empty">not running.</span>{% endif %}
+    {% if s.state == "idle" %}<span class="empty">Not running.</span>{% endif %}
     <button hx-post="/explore/start" hx-target="#explore" hx-swap="outerHTML">Start exploration</button>
   {% endif %}
+  </p>
 </div>

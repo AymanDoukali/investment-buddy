@@ -1,0 +1,76 @@
+// Small helpers for every page: the menu on narrow screens, numeric columns, sortable and filterable tables.
+// Nothing here changes a value: it only reorders, hides or aligns what the server rendered.
+(() => {
+  const nav = document.querySelector('nav');
+  const toggle = nav && nav.querySelector('.nav-toggle');
+  const closeMenu = () => { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); };
+  if (toggle) {
+    toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(nav.classList.toggle('open'))));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('open')) { closeMenu(); toggle.focus(); }
+    });
+  }
+
+  const numeric = /^(n\/a|[+\-−]?\d[\d.,]*(\s?%)?)$/;
+  const text = (cell) => (cell.dataset.v !== undefined ? cell.dataset.v : cell.textContent).trim();
+  const value = (t) => parseFloat(t.replace('−', '-').replace(/[^\d.+\-]/g, ''));
+
+  // A column whose every filled cell is a number (or n/a) is right-aligned; a sortable table gets a button in each header.
+  const enhance = (root) => {
+    root.querySelectorAll('table').forEach((table) => {
+      const head = table.tHead && table.tHead.rows[0];
+      if (!head) return;
+      const width = head.cells.length;
+      const rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => r.cells.length === width);
+      const foot = table.tFoot ? [...table.tFoot.rows].filter((r) => r.cells.length === width) : [];
+      [...head.cells].forEach((th, i) => {
+        const filled = rows.map((r) => text(r.cells[i])).filter(Boolean);
+        const isNumber = filled.length > 0 && filled.every((v) => numeric.test(v));
+        th.dataset.type = isNumber ? 'num' : 'text';
+        if (isNumber) [th, ...rows.map((r) => r.cells[i]), ...foot.map((r) => r.cells[i])].forEach((c) => c.classList.add('num'));
+        if (table.classList.contains('sortable') && th.textContent.trim() && !th.querySelector('.th-btn')) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'th-btn';
+          button.append(...th.childNodes);
+          th.append(button);
+        }
+      });
+    });
+  };
+
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('.th-btn');
+    if (!button) return;
+    const th = button.closest('th'), table = th.closest('table'), index = th.cellIndex;
+    const ascending = th.getAttribute('aria-sort') !== 'ascending';
+    table.querySelectorAll('th').forEach((h) => h.removeAttribute('aria-sort'));
+    th.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+    const body = table.tBodies[0];
+    const key = (row) => { const t = text(row.cells[index]); return th.dataset.type === 'num' ? value(t) : t.toLowerCase(); };
+    const rows = [...body.rows].filter((r) => r.cells.length === th.parentElement.cells.length);
+    rows.sort((a, b) => {
+      const x = key(a), y = key(b);
+      if (th.dataset.type === 'num') {  // n/a goes last whichever the direction
+        if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y);
+        return ascending ? x - y : y - x;
+      }
+      return ascending ? x.localeCompare(y) : y.localeCompare(x);
+    });
+    body.append(...rows);
+  });
+
+  document.addEventListener('input', (e) => {
+    const field = e.target.closest('[data-filter]');
+    if (!field) return;
+    const rows = [...document.querySelector(field.dataset.filter).tBodies[0].rows];
+    const q = field.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach((r) => { r.hidden = Boolean(q) && !r.textContent.toLowerCase().includes(q); if (!r.hidden) shown++; });
+    const count = document.querySelector(field.dataset.count);
+    if (count) count.textContent = q ? shown + ' of ' + rows.length : rows.length + ' rows';
+  });
+
+  document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));
+  enhance(document);
+})();

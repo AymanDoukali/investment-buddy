@@ -1,58 +1,88 @@
 {% extends "base.html" %}
+{% block title %}Portfolio · {% endblock %}
 {% block content %}
+{% from "_macros.html" import sign %}
 <h1>Portfolio</h1>
 {% if error %}
 <p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
 {% elif not data %}
-<p class="card empty">No snapshot yet. Import the captures from the <a href="/raw-data">Raw data</a> page.</p>
+<p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures from the <a href="/raw-data">Raw data</a> page.</p>
 {% else %}
 {% set s = data.snapshot %}
-<div class="card">
-  <strong>Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC</strong>
-  <p>Positions value: {{ s.positions_value }} {{ s.currency }}
-     &middot; P&amp;L: {{ s.total_pnl_amount }} {{ s.currency }} ({{ s.pnl_pct }} %)
-     &middot; {{ s.position_count }} positions</p>
-  {% if s.total_value %}
-  <p><strong>Total value: {{ s.total_value }} {{ s.currency }}</strong> <span class="empty">(positions + cash, last value-history point of {{ s.total_value_date }})</span></p>
-  {% endif %}
-  {% if s.cash is not none %}
-  <p>Cash: {{ s.cash }} {{ s.currency }}
-     <span class="empty">(derived: total value {{ s.total_value }} from the value history point of {{ s.total_value_date }}, minus the positions value; not an IG field)</span></p>
-  {% else %}
-  <p class="empty">Cash: not available (no value history was captured with this snapshot).</p>
-  {% endif %}
+<p class="lead">Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.</p>
+<div class="stats">
+  <div class="stat">
+    <div class="label">{% if s.total_value %}Total value{% else %}Positions value{% endif %}</div>
+    <div class="value">{{ s.total_value or s.positions_value }} <small>{{ s.currency }}</small></div>
+    <div class="sub">{% if s.total_value %}positions + cash, value history of {{ s.total_value_date }}{% else %}no value history captured with this snapshot{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Profit and loss on positions</div>
+    <div class="value {{ sign(s.total_pnl_amount) }}">{{ s.total_pnl_amount }} <small>{{ s.currency }} · {{ s.pnl_pct }} %</small></div>
+    <div class="sub">positions value {{ s.positions_value }} {{ s.currency }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Cash</div>
+    {% if s.cash is not none %}
+    <div class="value">{{ s.cash }} <small>{{ s.currency }}</small></div>
+    <div class="sub" title="Derived: total value minus the positions value. Not an IG field.">derived from the value history</div>
+    {% else %}
+    <div class="value">n/a</div><div class="sub">no value history was captured with this snapshot</div>
+    {% endif %}
+  </div>
+  <div class="stat">
+    <div class="label">Positions</div>
+    <div class="value">{{ s.position_count }}</div>
+  </div>
 </div>
+
 <div class="card">
-  <strong>Cash flows</strong>
+  <h2 class="card-title">Cash flows</h2>
   {% if ledger %}
   {% set c = ledger.credits.by_role %}
-  <p>Deposits (classified by you): <strong>{{ c.deposit.total }} {{ currency }}</strong> over {{ c.deposit.count }} entries
-     <span class="empty">&middot; other credits (bonus, small credits): {{ c.other.total }} {{ currency }}</span></p>
+  <dl class="kv">
+    <dt>Deposits, classified by you ({{ c.deposit.count }})</dt><dd>{{ c.deposit.total }} {{ currency }}</dd>
+    <dt>Other credits (bonus, small credits)</dt><dd>{{ c.other.total }} {{ currency }}</dd>
+    <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ ledger.dividends.total }} {{ currency }}</dd>
+  </dl>
   {% if c.unclassified.count %}
-  <p class="error">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
+  <p class="error" style="margin-top: var(--s3)">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
      incomplete: <a href="/cash-flows">classify them</a>.</p>
   {% endif %}
-  <p>Dividends received: {{ ledger.dividends.total }} {{ currency }} over {{ ledger.dividends.count }} entries
-     <span class="empty">({% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %})</span></p>
-  <p class="empty">Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
-     to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
+  <details>
+    <summary>Ledger details</summary>
+    <p class="note">Dividends by type: {% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %}.
+       Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
+       to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
+  </details>
   {% else %}
   <p class="empty">No transactions capture imported yet.</p>
   {% endif %}
 </div>
+
 <div class="card">
-  <table>
-    <tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
-        <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr>
-    {% for p in data.positions %}
-    <tr>
-      <td>{{ p.ticker_code }}</td><td>{{ p.name }}</td><td>{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
-      <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
-      <td>{{ p.pnl_amount }}</td><td>{{ p.pnl_pct }}</td>
-      <td>{{ p.position_updated }}</td>
-    </tr>
-    {% endfor %}
-  </table>
+  <div class="toolbar">
+    <label for="filter">Filter
+      <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
+    </label>
+    <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
+  </div>
+  <div class="table-wrap tall">
+    <table id="holdings" class="sortable sticky-first">
+      <thead><tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
+          <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
+      <tbody>
+      {% for p in data.positions %}
+      <tr>
+        <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
+        <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
+        <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
+        <td>{{ p.position_updated }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endif %}
 {% endblock %}

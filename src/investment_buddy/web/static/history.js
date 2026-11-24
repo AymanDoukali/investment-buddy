@@ -3,9 +3,13 @@
   const data = JSON.parse(document.getElementById('history-data').textContent);
   const colors = data.colors;
   const options = {responsive: true, displaylogo: false, showSendToCloud: false};
+  const narrow = window.innerWidth < 700;
   const layout = (yTitle) => ({
-    height: data.height, margin: {t: 20, r: 20, b: 40, l: 70}, hovermode: 'x unified',
-    legend: {orientation: 'h', y: -0.15}, xaxis: {type: 'date'}, yaxis: {title: yTitle},
+    height: narrow ? 320 : data.height, margin: {t: 8, r: 8, b: 48, l: narrow ? 56 : 70}, hovermode: 'x unified',
+    font: {family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', size: 13, color: '#1f2933'},
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    legend: {orientation: 'h', y: -0.2}, xaxis: {type: 'date', gridcolor: '#eef1f5', nticks: narrow ? 4 : 8},
+    yaxis: {title: narrow ? undefined : yTitle, gridcolor: '#eef1f5'},
   });
   const xs = (points) => points.map((p) => p.t);
   const ys = (points, key) => points.map((p) => p[key]);

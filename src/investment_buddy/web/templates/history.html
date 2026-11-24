@@ -1,36 +1,43 @@
 {% extends "base.html" %}
+{% block title %}History · {% endblock %}
 {% block content %}
 <h1>History</h1>
 {% if error %}
 <p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
 {% elif not data or not data.has_data %}
 <p class="card empty">Not enough data yet. The charts need at least 2 snapshots or IG's daily value history: import the captures
-  from the <a href="/raw-data">Raw data</a> page, or run a sync.</p>
+  from the <a href="/raw-data">Raw data</a> page, or <a href="/sync">run a sync</a>.</p>
 {% else %}
 <div class="card">
-  <strong>Total value</strong>
-  <div id="total-chart"></div>
-  <p class="empty">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
-    snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.
-    {% if data.total.unclassified_credits %}</p>
+  <h2 class="card-title">Total value</h2>
+  <div id="total-chart" aria-label="Chart of the total value over time"></div>
+  <p class="note">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
+    snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.</p>
+  {% if data.total.unclassified_credits %}
   <p class="error">{{ data.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
-    <a href="/cash-flows">Classify them</a>.{% endif %}</p>
+    <a href="/cash-flows">Classify them</a>.</p>
+  {% endif %}
 </div>
 <div class="card">
-  <strong>Price of a position</strong>
-  <select id="position-select"></select>
+  <h2 class="card-title">Price of a position</h2>
+  <div class="toolbar">
+    <label for="position-select">Instrument <select id="position-select"></select></label>
+  </div>
   <div id="price-chart" class="empty"></div>
-  <p class="empty">The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot
-    (for example a sold one) shows no price. The average cost and the quantity are rebuilt from your executed orders: a buy adds its quantity
-    and what you paid, tax included; a sale lowers the quantity at the current average. The dashed line is IG's own average price, which leaves
-    the transaction tax out. Triangles are the orders, at the price paid per unit, and the thin line joins them: it is the price derived from your movements, not a market price.</p>
+  <details>
+    <summary>How to read this chart</summary>
+    <p class="note">The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot
+      (for example a sold one) shows no price. The average cost and the quantity are rebuilt from your executed orders: a buy adds its quantity
+      and what you paid, tax included; a sale lowers the quantity at the current average. The dashed line is IG's own average price, which leaves
+      the transaction tax out. Triangles are the orders, at the price paid per unit, and the thin line joins them: it is the price derived from your movements, not a market price.</p>
+  </details>
   {% set q = data.positions.quantity_check %}
-  {% if q %}<p class="{{ '' if q.matching == q.positions else 'error' }}">Check: the rebuilt quantity equals IG's for
+  {% if q %}<p class="note"><span class="tag {{ 'ok' if q.matching == q.positions else 'bad' }}">check</span> The rebuilt quantity equals IG's for
     {{ q.matching }} of {{ q.positions }} positions at the latest snapshot{% if q.wrong %} (differs: {{ q.wrong|join(", ") }}){% endif %}.</p>{% endif %}
   {% for w in data.positions.cost_warnings %}<p class="error">{{ w }}</p>{% endfor %}
 </div>
 <div class="card">
-  <strong>Days without a snapshot</strong>
+  <h2 class="card-title">Days without a snapshot</h2>
   {% if data.missing_days %}
   <p>{{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots):
     {{ data.missing_days|join(", ") }}</p>

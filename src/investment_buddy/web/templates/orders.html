@@ -1,64 +1,83 @@
 {% extends "base.html" %}
+{% block title %}Orders · {% endblock %}
 {% block content %}
 <h1>Orders</h1>
 {% if error %}
-  <p class="error">{{ error }}</p>
+  <p class="card error">{{ error }}</p>
 {% elif not data or not data.check.stored %}
-  <p class="empty">No executed order stored yet. Run a sync (the collector opens the executed orders page), or import the captures in Raw data.</p>
+  <p class="card empty">No executed order stored yet. <a href="/sync">Run a sync</a> (the collector opens the executed orders page), or import the captures in <a href="/raw-data">Raw data</a>.</p>
 {% else %}
   {% set c = data.check %}
   {% set k = data.costs %}
+  <div class="stats">
+    <div class="stat"><div class="label">Filled orders</div><div class="value">{{ c.stored }}</div>
+      <div class="sub">bought {{ "%.2f"|format(c.buys) }} · sold {{ "%.2f"|format(c.sells) }} {{ currency }}</div></div>
+    <div class="stat"><div class="label">Net invested</div><div class="value">{{ "%.2f"|format(c.net_invested) }} <small>{{ currency }}</small></div>
+      <div class="sub">purchases minus sales, before tax</div></div>
+    <div class="stat"><div class="label">Transaction tax paid</div><div class="value">{{ "%.2f"|format(k.fee_total) }} <small>{{ currency }}</small></div>
+      <div class="sub">found by pairing each order with the cash ledger</div></div>
+  </div>
   <div class="card">
-    <p><strong>{{ c.stored }}</strong> filled orders stored: bought {{ "%.2f"|format(c.buys) }} {{ currency }}, sold {{ "%.2f"|format(c.sells) }} {{ currency }},
-      net invested {{ "%.2f"|format(c.net_invested) }} {{ currency }}.</p>
+    <h2 class="card-title">Cross-check with the cash ledger</h2>
     {% if c.ledger is none %}
-      <p class="empty">Cross-check impossible: no cash ledger imported yet.</p>
+      <p class="empty">Impossible: no cash ledger imported yet.</p>
     {% elif c.ledger != c.stored %}
-      <p class="error">Incomplete: the cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.</p>
+      <p class="error"><span class="tag bad">incomplete</span> The cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.</p>
     {% elif c.ledger_net_invested == c.net_invested %}
-      <p>Cross-check with the cash ledger: same count ({{ c.ledger }}) and same net amount.</p>
+      <p><span class="tag ok">matches</span> Same count ({{ c.ledger }}) and same net amount.</p>
     {% else %}
       {% set gap = c.ledger_net_invested - c.net_invested %}
-      <p class="{{ '' if gap == k.fee_total else 'error' }}">Cross-check with the cash ledger: same count ({{ c.ledger }}), the ledger debits
-        {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}).
-        {% if gap == k.fee_total %}That is exactly the transaction tax found on the orders below ({{ "%.2f"|format(k.fee_total) }} {{ currency }}).
-        {% else %}The tax found on the orders below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}: the difference is not explained.{% endif %}</p>
+      {% if gap == k.fee_total %}
+      <p><span class="tag ok">explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.</p>
+      {% else %}
+      <p class="error"><span class="tag bad">not explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.</p>
+      {% endif %}
     {% endif %}
     {% if k.unpaired %}<p class="error">{{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.</p>{% endif %}
   </div>
   <div class="card">
-    <strong>Tax by instrument</strong>
-    <p class="empty">Buys only (no tax on the sells observed). The rate differs by instrument.</p>
-    <table>
-      <tr><th>Instrument</th><th>Buys</th><th>Bought ({{ currency }})</th><th>Tax ({{ currency }})</th><th>Rate</th></tr>
-      {% for b in k.by_instrument if b.fee %}
-      <tr><td>{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ "%.2f"|format(b.bought) }}</td><td>{{ "%.2f"|format(b.fee) }}</td>
-        <td>{{ "%.2f %%"|format(b.rate * 100) }}</td></tr>
-      {% endfor %}
-    </table>
-    <p class="empty">Instruments without any tax are left out. Total: {{ "%.2f"|format(k.fee_total) }} {{ currency }}.</p>
+    <h2 class="card-title">Tax by instrument</h2>
+    <div class="table-wrap">
+      <table class="sortable">
+        <thead><tr><th>Instrument</th><th>Buys</th><th>Bought ({{ currency }})</th><th>Tax ({{ currency }})</th><th>Rate</th></tr></thead>
+        <tbody>
+          {% for b in k.by_instrument if b.fee %}
+          <tr><td class="name">{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ "%.2f"|format(b.bought) }}</td><td>{{ "%.2f"|format(b.fee) }}</td>
+            <td>{{ "%.2f %%"|format(b.rate * 100) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Buys only, no tax on the sells observed. The rate differs by instrument. Instruments without any tax are left out.</p>
   </div>
-  <form class="filters" method="get" action="/orders">
-    <label>Instrument <input name="q" value="{{ q }}" placeholder="part of the name"></label>
-    <button>Filter</button>
-  </form>
-  <table>
-    <tr><th>Date (UTC)</th><th>Side</th><th>Instrument</th><th>Quantity</th><th>Amount ({{ currency }})</th>
-      <th title="Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.">Unit price (derived)</th>
-      <th>Type</th>
-      <th title="Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.">Tax</th><th>Rate</th></tr>
-    {% for r in data.rows %}
-    <tr>
-      <td>{{ r.when }}</td><td>{{ r.direction }}</td><td>{{ r.instrument_name }}</td><td>{{ r.size }}</td>
-      <td>{{ r.cash_amount }}</td>
-      <td>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
-      <td>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
-      <td>{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else "unknown" }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
-      <td>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="9" class="empty">No order matches this filter.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card">
+    <h2 class="card-title">All orders</h2>
+    <form class="filters" method="get" action="/orders">
+      <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
+      <button type="submit">Filter orders</button>
+    </form>
+    <div class="table-wrap tall">
+      <table class="sortable sticky-first">
+        <thead><tr><th>Date (UTC)</th><th>Side</th><th>Instrument</th><th>Quantity</th><th>Amount ({{ currency }})</th>
+          <th title="Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.">Unit price (derived)</th>
+          <th>Type</th>
+          <th title="Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.">Tax</th><th>Rate</th></tr></thead>
+        <tbody>
+        {% for r in data.rows %}
+        <tr>
+          <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ r.direction }}</span></td><td class="name">{{ r.instrument_name }}</td><td>{{ r.size }}</td>
+          <td>{{ r.cash_amount }}</td>
+          <td>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
+          <td>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
+          <td>{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else "unknown" }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
+          <td>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty">No order matches this filter.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 {% endif %}
 {% endblock %}

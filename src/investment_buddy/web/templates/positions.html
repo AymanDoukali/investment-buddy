@@ -1,41 +1,80 @@
 {% extends "base.html" %}
+{% block title %}Positions · {% endblock %}
 {% block content %}
+{% from "_macros.html" import sign %}
 <h1>Positions</h1>
 {% if error %}
-  <p class="error">{{ error }}</p>
+  <p class="card error">{{ error }}</p>
 {% elif not data or not data.has_data %}
-  <p class="empty">No snapshot yet. Run a sync, or import the captures in Raw data.</p>
+  <p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures in <a href="/raw-data">Raw data</a>.</p>
 {% else %}
   {% set d = data %}
+  {% set etf = d.etf.split(":")[-1] if d.etf else "the ETF" %}
+  {% set losing = d.rows|selectattr('total', 'lt', 0)|list %}
+  {% set beating = d.rows|rejectattr('vs_etf', 'none')|selectattr('vs_etf', 'gt', 0)|list %}
+  {% set m = d.rows|map(attribute='total')|map('abs')|max %}
+  <p class="lead">What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or "the reference ETF" }}{% if d.etf_day %} ({{ d.etf_day }}){% endif %}.</p>
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Total gain</div>
+      <div class="value {{ sign(d.total) }}">{{ "%+.2f"|format(d.total) }} <small>{{ currency }}</small></div>
+      <div class="sub">
+        {% if d.unexplained is not none and d.unexplained.copy_abs() < 0.05 %}<span class="tag ok">matches the account</span>
+        {% elif d.unexplained is not none %}<span class="tag bad">{{ "%+.2f"|format(d.unexplained) }} not explained</span>{% endif %}
+        {{ d.rows|length }} instruments
+      </div>
+    </div>
+    <div class="stat">
+      <div class="label">Losing instruments</div>
+      <div class="value neg">{{ losing|length }} <small>of {{ d.rows|length }}</small></div>
+      <div class="sub">{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} together</div>
+    </div>
+    <div class="stat">
+      <div class="label">Better than {{ etf }}</div>
+      <div class="value">{{ beating|length }} <small>of {{ d.rows|length }}</small></div>
+      <div class="sub">same purchases and sales put into {{ etf }}</div>
+    </div>
+  </div>
+  {% if d.unmatched_dividends %}<p class="card error">{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).</p>{% endif %}
+  {% if d.no_cost %}<p class="card error">Cost not rebuilt from the orders for {{ d.no_cost|length }} position(s), IG's book cost used: {{ d.no_cost|join(", ") }}.</p>{% endif %}
+
   <div class="card">
-    <p>What each instrument brought, read on {{ d.at[:16].replace("T", " ") }} UTC (the snapshot closest to the last closed day of {{ d.etf or "the reference ETF" }}{% if d.etf_day %}, {{ d.etf_day }}{% endif %}).
-      Total = realized + unrealized + dividends, worst first.</p>
-    {% if d.unexplained is not none %}
-      <p class="{{ '' if d.unexplained.copy_abs() < 0.05 else 'error' }}">Check: the rows add up to {{ "%+.2f"|format(d.total) }} {{ currency }}, the account's gain on that snapshot is
-        {{ "%+.2f"|format(d.account_gain) }} {{ currency }}{% if d.unexplained.copy_abs() >= 0.05 %}: {{ "%+.2f"|format(d.unexplained) }} {{ currency }} not explained{% else %}: same{% endif %}.</p>
-    {% endif %}
-    {% if d.unmatched_dividends %}<p class="error">{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the check above).</p>{% endif %}
-    {% if d.no_cost %}<p class="error">Cost not rebuilt from the orders for {{ d.no_cost|length }} position(s), IG's book cost used: {{ d.no_cost|join(", ") }}.</p>{% endif %}
-    <table>
-      <tr><th>Instrument</th><th></th><th>Bought</th><th>Sold</th><th>Realized</th><th>Unrealized</th><th>Dividends</th><th>Total</th>
-        <th title="Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.">Tax paid</th>
-        <th title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ d.etf.split(":")[-1] if d.etf else "ETF" }}</th></tr>
-      {% for r in d.rows %}
-      <tr>
-        <td>{{ r.name }}</td><td class="empty">{{ "held" if r.held else "sold" }}</td>
-        <td>{{ "%.2f"|format(r.bought) }}</td><td>{{ "%.2f"|format(r.sold) }}</td>
-        <td>{{ "%+.2f"|format(r.realized) }}</td><td>{{ "%+.2f"|format(r.unrealized) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
-        <td><strong>{{ "%+.2f"|format(r.total) }}</strong></td><td>{{ "%.2f"|format(r.tax) }}</td>
-        <td>{{ "%+.2f"|format(r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
-      </tr>
-      {% endfor %}
-      <tr><td><strong>All</strong></td><td></td><td>{{ "%.2f"|format(d.sum.bought) }}</td><td>{{ "%.2f"|format(d.sum.sold) }}</td>
-        <td>{{ "%+.2f"|format(d.sum.realized) }}</td><td>{{ "%+.2f"|format(d.sum.unrealized) }}</td><td>{{ "%.2f"|format(d.sum.dividends) }}</td>
-        <td><strong>{{ "%+.2f"|format(d.total) }}</strong></td><td>{{ "%.2f"|format(d.sum.tax) }}</td><td>{{ "%+.2f"|format(d.sum_vs_etf) }}</td></tr>
-    </table>
-    <p class="empty">Bought and sold are the cash that moved (purchases include the tax). Sold-out instruments are listed too: their realized gain is part of the result.
-      The "vs" column adds up to the cash-flow comparison, which is not the gap of the Performance page (that one puts your deposits, not your orders, into the ETF).
-      {% if d.vs_etf_missing %}{{ d.vs_etf_missing }} instrument(s) show n/a: their first order is before the first stored bar.{% endif %}</p>
+    <div class="toolbar">
+      <label for="filter">Filter
+        <input id="filter" type="search" data-filter="#positions" data-count="#filter-count" placeholder="Name, held or sold" autocomplete="off">
+      </label>
+      <span id="filter-count" class="count" aria-live="polite">{{ d.rows|length }} rows</span>
+    </div>
+    <div class="table-wrap tall">
+      <table id="positions" class="sortable sticky-first">
+        <thead><tr>
+          <th>Instrument</th><th>Status</th><th>Bought</th><th>Sold</th><th>Realized</th><th>Unrealized</th><th>Dividends</th><th>Total</th>
+          <th title="Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.">Tax paid</th>
+          <th title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ etf }}</th>
+        </tr></thead>
+        <tbody>
+          {% for r in d.rows %}
+          <tr>
+            <td class="name">{{ r.name }}</td><td><span class="tag">{{ "held" if r.held else "sold" }}</span></td>
+            <td>{{ "%.2f"|format(r.bought) }}</td><td>{{ "%.2f"|format(r.sold) }}</td>
+            <td class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
+            <td class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>
+            <td>{{ "%.2f"|format(r.tax) }}</td>
+            <td class="{{ sign(r.vs_etf) }}">{{ "%+.2f"|format(r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><td>All</td><td></td><td>{{ "%.2f"|format(d.sum.bought) }}</td><td>{{ "%.2f"|format(d.sum.sold) }}</td>
+          <td>{{ "%+.2f"|format(d.sum.realized) }}</td><td>{{ "%+.2f"|format(d.sum.unrealized) }}</td><td>{{ "%.2f"|format(d.sum.dividends) }}</td>
+          <td>{{ "%+.2f"|format(d.total) }}</td><td>{{ "%.2f"|format(d.sum.tax) }}</td><td>{{ "%+.2f"|format(d.sum_vs_etf) }}</td></tr></tfoot>
+      </table>
+    </div>
+    <details>
+      <summary>How to read this table</summary>
+      <p class="note">Total = realized + unrealized + dividends. Bought and sold are the cash that moved (purchases include the tax). Sold-out instruments are listed too: their realized gain is part of the result.
+        The "vs {{ etf }}" column adds up to a cash-flow comparison, which is not the gap of the Performance page (that one puts your deposits, not your orders, into the ETF).
+        {% if d.vs_etf_missing %}{{ d.vs_etf_missing }} instrument(s) show n/a: their first order is before the first stored bar.{% endif %}</p>
+    </details>
   </div>
 {% endif %}
 {% endblock %}

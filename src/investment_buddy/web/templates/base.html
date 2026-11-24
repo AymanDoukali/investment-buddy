@@ -2,23 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Investment Buddy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>{% block title %}{% endblock %}Investment Buddy</title>
   <link rel="stylesheet" href="/static/style.css?v={{ static_v('style.css') }}">
   <script src="/static/htmx.min.js"></script>
+  <script src="/static/ui.js?v={{ static_v('ui.js') }}" defer></script>
 </head>
 <body>
-  <nav>
-    <a href="/portfolio" class="{{ 'active' if page == 'portfolio' }}">Portfolio</a>
-    <a href="/history" class="{{ 'active' if page == 'history' }}">History</a>
-    <a href="/performance" class="{{ 'active' if page == 'performance' }}">Performance</a>
-    <a href="/positions" class="{{ 'active' if page == 'positions' }}">Positions</a>
-    <a href="/orders" class="{{ 'active' if page == 'orders' }}">Orders</a>
-    <a href="/cash-flows" class="{{ 'active' if page == 'cash_flows' }}">Cash flows</a>
-    <a href="/raw-data" class="{{ 'active' if page == 'raw_data' }}">Raw data</a>
-    <a href="/sync" class="{{ 'active' if page == 'sync' }}">Sync</a>
+  <a class="skip" href="#main">Skip to content</a>
+  {% set links = [("portfolio", "Portfolio"), ("history", "History"), ("performance", "Performance"), ("positions", "Positions"),
+                  ("orders", "Orders"), ("cash_flows", "Cash flows"), ("raw_data", "Raw data"), ("sync", "Sync")] %}
+  <nav aria-label="Main">
+    <span class="brand">Investment Buddy</span>
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <div id="nav-links" class="nav-links">
+      {% for key, label in links %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </div>
   </nav>
   {% set a = alert() if page != 'sync' %}
-  {% if a %}<p class="alert"><a href="/sync">{{ a }}</a></p>{% endif %}
-  <main>{% block content %}{% endblock %}</main>
+  {% if a %}<p class="alert" role="status"><a href="/sync">{{ a }}</a></p>{% endif %}
+  <main id="main">{% block content %}{% endblock %}</main>
 </body>
 </html>

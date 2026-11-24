@@ -1,23 +1,25 @@
 {% extends "base.html" %}
+{% block title %}Raw data · {% endblock %}
 {% block content %}
 <h1>Raw data</h1>
 
 {% include "_explore_panel.html" %}
 
 <div class="card">
-  <strong>Database</strong>
-  <span class="empty">Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.</span>
-  <button hx-post="/raw-data/import" hx-target="#import-result">Import captures into the database</button>
-  <div id="import-result"></div>
+  <h2 class="card-title">Database</h2>
+  <p class="note" style="margin-top: 0">Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.</p>
+  <p style="margin-top: var(--s3)"><button hx-post="/raw-data/import" hx-target="#import-result">Import captures into the database</button></p>
+  <div id="import-result" aria-live="polite"></div>
 </div>
 
 <div class="card">
+  <h2 class="card-title">Captures</h2>
   {% if days %}
   <form class="filters" id="filters" hx-get="/raw-data/list" hx-target="#list" hx-trigger="load, change, submit">
     <label>Day <select name="day">{% for d in days %}<option>{{ d }}</option>{% endfor %}</select></label>
     <label>Host contains <input name="host"></label>
     <label>Status <input name="status" size="4"></label>
-    <button type="submit" class="secondary">Refresh</button>
+    <button type="submit" class="secondary">Refresh list</button>
   </form>
   <div id="list"></div>
   {% else %}
