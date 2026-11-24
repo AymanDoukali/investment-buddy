@@ -3,21 +3,23 @@
 import json
 import re
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT / "data"
-SNAPSHOTS_DIR = DATA_DIR / "snapshots"
-PROFILE_DIR = DATA_DIR / "browser_profile"
-STOP_FILE = DATA_DIR / "explore.stop"
-LOG_FILE = DATA_DIR / "explore.log"
-SYNC_STATUS_FILE = DATA_DIR / "sync_status.json"
-SYNC_LOG_FILE = DATA_DIR / "sync.log"
+from investment_buddy import config
+
+_cfg = config.get()
+ROOT = config.ROOT
+DATA_DIR = _cfg.path("data_dir")
+SNAPSHOTS_DIR = _cfg.path("captures")
+PROFILE_DIR = _cfg.path("browser_profile")
+STOP_FILE = _cfg.path("explore_stop")
+LOG_FILE = _cfg.path("explore_log")
+SYNC_STATUS_FILE = _cfg.path("sync_status")
+SYNC_LOG_FILE = _cfg.path("sync_log")
 
 # shortcut: name-based heuristics, they can miss a secret with an unusual name; review captures before sharing.
-_AUTH_URL = re.compile(r"login|auth|token|session", re.I)
-_SENSITIVE_PARAM = re.compile(r"token|key|auth|session|sig|secret|password|jwt", re.I)
+_AUTH_URL = re.compile(_cfg.redaction.auth_url_pattern, re.I)
+_SENSITIVE_PARAM = re.compile(_cfg.redaction.sensitive_param_pattern, re.I)
 
 
 def is_auth_url(url: str) -> bool:

@@ -15,10 +15,12 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-from investment_buddy.captures import DATA_DIR, PROFILE_DIR
+from investment_buddy import config
+from investment_buddy.captures import PROFILE_DIR
 
-PROBE_PROFILE = DATA_DIR / "probe_profile"
-PROBE_DIR = DATA_DIR / "probes"
+_cfg = config.get()
+PROBE_PROFILE = _cfg.path("probe_profile")
+PROBE_DIR = _cfg.path("probes")
 
 STRUCTURE_JS = """() => {
   const visible = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
@@ -45,7 +47,7 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="name of the output file, without extension")
     parser.add_argument("--temp", action="store_true", help="use a fresh throw-away profile instead of the persistent one")
     parser.add_argument("--screenshot", action="store_true")
-    parser.add_argument("--wait", type=int, default=6, help="seconds to let the page settle after loading")
+    parser.add_argument("--wait", type=int, default=_cfg.probe.settle_seconds, help="seconds to let the page settle after loading")
     args = parser.parse_args()
     profile = PROBE_PROFILE if args.temp else PROFILE_DIR
     if args.temp:
@@ -54,7 +56,7 @@ def main() -> None:
 
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
-            str(profile), channel="msedge", headless=False, no_viewport=True, args=["--start-maximized"])
+            str(profile), channel=_cfg.browser.channel, headless=False, no_viewport=True, args=["--start-maximized"])
         try:
             page = context.pages[0] if context.pages else context.new_page()
             page.goto(args.url, wait_until="domcontentloaded")

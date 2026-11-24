@@ -6,7 +6,9 @@ from decimal import Decimal
 
 from pydantic import BaseModel, field_validator, model_validator
 
-CURRENCY = "EUR"
+from investment_buddy import config
+
+CURRENCY = config.get().general.currency
 
 
 class Money(BaseModel):

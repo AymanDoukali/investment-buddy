@@ -10,18 +10,18 @@ from urllib.parse import parse_qs, urlsplit
 
 from pydantic import ValidationError
 
-from investment_buddy import captures
+from investment_buddy import captures, config
 from investment_buddy.models import Asset, AssetsPage, InstrumentDetails, Transaction, TransactionsPage, ValueHistory
 
-_ASSETS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/assets$")
-_DETAILS = re.compile(r"^/eu-investments-api-gateway/instruments/[^/]+/details$")
-_HISTORY = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/value/history$")
-_TRANSACTIONS = re.compile(r"^/eu-investments-api-gateway/accounts/[^/]+/transactions$")
-# The platform requests the value history about a second after the first positions page (observed 0.5 to 1.8 s).
-PAIRING_WINDOW = timedelta(seconds=60)
-# Live prices move between the two positions pages (observed 0.2 bps with 1 s between them, markets open).
+_cfg = config.get()
+API_HOST = _cfg.ig.api_host
+_ASSETS = re.compile(_cfg.ig.endpoints.assets)
+_DETAILS = re.compile(_cfg.ig.endpoints.instrument_details)
+_HISTORY = re.compile(_cfg.ig.endpoints.value_history)
+_TRANSACTIONS = re.compile(_cfg.ig.endpoints.transactions)
+PAIRING_WINDOW = timedelta(seconds=_cfg.parsing.history_pairing_window_seconds)
 # A missing or duplicated position is caught by the count and identifier checks, not by this value check.
-VALUE_TOLERANCE = Decimal("0.001")  # 0.1 % of the summary value
+VALUE_TOLERANCE = _cfg.parsing.value_tolerance
 
 
 class Problem(str):
@@ -85,7 +85,7 @@ def parse_captures() -> Parsed:
     ledger_by_ref: dict[str, LedgerRow] = {}
     for day in sorted(captures.list_days()):
         for e in captures.read_index(day):
-            if not e["file"] or e["host"] != "api.ig.com" or e["status"] != 200:
+            if not e["file"] or e["host"] != API_HOST or e["status"] != 200:
                 continue
             if _ASSETS.match(e["path"]):
                 page = _load(day, e, out.problems, AssetsPage)

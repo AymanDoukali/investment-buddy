@@ -1,3 +1,9 @@
+import re
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
 from investment_buddy import config
 from investment_buddy.collect import outcome
 
@@ -22,7 +28,20 @@ def test_run_outcomes():
 
 def test_the_committed_config_is_valid():
     cfg = config.load()
-    assert cfg.ig.instrument_url.format(instrument_id="X").endswith("/X")
+    assert cfg.ig.pages.instrument.format(instrument_id="X").endswith("/X")
+    assert re.match(cfg.ig.endpoints.assets, "/eu-investments-api-gateway/accounts/ACC/assets")
+    assert not re.match(cfg.ig.endpoints.assets, "/eu-investments-api-gateway/accounts/ACC/assets/some-id")
+    assert cfg.path("database").name == "investment.db" and cfg.parsing.value_tolerance == Decimal("0.001")
+
+
+def test_a_broken_config_stops_at_startup(tmp_path):
+    text = config.CONFIG_PATH.read_text(encoding="utf-8")
+    bad = tmp_path / "config.yaml"
+    for broken in (text.replace("^/eu-investments-api-gateway/accounts/[^/]+/assets$", "([unclosed"),  # invalid regex
+                   text.replace("currency: EUR", "")):  # missing value
+        bad.write_text(broken, encoding="utf-8")
+        with pytest.raises(ValidationError):
+            config.load(bad)
 
 
 def test_env_file_parsing(tmp_path):

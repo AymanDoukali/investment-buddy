@@ -1,4 +1,4 @@
-<div id="explore" class="card" hx-get="/explore/status" hx-trigger="every 2s" hx-swap="outerHTML">
+<div id="explore" class="card" hx-get="/explore/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
   <strong>Exploration</strong>
   {% if s.state == "running" %}

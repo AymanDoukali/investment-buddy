@@ -5,11 +5,12 @@ import sqlite3
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from investment_buddy import captures
+from investment_buddy import config
 from investment_buddy.models import CURRENCY
 from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_text
 
-DB_PATH = captures.DATA_DIR / "investment.db"
+_cfg = config.get()
+DB_PATH = _cfg.path("database")
 SCHEMA_VERSION = 4
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
@@ -195,7 +196,7 @@ def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:
     return new
 
 
-CREDIT_TYPE = "VIRTUAL_CASH_INCREASE"  # observed on 18 entries; NOT all of them are deposits (see docs/decisions.md)
+CREDIT_TYPE = _cfg.ledger.credit_type  # observed on 18 entries; NOT all of them are deposits (see docs/decisions.md)
 
 
 def credits(conn: sqlite3.Connection) -> list[dict]:
@@ -242,7 +243,7 @@ def ledger_summary(conn: sqlite3.Connection) -> dict | None:
     by_role = credit_totals(credit_rows)
     by_type: dict[str, list] = {}
     for r in rows:
-        if r["category"] == "DIVIDEND":
+        if r["category"] == _cfg.ledger.dividend_category:
             n, total = by_type.get(r["type"], [0, Decimal(0)])
             by_type[r["type"]] = [n + 1, total + Decimal(r["amount"])]
     return {

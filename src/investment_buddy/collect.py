@@ -3,8 +3,9 @@ imports them into the database. Subprocess entry (never run inside the web serve
 
     python -m investment_buddy.collect [--headless]
 
-Login stays manual: if the session has expired, the visible browser waits for you to log in.
-Progress and result go to data/sync_status.json; nothing secret is written there.
+Every setting comes from config.yaml; the credentials come from .env (names set in config.yaml).
+Login is automatic when the credentials are set, otherwise manual in the visible browser.
+Progress and result go to the sync status file; nothing secret is written there.
 """
 
 import argparse
@@ -19,21 +20,27 @@ from playwright.sync_api import sync_playwright
 
 from investment_buddy import config, db
 from investment_buddy.captures import DATA_DIR, PROFILE_DIR, SYNC_STATUS_FILE
+from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _TRANSACTIONS
 from investment_buddy.recorder import Recorder
+
+_cfg = config.get()
+_SECRETS = _cfg.ig.secrets
 
 
 def outcome(t: dict) -> tuple[str, str]:
     """(status, message) of a run, from what was captured and imported."""
     if t["login_failed"]:
         return "login_failed", ("IG did not accept the login, or the login page changed. No retry was made (one attempt per run): "
-                                "check IG_EMAIL and IG_PASSWORD in .env, then log in by hand once to make sure the account is not locked.")
+                                f"check {_SECRETS.email_var} and {_SECRETS.password_var} in .env, then log in by hand once "
+                                "to make sure the account is not locked.")
     if t["login_required"]:
-        return "login_required", ("The session has expired and the login was not completed. Set IG_EMAIL and IG_PASSWORD in .env "
-                                  "for an automatic login, or run again and log in by hand in the Edge window.")
+        return "login_required", (f"The session has expired and the login was not completed. Set {_SECRETS.email_var} and "
+                                  f"{_SECRETS.password_var} in .env for an automatic login, or run again and log in by hand "
+                                  "in the Edge window.")
     if t["error"]:
         return "error", t["error"]
     if not _portfolio_complete(t):
-        return "error", "The portfolio responses did not all arrive in time (see data/sync.log)."
+        return "error", "The portfolio responses did not all arrive in time (see the sync log)."
     if t["snapshots_new"] == 0:
         return "error", "The portfolio was captured but no snapshot was stored. " + "; ".join(t["problems"][:3])
     issues = []
@@ -67,19 +74,19 @@ def _write_status(status: dict) -> None:
 
 
 def _wait_until(page, condition, timeout: int, nudge=None) -> bool:
-    """Poll until `condition`; `nudge` (optional) is called about once a second while waiting."""
+    """Poll until `condition`; `nudge` (optional) is called at most every scroll_interval_seconds while waiting."""
     deadline = time.monotonic() + timeout
     last_nudge = 0.0
     while time.monotonic() < deadline:
         if condition():
             return True
-        if nudge and time.monotonic() - last_nudge >= 1:
+        if nudge and time.monotonic() - last_nudge >= _cfg.collector.scroll_interval_seconds:
             last_nudge = time.monotonic()
             try:
                 nudge()
-            except PlaywrightError:  # page navigating: try again next second
+            except PlaywrightError:  # page navigating: try again at the next interval
                 pass
-        page.wait_for_timeout(250)  # also dispatches the response events
+        page.wait_for_timeout(_cfg.browser.poll_interval_ms)  # also dispatches the response events
     return condition()
 
 
@@ -87,7 +94,7 @@ def _scroll_down(page) -> None:
     """The list requests its next page when it is scrolled (observed: page 1 came while the owner scrolled)."""
     width, height = page.evaluate("[innerWidth, innerHeight]")
     page.mouse.move(width / 2, height / 2)
-    page.mouse.wheel(0, 2000)
+    page.mouse.wheel(0, _cfg.browser.scroll_wheel_pixels)
 
 
 def _visit(page, url: str) -> bool:
@@ -98,24 +105,25 @@ def _visit(page, url: str) -> bool:
         return False
 
 
-def _at_login(page, login_url: str) -> bool:
-    """On the login page: by address, or because the observed login form (form#loginForm) is on the page."""
-    here, login = urlsplit(page.url), urlsplit(login_url)
+def _at_login(page) -> bool:
+    """On the login page: by address, or because the observed login form is on the page."""
+    here, login = urlsplit(page.url), urlsplit(_cfg.ig.pages.login)
     if here.netloc == login.netloc and here.path.startswith(login.path):
         return True
     try:
-        return page.locator("#loginForm").count() > 0
+        return page.locator(_cfg.ig.login_form.form).count() > 0
     except PlaywrightError:  # page navigating
         return False
 
 
-def _login(page, email: str, password: str, login_url: str, timeout: int) -> bool:
+def _login(page, email: str, password: str) -> bool:
     """Fills the observed form once and submits it. True if the browser left the login page. Never retries."""
-    page.wait_for_selector("#loginForm", state="visible", timeout=timeout * 1000)
-    page.fill("#account_id", email)
-    page.fill("#nonEncryptedPassword", password)  # the "remember me" box (#remember) is left alone
-    page.click("#loginbutton")
-    return _wait_until(page, lambda: not _at_login(page, login_url), timeout)
+    form, timeout = _cfg.ig.login_form, _cfg.collector.login_timeout_seconds
+    page.wait_for_selector(form.form, state="visible", timeout=timeout * 1000)
+    page.fill(form.email, email)
+    page.fill(form.password, password)  # the "remember me" box of the form is left alone
+    page.click(form.submit)
+    return _wait_until(page, lambda: not _at_login(page), timeout)
 
 
 def _instruments_with_isin() -> set[str]:
@@ -131,46 +139,49 @@ def _instruments_with_isin() -> set[str]:
         conn.close()
 
 
-def browse(args, cfg: config.Config, t: dict, report) -> None:
-    ig, col = cfg.ig, cfg.collector
+def browse(args, t: dict, report) -> None:
+    pages, col = _cfg.ig.pages, _cfg.collector
 
     def track(entry: dict, body: bytes | None) -> None:
-        if body is None or entry["status"] != 200 or entry["host"] != "api.ig.com":
+        if body is None or entry["status"] != 200 or entry["host"] != API_HOST:
             return
         path = entry["path"]
-        if path.endswith("/assets"):
+        if _ASSETS.match(path):
             data = json.loads(body)
             t["assets_pages"].add(data["meta"]["pageNumber"])
             t["total_pages"] = data["meta"]["totalPages"]
             for a in data["assets"]:
                 t["instrument_ids"].setdefault(a["instrument"]["instrumentData"]["id"])
-        elif path.endswith("/value/history"):
+        elif _HISTORY.match(path):
             t["history_seen"] = True
-        elif path.endswith("/transactions"):
+        elif _TRANSACTIONS.match(path):
             t["ledger_seen"] = True
-        elif path.endswith("/details"):
+        elif _DETAILS.match(path):
             t["details"].add(path.rstrip("/").split("/")[-2])
 
     with sync_playwright() as p:
         # A big window like the owner's: the default 1280x720 viewport changes what the page loads.
-        window = {"viewport": {"width": 1920, "height": 1080}} if args.headless else {"no_viewport": True, "args": ["--start-maximized"]}
-        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel="msedge", headless=args.headless, **window)
+        size = _cfg.browser.headless_viewport
+        window = ({"viewport": {"width": size.width, "height": size.height}} if args.headless
+                  else {"no_viewport": True, "args": ["--start-maximized"]})
+        context = p.chromium.launch_persistent_context(
+            str(PROFILE_DIR), channel=_cfg.browser.channel, headless=args.headless, **window)
         try:
             context.on("response", Recorder(track).on_response)
             page = context.pages[0] if context.pages else context.new_page()
 
             report("portfolio")
-            _visit(page, ig.portfolio_url)
+            _visit(page, pages.portfolio)
             done = lambda: _portfolio_complete(t)  # noqa: E731
             scroll = lambda: _scroll_down(page) if t["history_seen"] else None  # noqa: E731
             # Stop waiting as soon as the data is there or IG shows the login page (no need to wait a full minute).
-            _wait_until(page, lambda: done() or _at_login(page, ig.login_url), col.wait_timeout_seconds, scroll)
-            if not done() and _at_login(page, ig.login_url):
+            _wait_until(page, lambda: done() or _at_login(page), col.wait_timeout_seconds, scroll)
+            if not done() and _at_login(page):
                 secrets = config.load_env()
-                email, password = secrets.get("IG_EMAIL"), secrets.get("IG_PASSWORD")
+                email, password = secrets.get(_SECRETS.email_var), secrets.get(_SECRETS.password_var)
                 if email and password:
                     report("logging in")
-                    if not _login(page, email, password, ig.login_url, col.login_timeout_seconds):
+                    if not _login(page, email, password):
                         t["login_failed"] = True
                         return
                 elif args.headless:
@@ -178,20 +189,20 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
                     return
                 else:
                     report("waiting for you to log in")
-                    if not _wait_until(page, lambda: not _at_login(page, ig.login_url), col.manual_login_timeout_seconds):
+                    if not _wait_until(page, lambda: not _at_login(page), col.manual_login_timeout_seconds):
                         t["login_required"] = True
                         return
                 report("portfolio")
-                _visit(page, ig.portfolio_url)
+                _visit(page, pages.portfolio)
                 _wait_until(page, done, col.wait_timeout_seconds, scroll)
             if not done():
                 t["error"] = f"No portfolio data; the browser is on {urlsplit(page.url).netloc}{urlsplit(page.url).path}"
                 return
 
             report("transactions")
-            _visit(page, ig.activity_url)
+            _visit(page, pages.activity)
             _wait_until(page, lambda: t["ledger_seen"], col.wait_timeout_seconds)
-            if not t["ledger_seen"] and _at_login(page, ig.login_url):
+            if not t["ledger_seen"] and _at_login(page):
                 t["session_dropped"] = True  # one login per run: no second attempt, the run ends with what it has
                 return
 
@@ -199,10 +210,10 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
             todo = [i for i in t["instrument_ids"] if i not in known][: col.max_new_instruments_per_run]
             for n, instrument_id in enumerate(todo, 1):
                 report(f"instrument {n}/{len(todo)}")
-                _visit(page, ig.instrument_url.format(instrument_id=instrument_id))
+                _visit(page, pages.instrument.format(instrument_id=instrument_id))
                 if not _wait_until(page, lambda: instrument_id in t["details"], col.wait_timeout_seconds):
                     t["instruments_failed"] += 1
-                    if _at_login(page, ig.login_url):
+                    if _at_login(page):
                         t["session_dropped"] = True
                         return
                 page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
@@ -214,9 +225,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     args = parser.parse_args()
-    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": set(), "total_pages": None, "history_seen": False,
-         "ledger_seen": False, "instrument_ids": {}, "details": set(), "instruments_failed": 0,
-         "snapshots_new": 0, "ledger_new": 0, "problems": []}
+    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": set(),
+         "total_pages": None, "history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
+         "instruments_failed": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "finished_at_utc": None, "outcome": None, "message": "", "headless": args.headless}
 
@@ -227,7 +238,7 @@ def main() -> None:
 
     report("starting")
     try:
-        browse(args, config.load(), t, report)
+        browse(args, t, report)
     except Exception as e:  # any failure ends the run with a readable status, never a hang
         t["error"] = _clean(f"{type(e).__name__}: {e}")
     report("importing")

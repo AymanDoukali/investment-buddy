@@ -26,14 +26,14 @@
   <strong>Cash flows</strong>
   {% if ledger %}
   {% set c = ledger.credits.by_role %}
-  <p>Deposits (classified by you): <strong>{{ c.deposit.total }} EUR</strong> over {{ c.deposit.count }} entries
-     <span class="empty">&middot; bonus: {{ c.bonus.total }} EUR &middot; other credits: {{ c.other.total }} EUR</span></p>
+  <p>Deposits (classified by you): <strong>{{ c.deposit.total }} {{ currency }}</strong> over {{ c.deposit.count }} entries
+     <span class="empty">&middot; other credits (bonus, small credits): {{ c.other.total }} {{ currency }}</span></p>
   {% if c.unclassified.count %}
-  <p class="error">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} EUR), the deposits total is
+  <p class="error">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
      incomplete: <a href="/cash-flows">classify them</a>.</p>
   {% endif %}
-  <p>Dividends received: {{ ledger.dividends.total }} EUR over {{ ledger.dividends.count }} entries
-     <span class="empty">({% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} EUR, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %})</span></p>
+  <p>Dividends received: {{ ledger.dividends.total }} {{ currency }} over {{ ledger.dividends.count }} entries
+     <span class="empty">({% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %})</span></p>
   <p class="empty">Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
      to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
   {% else %}
@@ -43,13 +43,13 @@
 <div class="card">
   <table>
     <tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
-        <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th>Price date</th></tr>
+        <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr>
     {% for p in data.positions %}
     <tr>
       <td>{{ p.ticker_code }}</td><td>{{ p.name }}</td><td>{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
       <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
       <td>{{ p.pnl_amount }}</td><td>{{ p.pnl_pct }}</td>
-      <td>{{ p.price_date }}{% if p.price_age_days > 0 %} <span class="empty">({{ p.price_age_days }} d old)</span>{% endif %}</td>
+      <td>{{ p.position_updated }}</td>
     </tr>
     {% endfor %}
   </table>

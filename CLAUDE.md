@@ -27,7 +27,7 @@ Ne pas les remettre en question sans élément nouveau.
 - Pas d'exécution automatique d'ordres.
 - Les snapshots IG sont la source de vérité du portefeuille (positions, quantités, valorisation, liquidités) et la base du suivi du prix de chaque position en euros.
 - Stack : Python, uv + venv, FastAPI + Jinja2 + HTMX pour l'UI (Streamlit abandonné le 2026-11-23, voir `docs/decisions.md`), SQLite, Parquet pour le cache de données de marché (DuckDB optionnel), Pydantic, Plotly, Playwright pour IG.
-- Configuration non secrète dans `config.yaml` (commité) ; `.env` uniquement pour les secrets (décision du 2026-11-24).
+- Configuration non secrète dans `config.yaml` (commité) ; `.env` uniquement pour les secrets (décision du 2026-11-24). No tunable value is hard-coded in the code: paths, IG addresses and endpoint patterns, selectors, timings, tolerances, limits and the currency are read from `config.yaml` through `investment_buddy.config`.
 - Indicateurs techniques codés à la main (pas de TA-Lib ni pandas-ta).
 - Pas de Docker au MVP. Automatisation via le Planificateur de tâches Windows : les commandes proposées doivent fonctionner sous Windows (PowerShell).
 - LLM via les interfaces web, sans automatisation de ces interfaces. Le copier-coller est un adaptateur derrière un contrat stable : Research Pack en entrée, schéma Pydantic en sortie.

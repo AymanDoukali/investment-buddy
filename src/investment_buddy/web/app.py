@@ -20,10 +20,17 @@ HERE = Path(__file__).parent
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
+_cfg = config.get()
+templates.env.globals["poll_seconds"] = _cfg.web.poll_seconds  # refresh rate of the live panels
+templates.env.globals["currency"] = _cfg.general.currency
 
 # shortcut: the handle lives in server memory, a server restart forgets a running exploration; upgrade with a pid file if needed.
 proc: subprocess.Popen | None = None
 sync_proc: subprocess.Popen | None = None  # same shortcut as above
+
+
+def _tail(text: str) -> str:
+    return "\n".join(text.splitlines()[-_cfg.web.log_tail_lines:])
 
 
 def _today() -> str:
@@ -38,7 +45,7 @@ def explore_state() -> dict:
     if code is None:
         return {"state": "running", "count": count}
     log = captures.LOG_FILE.read_text(encoding="utf-8", errors="replace") if captures.LOG_FILE.exists() else ""
-    return {"state": "stopped" if code == 0 else "error", "count": count, "log": "\n".join(log.splitlines()[-15:])}
+    return {"state": "stopped" if code == 0 else "error", "count": count, "log": _tail(log)}
 
 
 def _panel(request: Request, note: str | None = None):
@@ -69,12 +76,10 @@ def portfolio(request: Request):
             error = str(e)
     if data:
         snap = data["snapshot"]
-        taken = datetime.fromisoformat(snap["captured_at_utc"])
         for p in data["positions"]:
             p["pnl_pct"] = _pct(p["pnl_ratio"])
-            priced = datetime.fromisoformat(p["price_updated_at_utc"])
-            p["price_date"] = priced.strftime("%Y-%m-%d")
-            p["price_age_days"] = (taken.date() - priced.date()).days
+            # `updatedAt` never moves with the price (checked on 6 snapshots): it is shown as a date of the position
+            p["position_updated"] = p["price_updated_at_utc"][:10]
         snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
         snap["cash"] = db.cash(snap)
     return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger})
@@ -98,7 +103,8 @@ def _credits_context() -> dict:
 
 @app.get("/cash-flows")
 def cash_flows(request: Request):
-    return templates.TemplateResponse(request, "cash_flows.html", {"page": "cash_flows", **_credits_context()})
+    ctx = {"page": "cash_flows", "credit_type": _cfg.ledger.credit_type, **_credits_context()}
+    return templates.TemplateResponse(request, "cash_flows.html", ctx)
 
 
 @app.post("/cash-flows/role")
@@ -143,7 +149,7 @@ def sync_view() -> dict:
     died = sync_proc is not None and not running and sync_proc.returncode != 0 and (status is None or status["state"] == "running")
     log = ""
     if died and captures.SYNC_LOG_FILE.exists():
-        log = "\n".join(captures.SYNC_LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])
+        log = _tail(captures.SYNC_LOG_FILE.read_text(encoding="utf-8", errors="replace"))
     last = age = None
     if db.DB_PATH.exists():
         try:

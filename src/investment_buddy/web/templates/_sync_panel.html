@@ -1,4 +1,4 @@
-<div id="sync" class="card" hx-get="/sync/status" hx-trigger="every 2s" hx-swap="outerHTML">
+<div id="sync" class="card" hx-get="/sync/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
   <p><strong>Last snapshot:</strong>
     {% if v.last_snapshot_at %}{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago

@@ -1,43 +1,165 @@
-"""config.yaml (non-secret settings), validated."""
+"""config.yaml (all non-secret settings), validated once, and .env (secrets only)."""
+
+import re
+from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, field_validator
 
-from investment_buddy.captures import ROOT
-
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config.yaml"
-ENV_PATH = ROOT / ".env"  # secrets only (IG_EMAIL, IG_PASSWORD); git-ignored
+ENV_PATH = ROOT / ".env"  # git-ignored
 
 
-class IgConfig(BaseModel):
-    login_url: str
-    portfolio_url: str
-    activity_url: str
-    instrument_url: str
+def _regex(value: str) -> str:
+    try:
+        re.compile(value)  # a bad pattern fails at startup, not in the middle of a run
+    except re.error as e:
+        raise ValueError(f"invalid regular expression {value!r}: {e}") from e
+    return value
 
-    @field_validator("instrument_url")
+
+class General(BaseModel):
+    currency: str
+
+
+class Paths(BaseModel):
+    data_dir: str
+    database: str
+    captures: str
+    browser_profile: str
+    probe_profile: str
+    probes: str
+    endpoints_summary: str
+    sync_status: str
+    sync_log: str
+    explore_log: str
+    explore_stop: str
+
+
+class Pages(BaseModel):
+    login: str
+    portfolio: str
+    activity: str
+    instrument: str
+
+    @field_validator("instrument")
     @classmethod
     def has_placeholder(cls, v: str) -> str:
         if "{instrument_id}" not in v:
-            raise ValueError("instrument_url must contain {instrument_id}")
+            raise ValueError("instrument must contain {instrument_id}")
         return v
 
 
-class CollectorConfig(BaseModel):
+class Endpoints(BaseModel):
+    assets: str
+    value_history: str
+    transactions: str
+    instrument_details: str
+
+    @field_validator("assets", "value_history", "transactions", "instrument_details")
+    @classmethod
+    def valid_regex(cls, v: str) -> str:
+        return _regex(v)
+
+
+class LoginForm(BaseModel):
+    form: str
+    email: str
+    password: str
+    submit: str
+
+
+class Secrets(BaseModel):
+    email_var: str
+    password_var: str
+
+
+class Ig(BaseModel):
+    api_host: str
+    pages: Pages
+    endpoints: Endpoints
+    login_form: LoginForm
+    secrets: Secrets
+
+
+class Viewport(BaseModel):
+    width: int
+    height: int
+
+
+class Browser(BaseModel):
+    channel: str
+    headless_viewport: Viewport
+    scroll_wheel_pixels: int
+    poll_interval_ms: int
+
+
+class Collector(BaseModel):
     wait_timeout_seconds: int
     manual_login_timeout_seconds: int
     login_timeout_seconds: int
+    scroll_interval_seconds: int
     max_new_instruments_per_run: int
     pause_between_instruments_seconds: int
 
 
+class Parsing(BaseModel):
+    history_pairing_window_seconds: int
+    value_tolerance: Decimal
+
+
+class Ledger(BaseModel):
+    credit_type: str
+    dividend_category: str
+
+
+class Redaction(BaseModel):
+    auth_url_pattern: str
+    sensitive_param_pattern: str
+
+    @field_validator("auth_url_pattern", "sensitive_param_pattern")
+    @classmethod
+    def valid_regex(cls, v: str) -> str:
+        return _regex(v)
+
+
+class Probe(BaseModel):
+    settle_seconds: int
+
+
+class Web(BaseModel):
+    poll_seconds: int
+    log_tail_lines: int
+
+
 class Config(BaseModel):
-    ig: IgConfig
-    collector: CollectorConfig
+    general: General
+    paths: Paths
+    ig: Ig
+    browser: Browser
+    collector: Collector
+    parsing: Parsing
+    ledger: Ledger
+    redaction: Redaction
+    probe: Probe
+    web: Web
+
+    def path(self, name: str) -> Path:
+        """A path of the `paths` section, absolute."""
+        return ROOT / getattr(self.paths, name)
 
 
 def load(path=CONFIG_PATH) -> Config:
     return Config.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+@lru_cache(maxsize=1)
+def get() -> Config:
+    """The validated config, read once. Modules take their settings from here."""
+    return load()
 
 
 def load_env(path=ENV_PATH) -> dict[str, str]:

@@ -36,7 +36,7 @@ Position fields:
 | `totalProfitAndLossAmount.amount` | number, 2 decimals, can be negative | |
 | `totalProfitAndLossRatio` | number, 2 to 9 decimals, can be negative | Unit unknown (fraction or percent). |
 | `intraDayProfitAndLossRatio` | always `null` | |
-| `updatedAt` | string ending in `Z`, 26 to 27 chars | Per position. 19 distinct dates over 37 positions, so some prices are not from the same day. |
+| `updatedAt` | string ending in `Z`, 26 to 27 chars | Per position, 19 distinct dates over 37 positions, from 2026-03-02 to 2026-11-19. **It is not the price time**: over 6 snapshots (night and morning, markets closed then open) `lastPrice` changed for all 37 instruments while `updatedAt` never changed. Hypothesis: date of the last change of the position (an order). Earlier versions of this document and of the portfolio page read it as a price date: that was wrong. The price is as of the capture time of the snapshot. |
 
 Consistency checks on all 37 positions (tolerance 0.01):
 - `size × lastPrice.amount = currentValue.amount`: 37/37.
@@ -79,7 +79,7 @@ Observed on 2 instruments (both `STOCK`), prefix `/eu-investments-api-gateway`. 
 
 ### 1.6 `GET .../prices/{instrumentId}` — live price
 
-`{currency, bid, ask, lastTraded, receivedAt, dailyChangeRatio}`. Observed: currency `EUR` on all 159 calls, 4 decimals, `receivedAt` has 13 digits (hypothesis: epoch in milliseconds). 36 distinct instruments were requested, 33 of them held, over 159 calls: the page polls. The positions endpoint already gives `lastPrice` and `updatedAt`, so this one is not needed for a snapshot.
+`{currency, bid, ask, lastTraded, receivedAt, dailyChangeRatio}`. Observed: currency `EUR` on all 159 calls, 4 decimals, `receivedAt` has 13 digits (hypothesis: epoch in milliseconds). 36 distinct instruments were requested, 33 of them held, over 159 calls: the page polls. The positions endpoint already gives `lastPrice`, so this one is not needed for a snapshot. Note that `receivedAt` is the only field seen that could date a price (hypothesis), since `updatedAt` of the positions does not; it is not stored.
 
 ### 1.7 `GET .../orders/history?orderStatus=FILLED&pageNumber=N&pageSize=20` — executed orders
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Cash flows</h1>
-<p class="empty">The type VIRTUAL_CASH_INCREASE mixes deposits and other credits (for example an opening bonus). IG does not say which is which:
+<p class="empty">The credit type ({{ credit_type }}) mixes deposits and other credits (for example an opening bonus). IG does not say which is which:
   classify each credit yourself. Your choice is stored in the database and can be changed at any time.</p>
 {% include "_credits.html" %}
 {% endblock %}

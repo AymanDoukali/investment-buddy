@@ -7,8 +7,11 @@ import argparse
 
 from playwright.sync_api import sync_playwright
 
+from investment_buddy import config
 from investment_buddy.captures import PROFILE_DIR, STOP_FILE
 from investment_buddy.recorder import Recorder
+
+_cfg = config.get()
 
 
 def main() -> None:
@@ -18,7 +21,7 @@ def main() -> None:
     args = parser.parse_args()
 
     with sync_playwright() as p:
-        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel="msedge", headless=args.headless)
+        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel=_cfg.browser.channel, headless=args.headless)
         closed = False
 
         def on_close(*_) -> None:
@@ -35,7 +38,7 @@ def main() -> None:
             if not context.pages:
                 break
             try:
-                context.pages[0].wait_for_timeout(500)  # also dispatches the response events
+                context.pages[0].wait_for_timeout(_cfg.browser.poll_interval_ms)  # also dispatches the response events
             except Exception:  # the page was closed under us; re-read context.pages
                 pass
         try:

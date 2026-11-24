@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from urllib.parse import parse_qsl, urlsplit
 
-from investment_buddy import captures
+from investment_buddy import captures, config
 
 
 def main() -> None:
@@ -44,7 +44,7 @@ def main() -> None:
             lines += ["- response structure:", "```json", json.dumps(captures._merge(g["shapes"]), indent=1), "```"]
         lines.append("")
 
-    out = captures.DATA_DIR / "endpoints_summary.md"
+    out = config.get().path("endpoints_summary")
     out.write_text("\n".join(lines), encoding="utf-8")
     print(f"{len(groups)} endpoints written to {out}")
 
