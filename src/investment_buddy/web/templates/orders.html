@@ -18,7 +18,7 @@
       <p>Cross-check with the cash ledger: same count ({{ c.ledger }}) and same net amount.</p>
     {% else %}
       <p class="error">Cross-check with the cash ledger: same count ({{ c.ledger }}) but the net amount differs
-        (ledger {{ "%.2f"|format(c.ledger_net_invested) }} {{ currency }}). The ledger is the cash that really moved. Observed on the first 100 orders: 2 differ from their ledger entry by a few cents, cause unknown.</p>
+        (ledger {{ "%.2f"|format(c.ledger_net_invested) }} {{ currency }}). The ledger is the cash that really moved. Observed on the 338 orders: on some buys the ledger debits a little more than the order amount (about 0.4 %, never on a sell); the order amount seems to exclude a charge. Cause not confirmed.</p>
     {% endif %}
   </div>
   <form class="filters" method="get" action="/orders">
