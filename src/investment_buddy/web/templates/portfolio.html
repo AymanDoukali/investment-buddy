@@ -25,8 +25,13 @@
 <div class="card">
   <strong>Cash flows</strong>
   {% if ledger %}
-  <p>Credits (type VIRTUAL_CASH_INCREASE): {{ ledger.credits.total }} EUR over {{ ledger.credits.count }} entries
-     <span class="empty">&mdash; not all of them are deposits (small credits with odd cents are not): deposits are not computed yet.</span></p>
+  {% set c = ledger.credits.by_role %}
+  <p>Deposits (classified by you): <strong>{{ c.deposit.total }} EUR</strong> over {{ c.deposit.count }} entries
+     <span class="empty">&middot; bonus: {{ c.bonus.total }} EUR &middot; other credits: {{ c.other.total }} EUR</span></p>
+  {% if c.unclassified.count %}
+  <p class="error">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} EUR), the deposits total is
+     incomplete: <a href="/cash-flows">classify them</a>.</p>
+  {% endif %}
   <p>Dividends received: {{ ledger.dividends.total }} EUR over {{ ledger.dividends.count }} entries
      <span class="empty">({% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} EUR, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %})</span></p>
   <p class="empty">Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}

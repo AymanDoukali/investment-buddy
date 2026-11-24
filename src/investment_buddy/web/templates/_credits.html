@@ -1,0 +1,32 @@
+<div id="credits">
+{% if action_error %}<p class="error">{{ action_error }}</p>{% endif %}
+{% if error %}
+  <p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
+{% elif not rows %}
+  <p class="card empty">No credit yet. Import a transactions capture from the <a href="/raw-data">Raw data</a> page.</p>
+{% else %}
+  <div class="card">
+    {% for role in ["deposit", "bonus", "other", "unclassified"] %}
+    <span>{{ role|capitalize }}: <strong>{{ totals[role].total }} EUR</strong> ({{ totals[role].count }})</span>{% if not loop.last %} &middot; {% endif %}
+    {% endfor %}
+  </div>
+  <div class="card">
+    <table>
+      <tr><th>Date</th><th>Amount (EUR)</th><th>Role</th><th>Set role</th></tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.date }}</td><td>{{ r.amount }}</td>
+        <td>{% if r.role %}{{ r.role }}{% else %}<span class="error">not classified</span>{% endif %}</td>
+        <td>
+          {% for role in ["deposit", "bonus", "other"] %}
+          <button class="{{ '' if r.role == role else 'off' }}"
+                  hx-post="/cash-flows/role?reference_id={{ r.reference_id }}&role={{ role }}"
+                  hx-target="#credits" hx-swap="outerHTML">{{ role|capitalize }}</button>
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endif %}
+</div>

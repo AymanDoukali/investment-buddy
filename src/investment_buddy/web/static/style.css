@@ -8,6 +8,7 @@ main { max-width: 1200px; margin: 24px auto; padding: 0 24px; }
 .error { color: #9b1c1c; }
 button { padding: 8px 16px; border: 0; border-radius: 6px; background: #14213d; color: #fff; cursor: pointer; }
 button.secondary { background: #52606d; }
+button.off { background: #cbd5e1; color: #1f2933; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e2e6ea; }
 tr.row { cursor: pointer; }

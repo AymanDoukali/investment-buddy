@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from investment_buddy import captures
@@ -9,7 +10,7 @@ from investment_buddy.models import CURRENCY
 from investment_buddy.parsing import Parsed, parse_captures, to_utc_text
 
 DB_PATH = captures.DATA_DIR / "investment.db"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -38,7 +39,16 @@ CREATE TABLE IF NOT EXISTS ledger_capture (
   source_sha256 TEXT NOT NULL
 );
 """
-MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA}
+# v4: the owner's classification of the credits (a credit is not necessarily a deposit, see docs/decisions.md).
+ROLES = ("deposit", "bonus", "other")
+ROLE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS ledger_role (
+  reference_id TEXT PRIMARY KEY REFERENCES ledger_entry,
+  role TEXT NOT NULL CHECK (role IN ('deposit', 'bonus', 'other')),
+  decided_at_utc TEXT NOT NULL
+);
+"""
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -74,7 +84,7 @@ CREATE TABLE position (
   price_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
@@ -181,13 +191,48 @@ def _store_ledger(conn: sqlite3.Connection, parsed: Parsed) -> int:
 CREDIT_TYPE = "VIRTUAL_CASH_INCREASE"  # observed on 18 entries; NOT all of them are deposits (see docs/decisions.md)
 
 
+def credits(conn: sqlite3.Connection) -> list[dict]:
+    """Every credit with the role the owner gave it (None = not classified yet), oldest first."""
+    rows = conn.execute(
+        "SELECT e.reference_id, e.booking_at_utc, e.amount, r.role FROM ledger_entry e "
+        "LEFT JOIN ledger_role r USING (reference_id) WHERE e.type = ? ORDER BY e.booking_at_utc, e.reference_id",
+        (CREDIT_TYPE,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_role(conn: sqlite3.Connection, reference_id: str, role: str) -> None:
+    """The owner's own decision, not captured data: it can be changed. Only credits can be classified."""
+    if role not in ROLES:
+        raise ValueError(f"unknown role {role!r}")
+    row = conn.execute("SELECT type FROM ledger_entry WHERE reference_id = ?", (reference_id,)).fetchone()
+    if row is None or row["type"] != CREDIT_TYPE:
+        raise ValueError("not a credit of the ledger")
+    with conn:
+        conn.execute(
+            "INSERT INTO ledger_role VALUES (?, ?, ?) ON CONFLICT(reference_id) DO UPDATE SET "
+            "role = excluded.role, decided_at_utc = excluded.decided_at_utc",
+            (reference_id, role, datetime.now(timezone.utc).isoformat()),
+        )
+
+
+def credit_totals(credit_rows: list[dict]) -> dict:
+    by_role = {r: {"count": 0, "total": Decimal(0)} for r in (*ROLES, "unclassified")}
+    for c in credit_rows:
+        b = by_role[c["role"] or "unclassified"]
+        b["count"] += 1
+        b["total"] += Decimal(c["amount"])
+    return by_role
+
+
 def ledger_summary(conn: sqlite3.Connection) -> dict | None:
     """Totals over the stored ledger. None if no transactions capture was imported."""
     cap = conn.execute("SELECT * FROM ledger_capture ORDER BY captured_at_utc DESC LIMIT 1").fetchone()
     if cap is None:
         return None
     rows = conn.execute("SELECT category, type, amount, booking_at_utc FROM ledger_entry").fetchall()
-    credits = [Decimal(r["amount"]) for r in rows if r["type"] == CREDIT_TYPE]
+    credit_rows = credits(conn)
+    by_role = credit_totals(credit_rows)
     by_type: dict[str, list] = {}
     for r in rows:
         if r["category"] == "DIVIDEND":
@@ -196,7 +241,8 @@ def ledger_summary(conn: sqlite3.Connection) -> dict | None:
     return {
         "captured_at_utc": cap["captured_at_utc"], "window_start": cap["window_start"], "window_end": cap["window_end"],
         "first_entry": min(r["booking_at_utc"] for r in rows)[:10] if rows else None, "entries": len(rows),
-        "credits": {"count": len(credits), "total": sum(credits, Decimal(0))},
+        "credits": {"count": len(credit_rows), "total": sum((Decimal(c["amount"]) for c in credit_rows), Decimal(0)),
+                    "by_role": by_role},
         "dividends": {"count": sum(n for n, _ in by_type.values()), "total": sum((t for _, t in by_type.values()), Decimal(0)),
                       "by_type": {k: {"count": n, "total": t} for k, (n, t) in sorted(by_type.items())}},
     }

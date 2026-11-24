@@ -60,6 +60,8 @@ def test_a_v1_database_is_migrated_and_its_missing_total_is_filled(snapshots_dir
     db.import_captures(conn)  # same snapshot, history now available: the unknown total is filled
     assert db.cash(db.latest_snapshot(conn)["snapshot"]) == Decimal("100.00")
     assert conn.execute("SELECT COUNT(*) FROM snapshot").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    conn.execute("SELECT COUNT(*) FROM ledger_role")  # every migration step ran
 
 
 def test_importing_twice_creates_one_snapshot(snapshots_dir, tmp_path):
@@ -94,6 +96,24 @@ def test_ledger_totals_are_exact_and_the_import_is_idempotent(snapshots_dir, tmp
     assert (s["credits"]["count"], s["dividends"]["count"]) == (3, 4)
     assert set(s["dividends"]["by_type"]) == {"CASH_DIVIDEND", "DIVIDEND_OPTION", "CAPITAL_DISTRIBUTION"}
     assert (s["window_start"], s["window_end"]) == ("2025-08-01", "2026-11-24")
+
+
+def test_credit_roles_drive_the_deposit_total(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.import_captures(conn)
+    rows = db.credits(conn)
+    assert len(rows) == 3 and all(r["role"] is None for r in rows)
+    assert db.ledger_summary(conn)["credits"]["by_role"]["unclassified"]["count"] == 3  # flagged until the owner decides
+    db.set_role(conn, rows[0]["reference_id"], "deposit")
+    db.set_role(conn, rows[1]["reference_id"], "bonus")
+    db.set_role(conn, rows[1]["reference_id"], "other")  # a decision can be changed
+    by_role = db.ledger_summary(conn)["credits"]["by_role"]
+    assert by_role["deposit"]["total"] == Decimal(rows[0]["amount"]) and by_role["deposit"]["count"] == 1
+    assert by_role["other"]["count"] == 1 and by_role["bonus"]["count"] == 0 and by_role["unclassified"]["count"] == 1
+    dividend = conn.execute("SELECT reference_id FROM ledger_entry WHERE category = 'DIVIDEND'").fetchone()[0]
+    for ref, role in ((dividend, "deposit"), (rows[2]["reference_id"], "gift")):
+        with pytest.raises(ValueError):
+            db.set_role(conn, ref, role)
 
 
 def test_a_changed_ledger_entry_is_reported_and_the_stored_one_kept(snapshots_dir, tmp_path):

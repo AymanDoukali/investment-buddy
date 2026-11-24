@@ -77,6 +77,41 @@ def portfolio(request: Request):
     return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger})
 
 
+def _credits_context() -> dict:
+    if not db.DB_PATH.exists():
+        return {"rows": [], "totals": None, "error": None}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            rows = db.credits(conn)
+        finally:
+            conn.close()
+    except (RuntimeError, sqlite3.Error) as e:
+        return {"rows": [], "totals": None, "error": str(e)}
+    for r in rows:
+        r["date"] = r["booking_at_utc"][:10]
+    return {"rows": rows, "totals": db.credit_totals(rows), "error": None}
+
+
+@app.get("/cash-flows")
+def cash_flows(request: Request):
+    return templates.TemplateResponse(request, "cash_flows.html", {"page": "cash_flows", **_credits_context()})
+
+
+@app.post("/cash-flows/role")
+def cash_flow_role(request: Request, reference_id: str, role: str):
+    action_error = None
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            db.set_role(conn, reference_id, role)
+        finally:
+            conn.close()
+    except (ValueError, RuntimeError, sqlite3.Error) as e:
+        action_error = str(e)
+    return templates.TemplateResponse(request, "_credits.html", {**_credits_context(), "action_error": action_error})
+
+
 @app.post("/raw-data/import")
 def import_captures(request: Request):
     try:
