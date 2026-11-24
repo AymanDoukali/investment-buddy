@@ -98,18 +98,20 @@ def _replay(orders: list[dict], fees: dict, warnings: list[str]) -> dict[str, li
     for o in sorted(orders, key=lambda o: (fees[o["order_id"]]["at"], o["order_id"])):
         i, size, f = o["instrument_id"], Decimal(o["size"]), fees[o["order_id"]]
         q, c = qty.get(i, ZERO), cost.get(i, ZERO)
+        gain = None
         if o["direction"] == "BUY":
             q, c = q + size, c + f["paid"]
         else:
             if size > q:
                 warnings.append(f"{o['instrument_name']}: sold {size} but only {q} held before ({f['at'][:10]})")
             avg = c / q if q else ZERO
+            gain = f["paid"] - avg * size  # realized: what the sale paid minus the average cost of what left
             q = max(q - size, ZERO)
             c = avg * q
         qty[i], cost[i] = q, c
         events.setdefault(i, []).append({
             "at": f["at"], "side": o["direction"], "size": size, "unit_paid": f["paid"] / size if size else None,
-            "qty": q, "avg": c / q if q else None})
+            "qty": q, "avg": c / q if q else None, "gain": gain})
     return events
 
 

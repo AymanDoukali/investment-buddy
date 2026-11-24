@@ -98,6 +98,10 @@ costs: # pairing of the filled orders with the ledger, to find the transaction t
   max_fee_rate: "0.01" # the tax is 0.19 % to 0.42 % of the order amount on the 338 orders; a larger gap is not paired
   rounding_slack: "0.02" # amounts are rounded to the cent on both sides
 
+tax: # estimate of the French tax on realized gains (flat tax), used by the Performance page
+  rate: "0.314" # owner's figure (2026-11-24); applies to a net realized gain of the calendar year
+  loss_carryforward_years: 10 # a net loss can be set against the gains of this many following years
+
 probe:
   settle_seconds: 6 # time the structure probe lets a page settle before reading it
 

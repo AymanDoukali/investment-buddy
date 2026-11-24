@@ -1,0 +1,127 @@
+"""How the account did: gain, returns and an estimate of the tax. Derived on read, nothing is stored.
+
+Every credit of the ledger (deposit or other, whatever role the owner gave it) is money coming in from outside, so it
+is a flow, not a return. Dividends and the transaction tax are inside the value, so they are inside the gain.
+The tax is an estimate of the French flat tax on realized gains (sales at the weighted average cost); dividends are not
+in it. Rates (returns) are floats for display; amounts stay Decimal.
+"""
+
+import sqlite3
+from datetime import date, datetime
+from decimal import Decimal
+
+from investment_buddy import config, costs, db
+
+_T = config.get().tax
+ZERO = Decimal(0)
+
+
+def _day(iso: str, tz=None) -> date:
+    return datetime.fromisoformat(iso).astimezone(tz).date()
+
+
+def twr(points: list[tuple[date, Decimal]], flows: list[tuple[date, Decimal]]) -> float | None:
+    """Time-weighted return between the first and the last point. A flow dated d is in that day's value (end of day),
+    so the day's return is (value - flow) / previous value - 1. A missing day is chained across, never filled."""
+    growth, started = 1.0, False
+    for (d0, v0), (d1, v1) in zip(points, points[1:]):
+        if v0 <= 0:
+            continue
+        flow = sum((a for d, a in flows if d0 < d <= d1), ZERO)
+        growth *= float((v1 - flow) / v0)
+        started = True
+    return growth - 1 if started else None
+
+
+def xirr(flows: list[tuple[date, Decimal]], end: date, value: Decimal) -> float | None:
+    """Annualized money-weighted return: the rate that makes the flows (money in) grow to the final value."""
+    if not flows or value <= 0:
+        return None
+
+    def gap(rate: float) -> float:
+        return sum(float(a) * (1 + rate) ** ((end - d).days / 365) for d, a in flows) - float(value)
+
+    lo, hi = -0.99, 100.0  # gap() grows with the rate, so a bisection finds the root
+    if gap(lo) > 0 or gap(hi) < 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if gap(mid) < 0 else (lo, mid)
+    return (lo + hi) / 2
+
+
+def tax_years(realized: dict[int, Decimal]) -> list[dict]:
+    """Per year: net realized gain, losses of earlier years used against it, tax due (debit), losses still to carry
+    and the tax they could save later (credit). Gains and losses of one year offset each other first."""
+    carry: list[list] = []  # [year of the loss, amount left], oldest first
+    rows = []
+    for year in sorted(realized):
+        carry = [c for c in carry if year - c[0] <= _T.loss_carryforward_years]
+        net, used = realized[year], ZERO
+        if net > 0:
+            for c in carry:
+                take = min(c[1], net - used)
+                c[1] -= take
+                used += take
+            carry = [c for c in carry if c[1] > 0]
+        else:
+            carry.append([year, -net])
+        left = sum((c[1] for c in carry), ZERO)
+        rows.append({"year": year, "net": net, "loss_used": used, "tax": (net - used) * _T.rate if net > 0 else ZERO,
+                     "loss_left": left, "credit_left": left * _T.rate})
+    return rows
+
+
+def _tax_view(conn: sqlite3.Connection, cv: dict, tz=None) -> dict:
+    realized: dict[int, Decimal] = {}
+    for events in cv["events"].values():
+        for e in events:
+            if e["gain"] is not None:
+                year = datetime.fromisoformat(e["at"]).astimezone(tz).year
+                realized[year] = realized.get(year, ZERO) + e["gain"]
+    snap = db.latest_snapshot(conn)
+    unrealized, no_cost = ZERO, []
+    if snap:
+        for p in snap["positions"]:
+            events = cv["events"].get(p["instrument_id"])
+            cost = events[-1]["avg"] * Decimal(p["quantity"]) if events and events[-1]["avg"] is not None else None
+            if cost is None:  # not rebuilt from the orders: IG's own book cost is the fallback
+                cost = Decimal(p["book_cost"])
+                no_cost.append(p["name"])
+            unrealized += Decimal(p["current_value"]) - cost
+    year = datetime.fromisoformat(snap["snapshot"]["captured_at_utc"]).astimezone(tz).year if snap else date.today().year
+    rows = tax_years(realized)
+    now = tax_years({**realized, year: realized.get(year, ZERO) + unrealized})
+    due, due_if_sold = sum((r["tax"] for r in rows), ZERO), sum((r["tax"] for r in now), ZERO)
+    return {"rows": rows, "realized": sum(realized.values(), ZERO), "unrealized": unrealized, "year": year, "no_cost": no_cost,
+            "due": due, "due_if_sold": due_if_sold, "rate": _T.rate, "years": _T.loss_carryforward_years,
+            "carry_left": rows[-1]["loss_left"] if rows else ZERO, "credit_left": rows[-1]["credit_left"] if rows else ZERO}
+
+
+def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
+    series = [(date.fromisoformat(r["point_date"]), Decimal(r["value"])) for r in conn.execute(
+        "SELECT h.point_date, h.value FROM value_history_point h JOIN (SELECT point_date, MAX(captured_at_utc) AS m "
+        "FROM value_history_point GROUP BY point_date) x ON x.point_date = h.point_date AND x.m = h.captured_at_utc "
+        "ORDER BY h.point_date")]
+    credits = db.credits(conn)
+    if not series or not credits:
+        return {"has_data": False}
+    end, value = series[-1]
+    flows = [(_day(c["booking_at_utc"], tz), Decimal(c["amount"])) for c in credits if _day(c["booking_at_utc"], tz) <= end]
+    totals = {k: sum((Decimal(c["amount"]) for c in credits if c["role"] == k), ZERO) for k in ("deposit", "other")}
+    totals["unclassified"] = sum((Decimal(c["amount"]) for c in credits if c["role"] is None), ZERO)
+    invested = sum((a for _, a in flows), ZERO)
+    cv = costs.cost_view(conn)
+    tax = _tax_view(conn, cv, tz)
+    gain = value - invested
+    dividends = Decimal(conn.execute("SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) FROM ledger_entry WHERE category = ?",
+                                     (config.get().ledger.dividend_category,)).fetchone()[0]).quantize(Decimal("0.01"))
+    return {
+        "has_data": True, "end": end, "value": value, "first_point": series[0][0], "points": len(series),
+        "span_days": (end - flows[0][0]).days if flows else 0, "first_flow": flows[0][0] if flows else None,
+        "invested": invested, "totals": totals, "gain": gain, "gain_ratio": gain / invested if invested else None,
+        "gain_after_tax": gain - tax["due_if_sold"], "dividends": dividends,
+        "unexplained": gain - tax["realized"] - tax["unrealized"] - dividends, "transaction_tax": cv["fee_total"],
+        "twr": twr(series, flows), "xirr": xirr(flows, end, value), "tax": tax,
+        "gaps": (end - series[0][0]).days + 1 - len(series),
+    }

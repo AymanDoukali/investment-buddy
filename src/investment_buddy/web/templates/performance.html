@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Performance</h1>
+{% if error %}
+  <p class="error">{{ error }}</p>
+{% elif not data or not data.has_data %}
+  <p class="empty">Not enough data: this page needs IG's daily value history and the cash ledger. Run a sync, or import the captures in Raw data.</p>
+{% else %}
+  {% set d = data %}
+  {% set t = d.tax %}
+  <div class="card">
+    <strong>Result</strong>
+    <p class="empty">Money in = every credit of the ledger (deposits and other credits), up to {{ d.end }}. It is a flow, never a return.
+      Dividends and the transaction tax are already inside the value.</p>
+    <table>
+      <tr><td>Value on {{ d.end }} (IG)</td><td>{{ "%.2f"|format(d.value) }} {{ currency }}</td></tr>
+      <tr><td>Money in since {{ d.first_flow }}</td><td>{{ "%.2f"|format(d.invested) }} {{ currency }}
+        <span class="empty">(deposits {{ "%.2f"|format(d.totals.deposit) }}, other credits {{ "%.2f"|format(d.totals.other) }}{% if d.totals.unclassified %}, not classified {{ "%.2f"|format(d.totals.unclassified) }}{% endif %})</span></td></tr>
+      <tr><td><strong>Gain</strong></td><td><strong>{{ "%+.2f"|format(d.gain) }} {{ currency }}</strong>{% if d.gain_ratio is not none %} ({{ "%+.2f %%"|format(d.gain_ratio * 100) }} of the money in){% endif %}</td></tr>
+      <tr><td>Estimated tax if everything were sold today</td><td>{{ "%.2f"|format(t.due_if_sold) }} {{ currency }} <span class="empty">(rate {{ "%.1f %%"|format(t.rate * 100) }}, see below)</span></td></tr>
+      <tr><td><strong>Gain after estimated tax</strong></td><td><strong>{{ "%+.2f"|format(d.gain_after_tax) }} {{ currency }}</strong></td></tr>
+      <tr><td>Transaction tax already paid (inside the gain)</td><td>{{ "%.2f"|format(d.transaction_tax) }} {{ currency }}</td></tr>
+    </table>
+    <p class="empty">Check: gain = realized {{ "%+.2f"|format(t.realized) }} + unrealized {{ "%+.2f"|format(t.unrealized) }} + dividends {{ "%.2f"|format(d.dividends) }}
+      + {{ "%+.2f"|format(d.unexplained) }} {{ currency }} not explained (cash interest, rounding or a data gap; small if the orders are complete).</p>
+  </div>
+  <div class="card">
+    <strong>Returns</strong>
+    <table>
+      <tr><td title="Chains the daily returns of IG's value series, with every credit removed from the day it arrives.">Time-weighted return</td>
+        <td>{{ "%+.2f %%"|format(d.twr * 100) if d.twr is not none else "n/a" }}
+          <span class="empty">from {{ d.first_point }} to {{ d.end }} ({{ d.points }} daily points{% if d.gaps %}, {{ d.gaps }} day(s) missing, chained across{% endif %})</span></td></tr>
+      <tr><td title="The yearly rate that makes the money in grow to today's value, each credit counted from its own date.">Money-weighted return (XIRR, per year)</td>
+        <td>{{ "%+.1f %%"|format(d.xirr * 100) if d.xirr is not none else "n/a" }}
+          <span class="empty">over {{ d.span_days }} days</span></td></tr>
+    </table>
+    {% if d.span_days < 365 %}<p class="empty">Less than a year of history: the yearly figure extrapolates {{ d.span_days }} days and is very noisy. Read the gain and the time-weighted return over the period instead.</p>{% endif %}
+    {% if d.first_flow and d.first_flow < d.first_point %}<p class="empty">IG's value series starts on {{ d.first_point }}, the first credit is on {{ d.first_flow }}: the time-weighted return does not cover the first weeks, the gain and the XIRR do.</p>{% endif %}
+  </div>
+  <div class="card">
+    <strong>Tax on realized gains</strong>
+    <p class="empty">Estimate, not a tax return. Sales at the weighted average cost, transaction tax included in the cost. Gains and losses of a year offset each other,
+      then a net loss is carried forward {{ t.years }} years. Dividends are not included. Rate {{ "%.1f %%"|format(t.rate * 100) }} (config.yaml).</p>
+    <table>
+      <tr><th>Year</th><th>Net realized gain ({{ currency }})</th><th>Earlier losses used</th><th>Tax due: debit ({{ currency }})</th><th>Loss carried forward</th><th>Tax saved later: credit ({{ currency }})</th></tr>
+      {% for r in t.rows %}
+      <tr><td>{{ r.year }}</td><td>{{ "%+.2f"|format(r.net) }}</td><td>{{ "%.2f"|format(r.loss_used) }}</td><td>{{ "%.2f"|format(r.tax) }}</td>
+        <td>{{ "%.2f"|format(r.loss_left) }}</td><td>{{ "%.2f"|format(r.credit_left) }}</td></tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">No sale yet.</td></tr>
+      {% endfor %}
+    </table>
+    <p>Realized so far: {{ "%+.2f"|format(t.realized) }} {{ currency }}, tax due {{ "%.2f"|format(t.due) }} {{ currency }}.
+      Unrealized on the latest snapshot: {{ "%+.2f"|format(t.unrealized) }} {{ currency }}.
+      If everything were sold today ({{ t.year }}), total tax {{ "%.2f"|format(t.due_if_sold) }} {{ currency }}.</p>
+    {% if t.no_cost %}<p class="error">Cost not rebuilt from the orders for {{ t.no_cost|length }} position(s), IG's book cost used instead: {{ t.no_cost|join(", ") }}.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

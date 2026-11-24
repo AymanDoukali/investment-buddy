@@ -165,6 +165,11 @@ class Costs(BaseModel):
     rounding_slack: Decimal
 
 
+class Tax(BaseModel):
+    rate: Decimal
+    loss_carryforward_years: int
+
+
 class Probe(BaseModel):
     settle_seconds: int
 
@@ -195,6 +200,7 @@ class Config(BaseModel):
     redaction: Redaction
     history: History
     costs: Costs
+    tax: Tax
     probe: Probe
     schedule: Schedule
     web: Web
