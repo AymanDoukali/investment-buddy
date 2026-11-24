@@ -17,3 +17,5 @@ pre { background: #f0f2f5; padding: 12px; overflow: auto; max-height: 480px; fon
 .filters { display: flex; gap: 12px; align-items: end; margin-bottom: 12px; }
 .filters label { display: flex; flex-direction: column; font-size: 13px; gap: 4px; }
 input, select { padding: 6px 8px; }
+.alert { background: #fdecea; border-bottom: 1px solid #f5c2c0; margin: 0; padding: 10px 20px; }
+.alert a { color: #9b1c1c; text-decoration: none; }

@@ -154,6 +154,16 @@ class Probe(BaseModel):
     settle_seconds: int
 
 
+class Schedule(BaseModel):
+    task_name: str
+    headless: bool
+    startup_delay_minutes: int
+    retries: int
+    retry_pause_seconds: int
+    retry_outcomes: list[str]
+    alert_after_hours: int
+
+
 class Web(BaseModel):
     poll_seconds: int
     log_tail_lines: int
@@ -170,6 +180,7 @@ class Config(BaseModel):
     redaction: Redaction
     history: History
     probe: Probe
+    schedule: Schedule
     web: Web
 
     def path(self, name: str) -> Path:

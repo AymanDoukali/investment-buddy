@@ -182,6 +182,23 @@ def sync_view() -> dict:
             "stale": bool(status and status["state"] == "running" and sync_proc is None)}
 
 
+def alert() -> str | None:
+    """Banner text on every page: the last run did not succeed, or the last snapshot is too old. Nothing while a run is on."""
+    v = sync_view()
+    if v["running"]:
+        return None
+    s = v["status"]
+    if s and s["state"] == "finished" and s["outcome"] != "success":
+        tries = f" after {s['attempts']} attempts" if s.get("attempts", 1) > 1 else ""
+        return f"Last sync: {s['outcome']}{tries}. {s['message']}"
+    if v["age_hours"] is not None and v["age_hours"] > _cfg.schedule.alert_after_hours:
+        return f"No snapshot for {round(v['age_hours'])} h."
+    return None
+
+
+templates.env.globals["alert"] = alert
+
+
 def _sync_panel(request: Request, note: str | None = None):
     return templates.TemplateResponse(request, "_sync_panel.html", {"v": sync_view(), "note": note})
 

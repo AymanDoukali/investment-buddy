@@ -2,90 +2,102 @@
 # Validated at startup by src/investment_buddy/config.py: a missing or malformed value stops the program with a clear message.
 
 general:
-  currency: EUR                 # the only currency handled: a payload in another currency is refused, never stored as euros
+  currency: EUR # the only currency handled: a payload in another currency is refused, never stored as euros
 
 # Folders and files, relative to the project root. Everything under data/ is git-ignored.
 paths:
   data_dir: data
   database: data/investment.db
-  captures: data/snapshots            # raw JSON responses, one folder per day
+  captures: data/snapshots # raw JSON responses, one folder per day
   browser_profile: data/browser_profile
-  probe_profile: data/probe_profile   # throw-away profile of the structure probe
+  probe_profile: data/probe_profile # throw-away profile of the structure probe
   probes: data/probes
   endpoints_summary: data/endpoints_summary.md
   sync_status: data/sync_status.json
   sync_log: data/sync.log
-  collect_debug: data/collect_debug.json   # structure of the page, written when the full range could not be selected
+  collect_debug: data/collect_debug.json # structure of the page, written when the full range could not be selected
   explore_log: data/explore.log
-  explore_stop: data/explore.stop     # its presence asks the exploration to stop
-  explore_clicks: data/explore_clicks.jsonl   # what you click during an exploration: element type and label only
+  explore_stop: data/explore.stop # its presence asks the exploration to stop
+  explore_clicks: data/explore_clicks.jsonl # what you click during an exploration: element type and label only
 
 ig:
-  api_host: api.ig.com                # only JSON responses from this host are parsed
-  pages:                              # addresses the collector opens (given by the owner on 2026-11-24)
+  api_host: api.ig.com # only JSON responses from this host are parsed
+  pages: # addresses the collector opens (given by the owner on 2026-11-24)
     login: https://www.ig.com/fr/login
     portfolio: https://deal.ig.com/eu/web-platform/portfolio
-    activity: https://deal.ig.com/eu/web-platform/activity   # deposits, withdrawals, dividends
+    activity: https://deal.ig.com/eu/web-platform/activity # deposits, withdrawals, dividends
     instrument: https://deal.ig.com/eu/web-platform/instrument/{instrument_id}
-  endpoints:                          # regular expressions on the path of the responses we parse (docs/ig_endpoints.md)
+  endpoints: # regular expressions on the path of the responses we parse (docs/ig_endpoints.md)
     assets: ^/eu-investments-api-gateway/accounts/[^/]+/assets$
     value_history: ^/eu-investments-api-gateway/accounts/[^/]+/value/history$
     transactions: ^/eu-investments-api-gateway/accounts/[^/]+/transactions$
     instrument_details: ^/eu-investments-api-gateway/instruments/[^/]+/details$
-  value_history:                      # the portfolio chart's ranges (observed with the click log, 2026-11-24)
-    stored_ranges: [ONE_MONTH, MAXIMUM]   # timeRange values whose points are daily dates; ONE_DAY and ONE_WEEK return
-                                          # hourly epoch timestamps and are ignored
-    full_range: MAXIMUM               # the range the collector asks for: every day since the account's first position
-    range_group: '[role="radiogroup"][aria-label="Sélectionner la période"]'   # the 24H / 1S / 1M / MAX selector
-    full_range_label: MAX             # text of the label that selects the full range
-  login_form:                         # selectors observed on the real login page (docs/ig_endpoints.md)
+  value_history: # the portfolio chart's ranges (observed with the click log, 2026-11-24)
+    stored_ranges:
+      [ONE_MONTH, MAXIMUM] # timeRange values whose points are daily dates; ONE_DAY and ONE_WEEK return
+      # hourly epoch timestamps and are ignored
+    full_range: MAXIMUM # the range the collector asks for: every day since the account's first position
+    range_group: '[role="radiogroup"][aria-label="Sélectionner la période"]' # the 24H / 1S / 1M / MAX selector
+    full_range_label: MAX # text of the label that selects the full range
+  login_form: # selectors observed on the real login page (docs/ig_endpoints.md)
     form: "#loginForm"
     email: "#account_id"
     password: "#nonEncryptedPassword"
     submit: "#loginbutton"
-  secrets:                            # names of the .env variables that hold the credentials
+  secrets: # names of the .env variables that hold the credentials
     email_var: IG_EMAIL
     password_var: IG_PASSWORD
 
 browser:
-  channel: msedge                     # the IG platform works on Edge, not on Chrome
-  headless_viewport: {width: 1920, height: 1080}   # headless only; a visible window is maximized
-  scroll_wheel_pixels: 2000           # one wheel step, to make the positions list request its next page
-  poll_interval_ms: 250               # how often waits check their condition (also dispatches the response events)
+  channel: msedge # the IG platform works on Edge, not on Chrome
+  headless_viewport: { width: 1920, height: 1080 } # headless only; a visible window is maximized
+  scroll_wheel_pixels: 2000 # one wheel step, to make the positions list request its next page
+  poll_interval_ms: 250 # how often waits check their condition (also dispatches the response events)
 
 collector:
-  wait_timeout_seconds: 60            # per step: how long to wait for the expected responses
-  manual_login_timeout_seconds: 300   # visible mode without credentials in .env: time left to log in by hand
-  login_timeout_seconds: 30           # automatic login: time to show the form and to leave the login page after the click
-  click_timeout_seconds: 15           # time allowed to find and click a control on a page
-  scroll_interval_seconds: 1          # between two wheel steps while a page of positions is missing
-  max_new_instruments_per_run: 10     # instrument pages opened per run, only for instruments without ISIN
-  pause_between_instruments_seconds: 5   # low frequency towards IG
+  wait_timeout_seconds: 60 # per step: how long to wait for the expected responses
+  manual_login_timeout_seconds: 300 # visible mode without credentials in .env: time left to log in by hand
+  login_timeout_seconds: 30 # automatic login: time to show the form and to leave the login page after the click
+  click_timeout_seconds: 15 # time allowed to find and click a control on a page
+  scroll_interval_seconds: 1 # between two wheel steps while a page of positions is missing
+  max_new_instruments_per_run: 10 # instrument pages opened per run, only for instruments without ISIN
+  pause_between_instruments_seconds: 5 # low frequency towards IG
 
 parsing:
-  history_pairing_window_seconds: 60  # a value history counts for a snapshot if captured this close to its first page (observed 0.5 to 1.8 s)
-  value_tolerance: "0.001"            # fraction of the summary value: live prices move between the two pages (observed 0.00002)
+  history_pairing_window_seconds: 60 # a value history counts for a snapshot if captured this close to its first page (observed 0.5 to 1.8 s)
+  value_tolerance: "0.001" # fraction of the summary value: live prices move between the two pages (observed 0.00002)
 
 ledger:
-  credit_type: VIRTUAL_CASH_INCREASE  # credits IG does not label: the owner classifies them (deposit or other)
-  dividend_category: DIVIDEND         # category of the dividend entries (CASH_DIVIDEND, DIVIDEND_OPTION, CAPITAL_DISTRIBUTION)
+  credit_type: VIRTUAL_CASH_INCREASE # credits IG does not label: the owner classifies them (deposit or other)
+  dividend_category: DIVIDEND # category of the dividend entries (CASH_DIVIDEND, DIVIDEND_OPTION, CAPITAL_DISTRIBUTION)
 
-redaction:                            # case-insensitive patterns, applied to every captured URL
-  auth_url_pattern: login|auth|token|session                         # bodies of matching URLs are never stored
-  sensitive_param_pattern: token|key|auth|session|sig|secret|password|jwt   # values of matching query parameters are masked
+redaction: # case-insensitive patterns, applied to every captured URL
+  auth_url_pattern: login|auth|token|session # bodies of matching URLs are never stored
+  sensitive_param_pattern: token|key|auth|session|sig|secret|password|jwt # values of matching query parameters are masked
 
-history:                              # the History page
+history: # the History page
   chart_height_px: 420
   colors:
-    ig_daily: "#7a8aa5"               # IG's daily total value (source: value/history)
-    snapshots: "#14213d"              # total value at each of our snapshots
-    deposits: "#fca311"               # cumulative deposits, as classified by the owner
+    ig_daily: "#7a8aa5" # IG's daily total value (source: value/history)
+    snapshots: "#14213d" # total value at each of our snapshots
+    deposits: "#fca311" # cumulative deposits, as classified by the owner
     price: "#14213d"
     average_price: "#fca311"
 
 probe:
-  settle_seconds: 6                   # time the structure probe lets a page settle before reading it
+  settle_seconds: 6 # time the structure probe lets a page settle before reading it
+
+schedule: # the scheduled run (python -m investment_buddy.schedule install)
+  task_name: InvestmentBuddySync # name of the Windows scheduled task; it starts at each logon of this Windows user
+  headless: true # the scheduled run has no visible Edge window (the Run sync button stays visible)
+  startup_delay_minutes: 2 # wait after logon, so that the network is up
+  retries: 1 # extra attempts after a failed run (so 3 attempts at most), then the alert stays
+  retry_pause_seconds: 60
+  retry_outcomes:
+    [error] # outcomes worth another attempt; add login_failed to retry a rejected login
+    # (a wrong password repeated 3 times may lock the account: off by default)
+  alert_after_hours: 48 # banner on every page when the last snapshot is older
 
 web:
-  poll_seconds: 2                     # refresh of the exploration and sync panels
-  log_tail_lines: 15                  # lines of a log shown when a process fails
+  poll_seconds: 2 # refresh of the exploration and sync panels
+  log_tail_lines: 15 # lines of a log shown when a process fails

@@ -54,3 +54,21 @@ def test_env_file_parsing(tmp_path):
     values = config.load_env(env)
     assert values["IG_EMAIL"] == "me@example.com" and values["IG_PASSWORD"] == "p#ss=w0rd" and values["EMPTY"] == ""
     assert config.load_env(tmp_path / "missing.env") == {}
+
+
+def test_scheduled_run_retries_only_what_is_configured(monkeypatch):
+    from investment_buddy import schedule
+
+    def attempts_for(outcomes):
+        calls = iter(outcomes)
+        monkeypatch.setattr(schedule, "_attempt", lambda log: next(calls))
+        monkeypatch.setattr(schedule, "_stamp", lambda outcome, attempts: seen.update(outcome=outcome, attempts=attempts))
+        monkeypatch.setattr(schedule.time, "sleep", lambda s: None)
+        monkeypatch.setattr(schedule, "SYNC_LOG_FILE", schedule.Path(__import__("os").devnull))
+        schedule.run()
+        return seen["attempts"], seen["outcome"]
+
+    seen = {}
+    assert attempts_for(["error", "error", "success"]) == (3, "success")
+    assert attempts_for(["error"] * 5) == (3, "error")  # 2 retries at most, then the alert stays
+    assert attempts_for(["login_failed"]) == (1, "login_failed")  # a rejected login is not retried by default

@@ -18,7 +18,8 @@
       Portfolio pages: {{ s.assets_pages }}, value history: {{ "yes" if s.history_seen else "no" }}
       (full range: {{ "yes" if s.full_history_seen else "no" }}),
       transactions: {{ "yes" if s.ledger_seen else "no" }}, instrument pages: {{ s.instruments_visited }},
-      new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }}.</p>
+      new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }}.
+      {% if s.scheduled %}Scheduled run, attempts: {{ s.attempts }}.{% endif %}</p>
     {% if s.problems %}<ul>{% for p in s.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
   {% else %}
     <p class="empty">No run yet.</p>

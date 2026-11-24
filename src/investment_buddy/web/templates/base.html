@@ -14,6 +14,8 @@
     <a href="/raw-data" class="{{ 'active' if page == 'raw_data' }}">Raw data</a>
     <a href="/sync" class="{{ 'active' if page == 'sync' }}">Sync</a>
   </nav>
+  {% set a = alert() if page != 'sync' %}
+  {% if a %}<p class="alert"><a href="/sync">{{ a }}</a></p>{% endif %}
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>
