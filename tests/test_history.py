@@ -29,6 +29,20 @@ def test_missing_days_are_listed_and_the_line_breaks_there():
     assert history.with_gaps(consecutive, {date(2026, 1, 2), date(2026, 1, 3)}) == consecutive
 
 
+def test_intraday_ranges_are_ignored_without_a_problem(snapshots_dir, tmp_path):
+    hourly = {"currency": "EUR", "totalValueSnapshots": [  # ONE_DAY / ONE_WEEK: pointInTime is an epoch in seconds
+        {"pointInTime": 1795431600, "value": 1000.5, "changeAmount": 0, "changeRatio": 0.0}]}
+    write_capture(snapshots_dir / "2026-01-01", "h_day.json", json.dumps(hourly).encode(), HISTORY_PATH, "10:20:00",
+                  "https://api.ig.com/x/value/history?timeRange=ONE_DAY")
+    daily = json.loads((FIXTURES / "value_history.json").read_text("utf-8"), parse_float=Decimal)
+    write_capture(snapshots_dir / "2026-01-01", "h_max.json", json.dumps(daily, default=str).encode(), HISTORY_PATH, "10:21:00",
+                  "https://api.ig.com/x/value/history?timeRange=MAXIMUM")
+    conn = db.connect(tmp_path / "t.db")
+    result = db.import_captures(conn)
+    assert result["problems"] == []  # the hourly capture is not an error
+    assert result["history_new"] == 62  # the 31 days of the default capture + the 31 days of the MAXIMUM capture, nothing hourly
+
+
 def test_one_price_per_snapshot_and_the_latest_history_capture_wins(snapshots_dir, tmp_path):
     day = snapshots_dir / "2026-01-01"
     later = json.loads((FIXTURES / "value_history.json").read_text("utf-8"), parse_float=Decimal)

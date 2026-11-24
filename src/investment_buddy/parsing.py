@@ -97,6 +97,9 @@ def parse_captures() -> Parsed:
                 if details:
                     out.details.append(details)
             elif _HISTORY.match(e["path"]):
+                time_range = parse_qs(urlsplit(e.get("url", "")).query).get("timeRange", [None])[0]
+                if time_range is not None and time_range not in _cfg.ig.value_history.stored_ranges:
+                    continue  # ONE_DAY / ONE_WEEK: hourly epoch timestamps, not handled (and not an error)
                 history = _load(day, e, out.problems, ValueHistory)
                 if history and history.totalValueSnapshots:
                     histories.append((datetime.fromisoformat(e["captured_at_utc"]), e["file"], e["sha256"], history))

@@ -46,11 +46,22 @@ Consistency checks on all 37 positions (tolerance 0.01):
 
 Parsing rule: read numbers as `Decimal` from the raw JSON text (`json.loads(text, parse_float=Decimal)`), never as float.
 
-### 1.2 `GET .../value/history?timeRange=ONE_MONTH` — total value history
+### 1.2 `GET .../value/history?timeRange=...` — total value history
 
-Observed: `{currency, totalValueSnapshots: [{pointInTime, value, changeAmount, changeRatio}]}`. 31 points, one per day (24 h gap), `pointInTime` is a date without time, `currency` is `EUR`. `changeAmount` is an integer or a float.
+Observed: `{currency, totalValueSnapshots: [{pointInTime, value, changeAmount, changeRatio}]}`, `currency` is `EUR`. `changeAmount` is an integer or a float. The `timeRange` values below were observed on 2026-11-24, by clicking the period selector of the portfolio page (the owner's click log):
 
-Hypothesis: `value` includes cash. The last point is greater than `summary.currentValue` of the positions. To confirm against the cash shown on the platform. Other `timeRange` values were not observed.
+| Control | `timeRange` | Points | `pointInTime` |
+|---|---|---|---|
+| 24H | `ONE_DAY` | 24 | integer epoch in **seconds** (hourly) |
+| 1S | `ONE_WEEK` | 168 | integer epoch in seconds (hourly) |
+| 1M (default on load) | `ONE_MONTH` | 31 | date `YYYY-MM-DD`, one per day |
+| MAX | `MAXIMUM` | 245 on that day | date `YYYY-MM-DD`, every calendar day from 2026-03-25 (the platform says "data from 26/03/2026") to the day of the call |
+
+On the 31 days that `ONE_MONTH` and `MAXIMUM` share, the values are identical (31 of 31). The system stores the two daily ranges and ignores the hourly ones (`config.yaml`, `ig.value_history`).
+
+The selector is a `div[role=radiogroup]` labelled "Sélectionner la période" holding four `label` elements whose text is `24H`, `1S`, `1M`, `MAX`. Each label wraps a radio input with a generated id (`_r_2_-7` for MAX), which is not stable and is not used.
+
+Hypothesis: `value` includes cash. The last point is greater than `summary.currentValue` of the positions; the owner confirmed one figure derived this way.
 
 ### 1.3 Low value
 

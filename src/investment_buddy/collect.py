@@ -13,7 +13,7 @@ import json
 import re
 import time
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
@@ -46,6 +46,8 @@ def outcome(t: dict) -> tuple[str, str]:
     issues = []
     if t["session_dropped"]:
         issues.append("IG ended the session during the run")
+    if not t["full_history_seen"]:
+        issues.append(f"the full value history ({_cfg.ig.value_history.full_range}) was not captured")
     if not t["ledger_seen"]:
         issues.append("the transactions were not captured")
     if t["instruments_failed"]:
@@ -126,6 +128,13 @@ def _login(page, email: str, password: str) -> bool:
     return _wait_until(page, lambda: not _at_login(page), timeout)
 
 
+def _select_full_range(page) -> None:
+    """Clicks the label of the full range in the period selector (24H / 1S / 1M / MAX), as the owner does."""
+    vh = _cfg.ig.value_history
+    label = page.locator(vh.range_group).locator("label", has_text=re.compile(rf"^{re.escape(vh.full_range_label)}$"))
+    label.first.click(timeout=_cfg.collector.click_timeout_seconds * 1000)
+
+
 def _instruments_with_isin() -> set[str]:
     if not db.DB_PATH.exists():
         return set()
@@ -154,6 +163,8 @@ def browse(args, t: dict, report) -> None:
                 t["instrument_ids"].setdefault(a["instrument"]["instrumentData"]["id"])
         elif _HISTORY.match(path):
             t["history_seen"] = True
+            if parse_qs(urlsplit(entry["url"]).query).get("timeRange", [None])[0] == _cfg.ig.value_history.full_range:
+                t["full_history_seen"] = True
         elif _TRANSACTIONS.match(path):
             t["ledger_seen"] = True
         elif _DETAILS.match(path):
@@ -199,6 +210,13 @@ def browse(args, t: dict, report) -> None:
                 t["error"] = f"No portfolio data; the browser is on {urlsplit(page.url).netloc}{urlsplit(page.url).path}"
                 return
 
+            report("full value history")
+            try:
+                _select_full_range(page)
+                _wait_until(page, lambda: t["full_history_seen"], col.wait_timeout_seconds)
+            except PlaywrightError:  # control not found: the run goes on, flagged partial by the outcome
+                pass
+
             report("transactions")
             _visit(page, pages.activity)
             _wait_until(page, lambda: t["ledger_seen"], col.wait_timeout_seconds)
@@ -226,7 +244,7 @@ def main() -> None:
     parser.add_argument("--headless", action="store_true")
     args = parser.parse_args()
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": set(),
-         "total_pages": None, "history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
+         "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
          "instruments_failed": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "finished_at_utc": None, "outcome": None, "message": "", "headless": args.headless}
@@ -255,6 +273,7 @@ def main() -> None:
     kind, message = outcome(t)
     status.update(state="finished", step="done", finished_at_utc=datetime.now(timezone.utc).isoformat(), outcome=kind,
                   message=message, assets_pages=len(t["assets_pages"]), history_seen=t["history_seen"],
+                  full_history_seen=t["full_history_seen"],
                   ledger_seen=t["ledger_seen"], instruments_visited=len(t["details"]), snapshots_new=t["snapshots_new"],
                   ledger_new=t["ledger_new"], problems=t["problems"][:5])
     _write_status(status)

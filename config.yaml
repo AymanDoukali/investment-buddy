@@ -17,6 +17,7 @@ paths:
   sync_log: data/sync.log
   explore_log: data/explore.log
   explore_stop: data/explore.stop     # its presence asks the exploration to stop
+  explore_clicks: data/explore_clicks.jsonl   # what you click during an exploration: element type and label only
 
 ig:
   api_host: api.ig.com                # only JSON responses from this host are parsed
@@ -30,6 +31,12 @@ ig:
     value_history: ^/eu-investments-api-gateway/accounts/[^/]+/value/history$
     transactions: ^/eu-investments-api-gateway/accounts/[^/]+/transactions$
     instrument_details: ^/eu-investments-api-gateway/instruments/[^/]+/details$
+  value_history:                      # the portfolio chart's ranges (observed with the click log, 2026-11-24)
+    stored_ranges: [ONE_MONTH, MAXIMUM]   # timeRange values whose points are daily dates; ONE_DAY and ONE_WEEK return
+                                          # hourly epoch timestamps and are ignored
+    full_range: MAXIMUM               # the range the collector asks for: every day since the account's first position
+    range_group: '[role="radiogroup"][aria-label="Sélectionner la période"]'   # the 24H / 1S / 1M / MAX selector
+    full_range_label: MAX             # text of the label that selects the full range
   login_form:                         # selectors observed on the real login page (docs/ig_endpoints.md)
     form: "#loginForm"
     email: "#account_id"
@@ -49,6 +56,7 @@ collector:
   wait_timeout_seconds: 60            # per step: how long to wait for the expected responses
   manual_login_timeout_seconds: 300   # visible mode without credentials in .env: time left to log in by hand
   login_timeout_seconds: 30           # automatic login: time to show the form and to leave the login page after the click
+  click_timeout_seconds: 15           # time allowed to find and click a control on a page
   scroll_interval_seconds: 1          # between two wheel steps while a page of positions is missing
   max_new_instruments_per_run: 10     # instrument pages opened per run, only for instruments without ISIN
   pause_between_instruments_seconds: 5   # low frequency towards IG

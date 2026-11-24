@@ -37,6 +37,7 @@ class Paths(BaseModel):
     sync_log: str
     explore_log: str
     explore_stop: str
+    explore_clicks: str
 
 
 class Pages(BaseModel):
@@ -77,10 +78,18 @@ class Secrets(BaseModel):
     password_var: str
 
 
+class ValueHistoryRanges(BaseModel):
+    stored_ranges: list[str]
+    full_range: str
+    range_group: str
+    full_range_label: str
+
+
 class Ig(BaseModel):
     api_host: str
     pages: Pages
     endpoints: Endpoints
+    value_history: ValueHistoryRanges
     login_form: LoginForm
     secrets: Secrets
 
@@ -101,6 +110,7 @@ class Collector(BaseModel):
     wait_timeout_seconds: int
     manual_login_timeout_seconds: int
     login_timeout_seconds: int
+    click_timeout_seconds: int
     scroll_interval_seconds: int
     max_new_instruments_per_run: int
     pause_between_instruments_seconds: int
