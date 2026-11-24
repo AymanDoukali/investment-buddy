@@ -53,6 +53,7 @@ ig:
 
 browser:
   channel: msedge # the IG platform works on Edge, not on Chrome
+  headless: true # no visible Edge window for the sync (button, command line and scheduled task); `collect --visible` shows it for one run (owner's decision, 2026-11-24)
   headless_viewport: { width: 1920, height: 1080 } # headless only; a visible window is maximized
   scroll_wheel_pixels: 2000 # one wheel step, to make the positions list request its next page
   poll_interval_ms: 250 # how often waits check their condition (also dispatches the response events)
@@ -125,7 +126,6 @@ probe:
 
 schedule: # the scheduled run (python -m investment_buddy.schedule install)
   task_name: InvestmentBuddySync # name of the Windows scheduled task; it starts at each logon of this Windows user
-  headless: true # the scheduled run has no visible Edge window (the Run sync button stays visible)
   startup_delay_minutes: 2 # wait after logon, so that the network is up
   retries: 1 # extra attempts after a failed run (so 3 attempts at most), then the alert stays
   retry_pause_seconds: 60

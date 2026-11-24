@@ -105,6 +105,7 @@ class Viewport(BaseModel):
 
 class Browser(BaseModel):
     channel: str
+    headless: bool
     headless_viewport: Viewport
     scroll_wheel_pixels: int
     poll_interval_ms: int
@@ -193,7 +194,6 @@ class Probe(BaseModel):
 
 class Schedule(BaseModel):
     task_name: str
-    headless: bool
     startup_delay_minutes: int
     retries: int
     retry_pause_seconds: int

@@ -5,7 +5,7 @@
     {% else %}<span class="empty">none yet</span>{% endif %}</p>
 
   {% if v.running %}
-    <p aria-live="polite"><span class="tag">running</span> Step: {{ v.status.step if v.status else "starting" }}. The Edge window closes by itself at the end.</p>
+    <p aria-live="polite"><span class="tag">running</span> Step: {{ v.status.step if v.status else "starting" }}. It runs in the background.</p>
   {% elif v.died %}
     <p class="error"><span class="tag bad">stopped</span> The collector stopped unexpectedly:</p>
     <pre>{{ v.log }}</pre>

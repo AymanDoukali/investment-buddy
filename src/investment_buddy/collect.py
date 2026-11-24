@@ -1,7 +1,7 @@
 """Collector: one run opens Edge on the persistent profile, loads the IG pages, captures their JSON responses and
 imports them into the database. Subprocess entry (never run inside the web server):
 
-    python -m investment_buddy.collect [--headless]
+    python -m investment_buddy.collect [--visible]
 
 Every setting comes from config.yaml; the credentials come from .env (names set in config.yaml).
 Login is automatic when the credentials are set, otherwise manual in the visible browser.
@@ -433,8 +433,9 @@ def _import_benchmark(t: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--visible", action="store_true", help="show the Edge window for this run (config: browser.headless)")
     args = parser.parse_args()
+    args.headless = _cfg.browser.headless and not args.visible
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
          "assets_pages": set(),
          "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,

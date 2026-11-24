@@ -35,7 +35,7 @@ def _read_status() -> dict | None:
 def _attempt(log) -> str:
     """One run of the collector in a subprocess; returns its outcome (`error` if it died without writing one)."""
     started = datetime.now(timezone.utc).isoformat()
-    cmd = [sys.executable, "-m", "investment_buddy.collect"] + (["--headless"] if _S.headless else [])
+    cmd = [sys.executable, "-m", "investment_buddy.collect"]
     subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=_NO_WINDOW)
     status = _read_status()
     # a status older than this attempt, or still "running", means the collector died before it could report

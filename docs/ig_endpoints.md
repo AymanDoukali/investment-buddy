@@ -130,7 +130,21 @@ transactions: [ {classification, category, referenceId, bookingDate, valueDate, 
 - `valueDate` has two shapes (with and without fractional seconds).
 - Dividends are identified by the instrument **name** only, so they must be matched to a position by name.
 
+### 1.9 Instrument chart: price bars on a websocket (TradingView)
+
+Observed on 2026-11-24 with the collector on two ETF pages (diagnostic listing every request, response content type and websocket, then the raw frames). The series is **not an HTTP response**.
+
+- The chart of the instrument page is TradingView's charting library served by IG's own micro-frontend (`deal.ig.com/eu/mfe/chart/...`), in frames `deal.ig.com/<uuid>` and `www.tradingview-widget.com/embed-widget/tradingview-datafeed/igcom/`. None of the `fetch` or `xhr` requests of the page carries a price series. The bars arrive on the websocket `widgetdata.tradingview.com/socket.io/websocket`. A second websocket, `wtp.ig.com/lightstreamer` (IG's streaming, probably live prices), was seen; its frames were not read.
+- Range selector: a `role=radiogroup` whose labels read `1J`, `1M`, `6M`, `1A`, `MAX` (the same stacked-span labels as the portfolio's selector). Each range loads about 125 bars whatever their size: `1J` 15-minute bars (from 3 days ago), `1M` 4-hour bars (from 6 weeks ago), `6M` **daily** bars (about 130, from 2026-05-27), `1A` weekly bars (126, from 2024-07), `MAX` monthly bars (88, from 2019-08 for VWCE, 80 from 2020-04 for VUAA).
+- Older daily bars: after `6M`, a wheel turn over the chart canvas (`[data-name="pane-top-canvas"]`, in the chart frame) then a drag to the right makes the chart ask for older bars. Each drag brings two series messages (about 15 and 90 daily bars). One drag reaches 2025-12-29, eight drags 2021-09-01 (1333 distinct days, none twice).
+- Frames: text, with messages framed `~m~<length>~m~<json>`, several per frame. Messages seen: `symbol_resolved` (`p[2]`: `name`, `pro_name` such as `TRADEGATE:VWCE`, `currency_code` `EUR`, `type` `fund`, `timezone` `Europe/Berlin`, `session`, `minmov` 1, `pricescale` 1000), `qsd`, `quote_completed`, `series_loading`, `timescale_update` (`p[1]`: `{<series id>: {s: [{i, v: [epoch seconds, open, high, low, close, volume]}], node, ns, t, lbs}}`), `series_completed`, `du` (updates of the last bar), `series_deleted`, and `~h~<n>` heartbeats.
+- Facts for parsing: prices carry float32 noise (68.059998 for 68.06), so they are rounded to the symbol's price step (`pricescale` 1000: 3 decimals). Daily bars are stamped about 05:30 to 07:00 UTC (the 07:30 or 08:00 Berlin opening of the Tradegate session): the bar date is the UTC date. The bar of the current day is still in progress (VWCE: close 161.88 against 162.22 to 162.36 in IG's snapshots of the same afternoon). Weekdays without a bar since 2025-12-29: 12-31, 01-01, 04-03, 04-06, 05-01 (holidays, hypothesis).
+- Listings: instrument `5a9fc525-c671-4029-af7f-4e814e0c7c43` is `TRADEGATE:VWCE` (the position's ticker on IG is VWRA, ISIN IE00BK5BQT80), instrument `967ee4d9-d84e-4f34-93e1-6f3c35cd900b` is `TRADEGATE:VUAA`; both in EUR.
+- What the system does with it (benchmark.py, docs/decisions.md): the collector keeps the received frames raw, one file per run in `data/benchmark_frames/`, and stores the closed daily bars in `benchmark_bar`. It is a third-party stream, undocumented and not guaranteed stable; its terms are for the owner to check. If the format changes, the run ends `partial` and the raw frames allow a re-parse.
+
 ## 2. Not observed yet
+
+- **The frames of `wtp.ig.com/lightstreamer`** (opened by the instrument page; probably live prices).
 
 - **Available cash.** No dedicated endpoint was seen. The owner confirms that two figures computed locally match the cash shown on the platform: the last point of `value/history` minus the sum of the positions, and the sum of all `delta` of the ledger. The owner also says the platform shows several cash figures (total, uninvested, available) on the portfolio page, which loads the positions and the history: they are probably computed on the page. Only one figure was checked, and only once. The meaning of the other two is unknown.
 - **The `instrumentType` and `details` of an ETF** (only stocks were opened).
@@ -145,6 +159,7 @@ transactions: [ {classification, category, referenceId, bookingDate, valueDate, 
 - Login page `https://www.ig.com/fr/login`, observed on 2026-11-24 with the structure probe on a fresh profile (nothing typed). Single page, no second step, no 2FA (owner). The form is `form#loginForm` with: `input#account_id` (text, label "Email/identifiant"), `input#nonEncryptedPassword` (password, label "Mot de passe"), `input#remember` (checkbox "Enregistrer mon email/identifiant", unchecked), `input#loginbutton` (submit). Hidden fields: `password`, `keyPath`, `keyTimeout`, `locale`, `exitPath`, `action` and others. Hypothesis: the page encrypts the password into the hidden `password` field before the form is sent (consistent with the `encryptionkey` call), so the real form must be filled in the browser. No cookie banner was in the way (the OneTrust buttons exist but were not visible).
 - Headers were never stored, so we do not know how the gateway authorizes its calls. Replaying requests with httpx would need that knowledge. Browser interception avoids it.
 - 24 `POST` calls with a single `sensor_data` field (on `deal.ig.com` and `www.ig.com`) answer `{success: bool}` with status 201. Hypothesis: bot-detection telemetry. If so, an automated browser may be flagged more easily than a manual one. This is a risk to weigh for headless mode and auto-login.
+- Headless: the owner enabled it for every sync on 2026-11-24 (`browser.headless` in `config.yaml`; `collect --visible` shows the window for one run). Before that, every full run observed was visible. Whether IG treats the headless browser differently (the telemetry above) is not known: the first headless runs are the observation, and a login or a page that fails there shows as `login_required`, `login_failed` or `error` in the sync status.
 
 ## 4. Ignored (third-party or marketing)
 
@@ -162,7 +177,7 @@ Given by the owner on 2026-11-24 (addresses of the pages he browsed, no account 
 | Portfolio | `https://deal.ig.com/eu/web-platform/portfolio` | `assets` pages 0 and 1, then `value/history`, within about 2 s of each other; `prices/{id}` polling |
 | Activity (deposits, withdrawals, dividends) | `https://deal.ig.com/eu/web-platform/activity` | `transactions` |
 | Executed orders | `https://deal.ig.com/eu/web-platform/orders/executed` | `orders/history`, 20 per page; the 5 pages captured came from scrolling. Visited by the collector since increment 6 (see decisions.md). |
-| Instrument | `https://deal.ig.com/eu/web-platform/instrument/{instrumentId}` | `instruments/{id}`, `instruments/{id}/details` (ISIN), `assets/{id}`, `watchlist/instruments/{id}`, `prices/{id}`, third-party widgets |
+| Instrument | `https://deal.ig.com/eu/web-platform/instrument/{instrumentId}` | `instruments/{id}`, `instruments/{id}/details` (ISIN), `assets/{id}`, `watchlist/instruments/{id}`, `prices/{id}`, third-party widgets; the chart's bars on a websocket (1.9). The collector visits the two reference ETF pages once a day. |
 
 `{instrumentId}` is the UUID found in the positions. The collector reads these addresses from `config.yaml`.
 
