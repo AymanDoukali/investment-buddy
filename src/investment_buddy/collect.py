@@ -60,13 +60,28 @@ def _write_status(status: dict) -> None:
     tmp.replace(SYNC_STATUS_FILE)  # readers never see a half-written file
 
 
-def _wait_until(page, condition, timeout: int) -> bool:
+def _wait_until(page, condition, timeout: int, nudge=None) -> bool:
+    """Poll until `condition`; `nudge` (optional) is called about once a second while waiting."""
     deadline = time.monotonic() + timeout
+    last_nudge = 0.0
     while time.monotonic() < deadline:
         if condition():
             return True
+        if nudge and time.monotonic() - last_nudge >= 1:
+            last_nudge = time.monotonic()
+            try:
+                nudge()
+            except PlaywrightError:  # page navigating: try again next second
+                pass
         page.wait_for_timeout(250)  # also dispatches the response events
     return condition()
+
+
+def _scroll_down(page) -> None:
+    """The list requests its next page when it is scrolled (observed: page 1 came while the owner scrolled)."""
+    width, height = page.evaluate("[innerWidth, innerHeight]")
+    page.mouse.move(width / 2, height / 2)
+    page.mouse.wheel(0, 2000)
 
 
 def _visit(page, url: str) -> bool:
@@ -116,7 +131,9 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
             t["details"].add(path.rstrip("/").split("/")[-2])
 
     with sync_playwright() as p:
-        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel="msedge", headless=args.headless)
+        # A big window like the owner's: the default 1280x720 viewport changes what the page loads.
+        window = {"viewport": {"width": 1920, "height": 1080}} if args.headless else {"no_viewport": True, "args": ["--start-maximized"]}
+        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel="msedge", headless=args.headless, **window)
         try:
             context.on("response", Recorder(track).on_response)
             page = context.pages[0] if context.pages else context.new_page()
@@ -124,7 +141,8 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
             report("portfolio")
             _visit(page, ig.portfolio_url)
             done = lambda: _portfolio_complete(t)  # noqa: E731
-            if not _wait_until(page, done, col.wait_timeout_seconds) and _at_login(page, ig.login_url):
+            scroll = lambda: _scroll_down(page) if t["history_seen"] else None  # noqa: E731
+            if not _wait_until(page, done, col.wait_timeout_seconds, scroll) and _at_login(page, ig.login_url):
                 if args.headless:
                     t["login_required"] = True
                     return
@@ -134,7 +152,7 @@ def browse(args, cfg: config.Config, t: dict, report) -> None:
                     return
                 report("portfolio")
                 _visit(page, ig.portfolio_url)
-                _wait_until(page, done, col.wait_timeout_seconds)
+                _wait_until(page, done, col.wait_timeout_seconds, scroll)
             if not done():
                 t["error"] = f"No portfolio data; the browser is on {urlsplit(page.url).netloc}{urlsplit(page.url).path}"
                 return
