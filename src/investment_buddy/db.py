@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -110,6 +110,33 @@ CREATE TABLE IF NOT EXISTS benchmark_bar (
 """
 
 
+# v8: the screener (screener.py, screening.py). A run is one capture of TradingView's scanner, insert-only; a row keeps every
+# value as received (JSON, floats of a third party: not IG amounts). A profile is a named set of screening settings, insert-only:
+# the latest row of a name is the active one, the older ones stay as history. Results are derived on read, never stored.
+SCREENING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS screener_run (
+  run_id INTEGER PRIMARY KEY,
+  captured_at_utc TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL,
+  library_version TEXT NOT NULL,
+  query_json TEXT NOT NULL,
+  row_count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS screener_row (
+  run_id INTEGER NOT NULL REFERENCES screener_run,
+  ticker TEXT NOT NULL,
+  fields_json TEXT NOT NULL,
+  PRIMARY KEY (run_id, ticker)
+);
+CREATE TABLE IF NOT EXISTS screening_profile (
+  profile_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  created_at_utc TEXT NOT NULL
+);
+"""
+
+
 def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
     conn.executescript(HISTORY_SCHEMA)
     columns = [r[1] for r in conn.execute("PRAGMA table_info(position)")]
@@ -117,7 +144,8 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
 
 
-MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA}
+MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
+              7: SCREENING_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -153,7 +181,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA + SCREENING_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

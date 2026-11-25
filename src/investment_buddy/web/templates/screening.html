@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Screening · {% endblock %}
+{% block content %}
+{% macro pct(x) %}{{ "%.0f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
+{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+<h1>Screening</h1>
+<p class="lead">Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">Capture</h2>
+    <form method="post" action="/screening/capture"><button>{{ "Capture again" if run else "Capture now" }}</button></form>
+  </div>
+  {% if run %}
+    <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>
+  {% else %}
+    <p class="empty">No capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.</p>
+  {% endif %}
+  <p class="note">A capture holds the {{ capture.market }} market, ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} (unit given by TradingView, no conversion). That floor is in config.yaml, not in the profile.</p>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">Profile: {{ name }}{% if edited %} <span class="tag">edited, not saved</span>{% endif %}</h2>
+    <form method="get" action="/screening" class="toolbar">
+      <label>Saved profiles
+        <select name="profile">{% for n in profiles %}<option{% if n == name %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      </label>
+      <button class="secondary">Load</button>
+    </form>
+  </div>
+  <p class="note">"default" is the profile of config.yaml. Edited settings can be saved under a name; saving again under the same name adds a version, the latest one is used.</p>
+  <details{% if edited or error %} open{% endif %}>
+    <summary>Advanced settings</summary>
+    <form method="post" action="/screening">
+      <input type="hidden" name="base_json" value="{{ p.model_dump_json() }}">
+      <input type="hidden" name="profile_name" value="{{ name }}">
+      <div class="toolbar">
+        <label>Market cap minimum<input type="number" step="any" min="0" name="market_cap_min" value="{{ p.market_cap_min }}"></label>
+        <label>Results at most (days old)<input type="number" min="1" name="max_fundamentals_age_days" value="{{ p.max_fundamentals_age_days }}"></label>
+        <label>Smallest sector group<input type="number" min="1" name="min_peer_group" value="{{ p.min_peer_group }}"></label>
+      </div>
+      <div class="toolbar">
+        <label>Sectors left out (comma-separated)<input type="text" name="excluded_sectors" value="{{ p.excluded_sectors|join(', ') }}"></label>
+        <label>Exchanges left out (comma-separated)<input type="text" name="excluded_exchanges" value="{{ p.excluded_exchanges|join(', ') }}"></label>
+      </div>
+      {% if p.market_cap_min < capture.market_cap_min %}<p class="error">The capture only holds stocks of at least {{ "{:,.0f}".format(capture.market_cap_min) }}: a lower minimum changes nothing.</p>{% endif %}
+
+      <h3 class="card-title">Safety gates</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>On</th><th>Field</th><th>Must be</th><th>Value</th><th>If missing</th></tr></thead>
+        <tbody>{% for g in p.gates %}
+          <tr><td><input type="checkbox" name="gate_{{ loop.index0 }}_on" aria-label="Use gate {{ g.field }}"{% if g.enabled %} checked{% endif %}></td>
+            <td>{{ g.field }}</td><td>{{ g.op }}</td>
+            <td><input type="number" step="any" name="gate_{{ loop.index0 }}_value" value="{{ g.value }}" aria-label="Value for {{ g.field }}"></td>
+            <td><select name="gate_{{ loop.index0 }}_missing" aria-label="If {{ g.field }} is missing">
+              {% for o in ("reject", "ignore") %}<option{% if g.on_missing == o %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+
+      <h3 class="card-title">Scores</h3>
+      <p class="note">Each metric is ranked as a percentile inside the sector; a component is the mean of its metrics; the score is the weighted mean of the components.</p>
+      {% for cname, c in p.components.items() %}
+        {% set ci = loop.index0 %}
+        <fieldset class="field">
+          <legend>{{ cname.replace("_", " ") }}</legend>
+          <label>Weight<input type="number" step="any" min="0" name="weight_{{ cname }}" value="{{ c.weight }}"></label>
+          {% for m in c.metrics %}
+            <div class="toolbar">
+              <label><span><input type="checkbox" name="metric_{{ cname }}_{{ loop.index0 }}_on"{% if m.enabled %} checked{% endif %}> {{ m.field }}</span></label>
+              <select name="metric_{{ cname }}_{{ loop.index0 }}_dir" aria-label="Direction of {{ m.field }}">
+                <option value="high"{% if m.higher_is_better %} selected{% endif %}>higher is better</option>
+                <option value="low"{% if not m.higher_is_better %} selected{% endif %}>lower is better</option>
+              </select>
+            </div>
+          {% endfor %}
+        </fieldset>
+      {% endfor %}
+
+      <h3 class="card-title">Valuation cap and warnings</h3>
+      <div class="toolbar">
+        <label><span><input type="checkbox" name="valuation_on"{% if p.valuation.enabled %} checked{% endif %}> Reject the most expensive by {{ p.valuation.field }}</span></label>
+        <label>Percentile of the sector (%)<input type="number" min="1" max="100" step="any" name="valuation_percentile" value="{{ "%.0f"|format(p.valuation.max_percentile * 100) }}"></label>
+        {% for f in p.flags %}<label>Warn if {{ f.field }} {{ f.op }}<input type="number" step="any" name="flag_{{ loop.index0 }}_value" value="{{ f.value }}"></label>{% endfor %}
+      </div>
+      <div class="toolbar">
+        <button type="submit" name="action" value="evaluate">Evaluate</button>
+        <label>Name<input type="text" name="save_as" maxlength="60" placeholder="e.g. stricter quality"></label>
+        <button type="submit" name="action" value="save" class="secondary">Save under this name</button>
+        <a href="/screening">Back to default</a>
+      </div>
+    </form>
+  </details>
+</div>
+
+{% if run %}
+  <div class="stats">
+    <div class="stat"><div class="label">Captured</div><div class="value">{{ run.row_count }}</div><div class="sub">stocks in the capture</div></div>
+    <div class="stat"><div class="label">Ranked</div><div class="value">{{ ranked|length }}</div><div class="sub">passed every filter</div></div>
+    <div class="stat"><div class="label">Rejected</div><div class="value">{{ rejected|length }}</div><div class="sub">each with its reasons below</div></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Ranking</h2>
+    {% if ranked %}
+    <div class="toolbar">
+      <label for="filter-ranked">Filter<input id="filter-ranked" type="search" data-filter="#ranked" data-count="#count-ranked" placeholder="Name, sector, ticker" autocomplete="off"></label>
+      <span id="count-ranked" class="count" aria-live="polite">{{ ranked|length }} rows</span>
+    </div>
+    <div class="table-wrap tall">
+      <table id="ranked" class="sortable sticky-first">
+        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th><th>Score</th>
+          {% for n in components %}<th>{{ n.replace("_", " ").capitalize() }}</th>{% endfor %}
+          <th>ROIC %</th><th>Op. margin %</th><th>{{ p.valuation.field }}</th><th>Market cap (B)</th><th>Results age (days)</th><th>Warnings</th></tr></thead>
+        <tbody>{% for r in ranked %}
+          <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
+            {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
+            <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
+            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td><td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <details><summary>How to read this table</summary>
+      <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts are in the unit TradingView gives; ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
+    </details>
+    {% else %}<p class="empty">No stock passed every filter with these settings.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Why stocks were rejected</h2>
+    {% if reasons %}
+    <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Stocks</th></tr></thead>
+      <tbody>{% for label, n in reasons %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="note">A stock can fail several filters, so the counts add up to more than the number of rejected stocks.</p>
+    <div class="toolbar">
+      <label for="filter-rejected">Filter<input id="filter-rejected" type="search" data-filter="#rejected" data-count="#count-rejected" placeholder="Name, sector or reason" autocomplete="off"></label>
+      <span id="count-rejected" class="count" aria-live="polite">{{ rejected|length }} rows</span>
+    </div>
+    <div class="table-wrap tall">
+      <table id="rejected" class="sortable">
+        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Reasons</th></tr></thead>
+        <tbody>{% for r in rejected %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}<p class="empty">Nothing was rejected.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

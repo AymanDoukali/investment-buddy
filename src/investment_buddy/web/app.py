@@ -6,6 +6,7 @@ import sys
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import yaml
 from fastapi import FastAPI, Request
@@ -14,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, costs, db, history, performance, positions_pnl
+from investment_buddy import captures, config, costs, db, history, performance, positions_pnl, screener, screening
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -159,6 +160,74 @@ def positions_page(request: Request):
         except (RuntimeError, sqlite3.Error) as e:
             error = str(e)
     return templates.TemplateResponse(request, "positions.html", {"page": "positions", "data": data, "error": error})
+
+
+def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = None, edited: bool = False,
+                    notice: str | None = None, error: str | None = None) -> dict:
+    """Everything the Screening page shows: the profile (default, saved, or edited and not saved) applied to the latest capture."""
+    ctx = {"page": "screening", "name": name, "edited": edited, "notice": notice, "error": error, "run": None,
+           "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture}
+    if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        return ctx
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            ctx["profiles"] = screening.list_profiles(conn)
+            if p is None:
+                ctx["p"] = screening.load_profile(conn, name)
+            latest = screener.latest_run(conn)
+        finally:
+            conn.close()
+        if latest:
+            run, df = latest
+            res = screening.evaluate(df, ctx["p"])
+            rows = res.astype(object).where(res.notna(), None).to_dict("records")
+            ctx.update(run=run, ranked=[r for r in rows if r["status"] == "ranked"], rejected=[r for r in rows if r["status"] == "rejected"],
+                       reasons=screening.reason_counts(res), components=[n for n in ctx["p"].components if f"score_{n}" in res])
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        ctx["error"] = ctx["error"] or str(e)
+    return ctx
+
+
+@app.get("/screening")
+def screening_page(request: Request, profile: str = screening.DEFAULT):
+    return templates.TemplateResponse(request, "screening.html", _screening_view(profile))
+
+
+@app.post("/screening")
+async def screening_apply(request: Request):
+    """Evaluate the edited settings, or save them under a name; the form carries the profile it started from."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    base = p = notice = error = None
+    name = form.get("profile_name", screening.DEFAULT)
+    try:
+        base = config.Profile.model_validate_json(form["base_json"])
+        p = screening.profile_from_form(base, form)
+        edited = True
+        if form.get("action") == "save":
+            conn = db.connect(migrate=False)
+            try:
+                screening.save_profile(conn, form.get("save_as", ""), p)
+            finally:
+                conn.close()
+            name, edited, notice = form["save_as"].strip(), False, f"Saved as '{form['save_as'].strip()}'."
+    except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:  # ValidationError is a ValueError
+        p, edited, error = p or base, True, f"Not applied: {str(e).splitlines()[0] if str(e) else 'invalid form'}"
+    return templates.TemplateResponse(request, "screening.html", _screening_view(name, p, edited, notice, error))
+
+
+@app.post("/screening/capture")
+def screening_capture(request: Request):
+    """The real run: one request to TradingView, stored as a new capture. Only a click starts it."""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            screener.capture(conn)
+        finally:
+            conn.close()
+    except (ValueError, OSError, RuntimeError, KeyError, sqlite3.Error) as e:
+        return templates.TemplateResponse(request, "screening.html", _screening_view(error=f"Capture failed: {e}"))
+    return RedirectResponse("/screening", status_code=303)
 
 
 def _credits_context() -> dict:

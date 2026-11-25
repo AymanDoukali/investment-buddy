@@ -157,3 +157,64 @@ schedule: # the scheduled run (python -m investment_buddy.schedule install)
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels
   log_tail_lines: 15 # lines of a log shown when a process fails
+
+screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scanner through tradingview-screener (unofficial endpoint)
+  source: tradingview-screener
+  capture: # one request; what is stored with each run. Not part of a saved profile
+    market: america # a market is where a stock trades; the unit of every amount is the one TradingView gives (no conversion at this stage)
+    typespec: common # ordinary shares only
+    primary_listing_only: true # drops the secondary listings of the same company
+    market_cap_min: 300000000 # capture floor: a profile can ask for more, never for less than what was captured
+    row_limit: 5000 # a capture that is truncated (more rows reported than received) is refused
+    fields:
+      [name, description, exchange, currency, country, sector, industry, isin, type, close, volume,
+       average_volume_30d_calc, market_cap_basic, fundamental_currency_code, earnings_release_date,
+       earnings_release_next_date, gross_profit_ttm, total_assets_fq, total_revenue_ttm, operating_margin_ttm,
+       free_cash_flow_margin_ttm, return_on_invested_capital_fq, return_on_assets_fq, return_on_equity_fq,
+       gross_margin_ttm, net_margin_ttm, net_income_ttm, cash_f_operating_activities_ttm, free_cash_flow_ttm,
+       total_revenue_yoy_growth_ttm, gross_profit_yoy_growth_ttm, earnings_per_share_diluted_yoy_growth_ttm,
+       total_revenue_cagr_5y, total_assets_yoy_growth_fq, debt_to_equity_fq, current_ratio_fq,
+       altman_z_score_ttm, piotroski_f_score_ttm, beta_1_year, Volatility.M, price_earnings_ttm,
+       price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm,
+       dividends_yield_current, buyback_yield, Perf.1M, Perf.3M, Perf.6M, Perf.Y, price_52_week_high,
+       price_52_week_low, RSI, SMA50, SMA200]
+  profile: # the default quality/growth profile; the UI can edit these values and save the result under a name
+    market_cap_min: 1000000000 # owner delegated the choice (2026-11-25); the literature ties many anomalies to microcaps
+    max_fundamentals_age_days: 120 # owner's choice: age of the last results, from earnings_release_date
+    min_peer_group: 15 # a sector with fewer eligible stocks is ranked against all of them
+    excluded_sectors: [Finance] # first capture (2026-11-25): 258 of 977 ranked stocks were financials, for which ROIC, margins and debt/equity do not mean the same thing (EV/EBIT is undefined); the usual practice of the factor literature is to leave them out
+    excluded_exchanges: [OTC] # over-the-counter listings are flagged primary by TradingView; thin reporting and liquidity (assistant's choice, editable)
+    gates: # absolute safety gates; on_missing: reject (a missing value rejects) or ignore (the gate is skipped)
+      - {field: operating_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
+      - {field: free_cash_flow_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
+      - {field: return_on_invested_capital_fq, op: ">", value: 0, on_missing: reject, enabled: true}
+      - {field: altman_z_score_ttm, op: ">", value: 1.8, on_missing: ignore, enabled: true} # Altman's classical distress limit (general knowledge, not from the 2026-11-25 searches); not computed for every sector
+    components: # each metric is ranked as a percentile inside the sector, a component is the mean of its metrics, weights are equal
+      profitability:
+        weight: 1
+        metrics: # gross_profit_to_assets = gross_profit_ttm / total_assets_fq (Novy-Marx 2013)
+          - {field: gross_profit_to_assets, higher_is_better: true, enabled: true}
+          - {field: return_on_invested_capital_fq, higher_is_better: true, enabled: true}
+          - {field: operating_margin_ttm, higher_is_better: true, enabled: true}
+      growth:
+        weight: 1
+        metrics:
+          - {field: gross_profit_yoy_growth_ttm, higher_is_better: true, enabled: true}
+          - {field: total_revenue_yoy_growth_ttm, higher_is_better: true, enabled: true}
+          - {field: total_revenue_cagr_5y, higher_is_better: true, enabled: true}
+      safety:
+        weight: 1
+        metrics:
+          - {field: debt_to_equity_fq, higher_is_better: false, enabled: true}
+          - {field: altman_z_score_ttm, higher_is_better: true, enabled: true}
+          - {field: piotroski_f_score_ttm, higher_is_better: true, enabled: true}
+      earnings_quality:
+        weight: 1
+        metrics: # accruals = (net_income_ttm - cash_f_operating_activities_ttm) / total_assets_fq (Sloan 1996): lower is better
+          - {field: accruals, higher_is_better: false, enabled: true}
+    valuation: # quality is not bought at any price: reject the most expensive stocks of the sector (percentile of the metric)
+      enabled: true
+      field: enterprise_value_to_ebit_ttm
+      max_percentile: 0.8 # assistant's choice, editable; a missing value is flagged, not rejected
+    flags: # warnings shown next to a stock, never a rejection
+      - {field: total_assets_yoy_growth_fq, op: ">", value: 30, label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)"}

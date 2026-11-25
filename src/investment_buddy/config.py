@@ -4,9 +4,10 @@ import re
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config.yaml"
@@ -215,6 +216,72 @@ class Web(BaseModel):
     log_tail_lines: int
 
 
+class Capture(BaseModel):
+    market: str
+    typespec: str
+    primary_listing_only: bool
+    market_cap_min: float
+    row_limit: int
+    fields: list[str]
+
+
+class Gate(BaseModel):
+    field: str
+    op: Literal[">", ">=", "<", "<="]
+    value: float
+    on_missing: Literal["reject", "ignore"]
+    enabled: bool
+
+
+class Metric(BaseModel):
+    field: str
+    higher_is_better: bool
+    enabled: bool
+
+
+class Component(BaseModel):
+    weight: float = Field(ge=0)
+    metrics: list[Metric]
+
+
+class Valuation(BaseModel):
+    enabled: bool
+    field: str
+    max_percentile: float = Field(gt=0, le=1)
+
+
+class Flag(BaseModel):
+    field: str
+    op: Literal[">", ">=", "<", "<="]
+    value: float
+    label: str
+
+
+class Profile(BaseModel):
+    """What the UI can edit and save under a name; the default one lives in config.yaml."""
+    market_cap_min: float
+    max_fundamentals_age_days: int = Field(gt=0)
+    min_peer_group: int = Field(ge=1)
+    excluded_sectors: list[str]
+    excluded_exchanges: list[str]
+    gates: list[Gate]
+    components: dict[str, Component]
+    valuation: Valuation
+    flags: list[Flag]
+
+    @model_validator(mode="after")
+    def some_weight(self) -> "Profile":
+        if not any(c.weight > 0 and any(m.enabled for m in c.metrics) for c in self.components.values()):
+            raise ValueError("at least one component needs a weight above 0 and one enabled metric")
+        return self
+
+
+class Screening(BaseModel):
+    source: str
+    capture: Capture
+    profile: Profile
+
+
 class Config(BaseModel):
     general: General
     paths: Paths
@@ -230,6 +297,7 @@ class Config(BaseModel):
     tax: Tax
     probe: Probe
     schedule: Schedule
+    screening: Screening
     web: Web
 
     def path(self, name: str) -> Path:

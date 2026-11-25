@@ -1,0 +1,168 @@
+"""Quality/growth screening of a stored capture: filters, percentile scores, saved profiles.
+
+Everything is derived on read from the capture and a profile, so a profile can be changed and the same capture
+re-evaluated without a new request. A missing value is never silently passed or failed: it is a stated reason.
+The formulas of the two derived metrics are code (Novy-Marx 2013, Sloan 1996); thresholds and weights are the profile's."""
+
+import json
+import operator
+import sqlite3
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+
+from investment_buddy import config
+
+DEFAULT = "default"  # the profile of config.yaml, always available, never stored
+OPS = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
+
+
+def default_profile() -> config.Profile:
+    return config.get().screening.profile
+
+
+def _derived(d: pd.DataFrame) -> None:
+    ratio = lambda a, b: (d[a] / d[b]).replace([np.inf, -np.inf], np.nan)  # noqa: E731 (a zero denominator is a missing value)
+    d["gross_profit_to_assets"] = ratio("gross_profit_ttm", "total_assets_fq")
+    d["accruals"] = ((d["net_income_ttm"] - d["cash_f_operating_activities_ttm"]) / d["total_assets_fq"]).replace(
+        [np.inf, -np.inf], np.nan)  # lower is better: profit that is not backed by cash
+
+
+def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -> pd.DataFrame:
+    """One row per stock: status ('ranked' or 'rejected'), reasons, flags, one score per component, score, rank.
+
+    Ranked first (best score first), then the rejected ones with every reason found. Percentiles are computed among the
+    stocks that passed the size, freshness and safety gates, inside the sector (the whole group if the sector is too small)."""
+    now = now or datetime.now(timezone.utc)
+    d = df.reset_index(drop=True)
+    wanted = {"market_cap_basic", "earnings_release_date", "sector", "gross_profit_ttm", "total_assets_fq", "net_income_ttm",
+              "cash_f_operating_activities_ttm", p.valuation.field, *(g.field for g in p.gates), *(f.field for f in p.flags),
+              *(m.field for c in p.components.values() for m in c.metrics)}
+    for col in wanted - {"sector", "gross_profit_to_assets", "accruals"}:
+        d[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan  # a field absent from the capture is missing
+    _derived(d)
+    reasons: list[list[str]] = [[] for _ in range(len(d))]
+
+    def reject(mask: pd.Series, label: str, detail: pd.Series | None = None) -> None:
+        for i in d.index[mask.fillna(False)]:
+            reasons[i].append(label if detail is None else f"{label} ({detail[i]})")
+
+    reject(d["sector"].isin(p.excluded_sectors), "sector excluded", d["sector"])
+    if "exchange" in d:
+        reject(d["exchange"].isin(p.excluded_exchanges), "exchange excluded", d["exchange"])
+    cap = d["market_cap_basic"]
+    reject(cap.isna(), "missing market cap")
+    reject(cap < p.market_cap_min, "market cap below the minimum", cap.map("{:.3g}".format))
+    age = (now.timestamp() - d["earnings_release_date"]) / 86400  # days since the last results
+    reject(age.isna(), "missing results date")
+    reject(age > p.max_fundamentals_age_days, "results too old", age.map("{:.0f} days".format))
+    for g in (g for g in p.gates if g.enabled):
+        v = d[g.field]
+        if g.on_missing == "reject":
+            reject(v.isna(), f"missing {g.field}")
+        reject(~OPS[g.op](v, g.value) & v.notna(), f"{g.field} not {g.op} {g.value:g}", v.map("{:.3g}".format))
+
+    eligible = pd.Series([not r for r in reasons], index=d.index)
+    sector = d["sector"].fillna("(none)")
+
+    def percentile(field: str, higher_is_better: bool) -> pd.Series:
+        s = d[field].where(eligible)
+        by_sector = s.groupby(sector)
+        own = by_sector.rank(pct=True, ascending=higher_is_better)
+        whole = s.rank(pct=True, ascending=higher_is_better)
+        return own.where(by_sector.transform("count") >= p.min_peer_group, whole)
+
+    notes: list[list[str]] = [[] for _ in range(len(d))]
+    if p.valuation.enabled:
+        expensive = percentile(p.valuation.field, True)  # 1.0 = the most expensive of its sector
+        reject(eligible & (expensive > p.valuation.max_percentile), "valuation above the sector cap", expensive.map("{:.0%}".format))
+        for i in d.index[eligible & expensive.isna()]:
+            notes[i].append(f"{p.valuation.field} unknown")
+    still = pd.Series([not r for r in reasons], index=d.index)
+
+    scores, weights = {}, {}
+    for name, comp in p.components.items():
+        cols = [percentile(m.field, m.higher_is_better) for m in comp.metrics if m.enabled]
+        if cols and comp.weight > 0:
+            scores[name] = pd.concat(cols, axis=1).mean(axis=1)  # mean of the metrics that exist; NaN if none does
+            weights[name] = comp.weight
+    for name, s in scores.items():
+        reject(still & s.isna(), f"not enough data for {name}")
+    ranked = pd.Series([not r for r in reasons], index=d.index)
+    total = sum(scores[n] * w for n, w in weights.items()) / sum(weights.values())
+
+    for f in p.flags:
+        for i in d.index[OPS[f.op](d[f.field], f.value).fillna(False)]:
+            notes[i].append(f.label)
+
+    out = d[[c for c in ("ticker", "name", "sector", "industry", "isin", "exchange", "close", "market_cap_basic") if c in d]].copy()
+    for n, s in scores.items():
+        out[f"score_{n}"] = s.where(ranked)
+    out["score"] = total.where(ranked)
+    out["rank"] = out["score"].rank(ascending=False, method="min")
+    out["status"] = np.where(ranked, "ranked", "rejected")
+    out["reasons"] = ["; ".join(r) for r in reasons]
+    out["flags"] = ["; ".join(n) for n in notes]
+    for extra in ("return_on_invested_capital_fq", "operating_margin_ttm", p.valuation.field):  # figures shown next to the score
+        out[extra] = d[extra]
+    out["age_days"] = age
+    return out.sort_values(["status", "score", "name"], ascending=[True, False, True], na_position="last").reset_index(drop=True)
+
+
+def reason_counts(result: pd.DataFrame) -> list[tuple[str, int]]:
+    """How many stocks each reason removed (a stock can have several), most frequent first."""
+    counts: dict[str, int] = {}
+    for text in result.loc[result["status"] == "rejected", "reasons"]:
+        for reason in text.split("; "):
+            label = reason.split(" (")[0]
+            counts[label] = counts.get(label, 0) + 1
+    return sorted(counts.items(), key=lambda kv: -kv[1])
+
+
+# --- saved profiles -------------------------------------------------------------------------------------------------
+
+def save_profile(conn: sqlite3.Connection, name: str, p: config.Profile) -> None:
+    name = name.strip()
+    if not 1 <= len(name) <= 60 or name.lower() == DEFAULT:
+        raise ValueError(f"a profile name has 1 to 60 characters and is not '{DEFAULT}'")
+    with conn:
+        conn.execute("INSERT INTO screening_profile (name, config_json, created_at_utc) VALUES (?, ?, ?)",
+                     (name, p.model_dump_json(), datetime.now(timezone.utc).isoformat()))
+
+
+def list_profiles(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute("SELECT DISTINCT name FROM screening_profile ORDER BY name").fetchall()
+    return [DEFAULT] + [r["name"] for r in rows]
+
+
+def load_profile(conn: sqlite3.Connection, name: str) -> config.Profile:
+    """The default profile of config.yaml, or the latest version saved under that name."""
+    if name == DEFAULT:
+        return default_profile()
+    row = conn.execute("SELECT config_json FROM screening_profile WHERE name = ? ORDER BY profile_id DESC LIMIT 1",
+                       (name,)).fetchone()
+    if row is None:
+        raise ValueError(f"no profile named {name!r}")
+    return config.Profile.model_validate(json.loads(row["config_json"]))
+
+
+def profile_from_form(base: config.Profile, form) -> config.Profile:
+    """The base profile with the values of the advanced form applied; the structure (which gates, which metrics) is the base's."""
+    data = base.model_dump()
+    data["market_cap_min"] = float(form["market_cap_min"])
+    data["max_fundamentals_age_days"] = int(form["max_fundamentals_age_days"])
+    data["min_peer_group"] = int(form["min_peer_group"])
+    for key in ("excluded_sectors", "excluded_exchanges"):  # comma-separated in the form
+        data[key] = [x.strip() for x in form[key].split(",") if x.strip()]
+    for i, g in enumerate(data["gates"]):
+        g.update(enabled=f"gate_{i}_on" in form, value=float(form[f"gate_{i}_value"]), on_missing=form[f"gate_{i}_missing"])
+    for name, c in data["components"].items():
+        c["weight"] = float(form[f"weight_{name}"])
+        for j, m in enumerate(c["metrics"]):
+            m.update(enabled=f"metric_{name}_{j}_on" in form, higher_is_better=form[f"metric_{name}_{j}_dir"] == "high")
+    v = data["valuation"]
+    v.update(enabled="valuation_on" in form, max_percentile=float(form["valuation_percentile"]) / 100)
+    for i, f in enumerate(data["flags"]):
+        f["value"] = float(form[f"flag_{i}_value"])
+    return config.Profile.model_validate(data)
