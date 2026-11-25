@@ -1,0 +1,31 @@
+{# The swappable part of a paged Screening table (its form is in _screening_paged.html): the table and its pager. #}
+{% from "_macros.html" import tip, pct, num, pager %}
+{% macro th(key, label, tipkey=none) %}<th{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ _(label) }}</button></th>{% endmacro %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% else %}
+<input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
+<p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
+{% if t.rows %}
+<div class="table-wrap">
+  {% if which == "ranked" %}
+  <table class="sticky-first">
+    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("name", "Name") }}{{ th("sector", "Sector") }}{{ th("in_ig", "IG", "in_ig") }}{{ th("rank", "Rank", "rank") }}{{ th("score", "Score", "score") }}
+      {% for n in components %}{{ th("score_" ~ n, n.replace("_", " ").capitalize(), "theme_" ~ n) }}{% endfor %}
+      {{ th("return_on_invested_capital_fq", "ROIC %", "return_on_invested_capital_fq") }}{{ th("operating_margin_ttm", "Op. margin %", "operating_margin_ttm") }}{{ th(p.valuation.field, p.valuation.field, p.valuation.field) }}{{ th("market_cap_basic", "Market cap (B)", "market_cap_basic") }}{{ th("change", "Day %", "change") }}{{ th("Perf.W", "Week %", "Perf.W") }}{{ th("Perf.1M", "1M %", "Perf.1M") }}{{ th("Perf.3M", "3M %", "Perf.3M") }}{{ th("Perf.6M", "6M %", "Perf.6M") }}{{ th("Perf.YTD", "YTD %", "Perf.YTD") }}{{ th("Perf.Y", "1Y %", "Perf.Y") }}{{ th("Perf.5Y", "5Y %", "Perf.5Y") }}{{ th("age_days", "Results age (days)", "results_age") }}{{ th("flags", "Warnings", "flags") }}<th{{ tip("watch") }}>Watch</th></tr></thead>
+    <tbody>{% for r in t.rows %}
+      <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{% if r.in_ig is none %}<span class="empty">?</span>{% elif r.in_ig %}<span class="tag ok">In IG</span>{% else %}<span class="tag bad">Not in IG</span>{% endif %}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
+        {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
+        <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
+        <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td>
+        <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}
+  <table>
+    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("name", "Name") }}{{ th("sector", "Sector") }}{{ th("reasons", "Reasons") }}</tr></thead>
+    <tbody>{% for r in t.rows %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</div>
+{% if t.pages > 1 %}{{ pager(t) }}{% endif %}
+{% else %}<p class="empty">No row matches this search.</p>{% endif %}
+{% endif %}

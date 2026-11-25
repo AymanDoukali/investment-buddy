@@ -1,4 +1,5 @@
 {% if rows %}
+<p class="count" aria-live="polite">{{ _("Rows {first} to {last} of {matched}", first=first, last=last, matched=total) }}</p>
 <div class="table-wrap tall">
 <table class="sticky-first">
   <thead><tr><th>Time</th><th>Method</th><th>Status</th><th>Host</th><th>Path</th><th>Size</th></tr></thead>
@@ -17,6 +18,11 @@
   </tbody>
 </table>
 </div>
+{% if pages > 1 %}<div class="toolbar pager">
+  <button type="button" class="secondary" hx-get="/raw-data/list" hx-include="#filters" hx-vals='{"page": {{ page - 1 }}}' hx-target="#list"{{ " disabled" if page == 0 }}>{{ _("Previous") }}</button>
+  <span class="count" aria-live="polite">{{ _("Page {page} of {pages}", page=page + 1, pages=pages) }}</span>
+  <button type="button" class="secondary" hx-get="/raw-data/list" hx-include="#filters" hx-vals='{"page": {{ page + 1 }}}' hx-target="#list"{{ " disabled" if page + 1 >= pages }}>{{ _("Next") }}</button>
+</div>{% endif %}
 {% else %}
 <p class="empty">No capture matches these filters.</p>
 {% endif %}

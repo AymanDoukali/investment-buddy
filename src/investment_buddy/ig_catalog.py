@@ -45,6 +45,12 @@ def latest_items(conn: sqlite3.Connection, instrument_type: str) -> list[sqlite3
     return [] if last is None else conn.execute("SELECT * FROM ig_catalog_item WHERE catalog_id = ?", (last["catalog_id"],)).fetchall()
 
 
+def latest_id(conn: sqlite3.Connection, instrument_type: str = "STOCK") -> int | None:
+    """The id of the newest capture of a type (what a cached result depends on besides the stocks themselves)."""
+    last = conn.execute("SELECT catalog_id FROM ig_catalog_run WHERE instrument_type = ? ORDER BY captured_at_utc DESC LIMIT 1", (instrument_type,)).fetchone()
+    return None if last is None else last["catalog_id"]
+
+
 def mark(conn: sqlite3.Connection, df: pd.DataFrame) -> pd.DataFrame:
     """The capture with a column `in_ig`: True when IG lists a stock with the same code and a compatible name, False when it does
     not, None for every row while no stock catalogue was captured (unknown is not "not on IG"). Derived on read, from the

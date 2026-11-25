@@ -5,6 +5,8 @@
 # [js]      texts of the chart scripts (window.tr).
 
 [pages]
+No row matches this search.
+	Aucune ligne ne correspond à cette recherche.
 Skip to content
 	Aller au contenu
 Menu
@@ -793,10 +795,6 @@ Ranked set: in / out
 	Ensemble classé : entrées / sorties
 Rank before
 	Rang avant
-of {{ n_ranked }}
-	sur {{ n_ranked }}
-of {{ n_rejected }}
-	sur {{ n_rejected }}
 Now
 	Maintenant
 The whole ranked set: {{ changes.entered_set|length }} in, {{ changes.left_set|length }} out
@@ -813,10 +811,6 @@ Ranking
 	Classement
 {{ data["items"]|length }} rows
 	lignes
-{{ ranked|length }} rows
-	{{ ranked|length }} lignes
-{{ rejected|length }} rows
-	{{ rejected|length }} lignes
 Name, sector, ticker
 	Nom, secteur, ticker
 Name, sector or reason
@@ -845,8 +839,6 @@ No stock passed every filter with these settings.
 	Aucune action n'a passé tous les filtres avec ces réglages.
 Why stocks were rejected
 	Pourquoi des actions ont été rejetées
-The tables show the first {{ display_rows }} rows (the best ranked first); the filter box searches those rows only. A real pagination comes later.
-	Les tableaux montrent les {{ display_rows }} premières lignes (les mieux classées d'abord) ; la zone de filtre ne cherche que dans ces lignes. Une vraie pagination viendra plus tard.
 Reason
 	Raison
 A stock can fail several filters, so the counts add up to more than the number of rejected stocks.
@@ -890,6 +882,18 @@ Only stocks that IG offers
 	Seulement les actions proposées par IG
 
 [strings]
+Previous
+	Précédent
+Next
+	Suivant
+Page {page} of {pages}
+	Page {page} sur {pages}
+Rows {first} to {last} of {matched}
+	Lignes {first} à {last} sur {matched}
+No row
+	Aucune ligne
+(filtered from {total})
+	(filtrées parmi {total})
 Overview
 	Vue d'ensemble
 Activity

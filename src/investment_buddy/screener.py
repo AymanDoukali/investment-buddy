@@ -64,11 +64,40 @@ def daily(conn: sqlite3.Connection) -> dict:
     return {"skipped": "already captured today"} if captured_today(conn) else capture(conn)
 
 
+_runs: dict = {}  # stamp (database, run, IG catalogue) -> (run, frame): a run never changes, and reading 17,000 JSON rows takes over a second
+_evaluations: dict = {}  # stamp + profile + instant -> evaluated frame
+_KEPT = 4  # shortcut: kept in this process only and never invalidated by time, only by a new capture or catalogue; a restart empties it
+
+
+def _remember(cache: dict, key, make):
+    if key not in cache:
+        while len(cache) >= _KEPT:
+            cache.pop(next(iter(cache)))
+        cache[key] = make()
+    return cache[key]
+
+
+def _stamp(conn: sqlite3.Connection, run_id: int) -> tuple:
+    """What the cached results of a run depend on: the database file, the run, and the IG catalogue that marked it."""
+    file = conn.execute("PRAGMA database_list").fetchone()["file"]
+    at = conn.execute("SELECT captured_at_utc FROM screener_run WHERE run_id = ?", (run_id,)).fetchone()
+    return file, run_id, at and at[0], ig_catalog.latest_id(conn)
+
+
 def load_run(conn: sqlite3.Connection, run_id: int) -> tuple[dict, pd.DataFrame]:
-    """A run and its rows (one column per field, plus `ticker`)."""
-    run = conn.execute("SELECT * FROM screener_run WHERE run_id = ?", (run_id,)).fetchone()
-    rows = conn.execute("SELECT ticker, fields_json FROM screener_row WHERE run_id = ?", (run_id,)).fetchall()
-    return dict(run), ig_catalog.mark(conn, pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows]))
+    """A run and its rows (one column per field, plus `ticker`, plus `in_ig`). The frame is shared: never modify it."""
+    def read():
+        run = conn.execute("SELECT * FROM screener_run WHERE run_id = ?", (run_id,)).fetchone()
+        rows = conn.execute("SELECT ticker, fields_json FROM screener_row WHERE run_id = ?", (run_id,)).fetchall()
+        return dict(run), ig_catalog.mark(conn, pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows]))
+    return _remember(_runs, _stamp(conn, run_id), read)
+
+
+def evaluated(conn: sqlite3.Connection, run_id: int, p: config.Profile, now: datetime | None = None) -> pd.DataFrame:
+    """screening.evaluate on a stored run, remembered: the same page, another page of it or the followed screen costs nothing the second time."""
+    when = now.isoformat() if now else date.today().isoformat()  # without `now` the age of the results moves once a day
+    key = (*_stamp(conn, run_id), p.model_dump_json(), when)
+    return _remember(_evaluations, key, lambda: screening.evaluate(load_run(conn, run_id)[1], p, now))
 
 
 def latest_run(conn: sqlite3.Connection) -> tuple[dict, pd.DataFrame] | None:

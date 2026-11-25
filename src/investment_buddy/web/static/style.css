@@ -141,6 +141,7 @@ input:hover, select:hover { border-color: var(--muted); }
 @media (max-width: 700px), (pointer: coarse) { button, input, select { min-height: 44px; } .btn-group.small button { min-height: 40px; } }
 .toolbar, .filters { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; margin-bottom: var(--s3); }
 .toolbar label, .filters label, .field { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: var(--s1); font-size: .8125rem; color: var(--muted); }
+.pager { justify-content: center; }
 .toolbar .count { color: var(--muted); font-size: .8125rem; margin-left: auto; align-self: center; }
 
 /* Tables: scroll inside their frame, never the page; headers stay; numbers line up. */
@@ -159,10 +160,10 @@ td.bar-pos { background-image: linear-gradient(90deg, var(--pos-bg) var(--w), tr
 td.bar-neg { background-image: linear-gradient(90deg, var(--neg-bg) var(--w), transparent var(--w)); }
 tr.row { cursor: pointer; }
 tr.row:focus-visible { outline-offset: -2px; }
-th .th-btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; }
-th .th-btn:hover { background: none; text-decoration: underline; }
-th[aria-sort="ascending"] .th-btn::after { content: "\25B2"; font-size: .65em; }
-th[aria-sort="descending"] .th-btn::after { content: "\25BC"; font-size: .65em; }
+th .th-btn, th .sort-btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; }
+th .th-btn:hover, th .sort-btn:hover { background: none; text-decoration: underline; }
+th[aria-sort="ascending"] .th-btn::after, th[aria-sort="ascending"] .sort-btn::after { content: "\25B2"; font-size: .65em; }
+th[aria-sort="descending"] .th-btn::after, th[aria-sort="descending"] .sort-btn::after { content: "\25BC"; font-size: .65em; }
 pre { background: var(--code-bg); padding: var(--s3); overflow: auto; max-height: 480px; font-size: .8125rem; border-radius: var(--radius-sm); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

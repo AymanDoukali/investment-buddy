@@ -238,6 +238,7 @@ class Web(BaseModel):
     log_tail_lines: int
     language_cookie: str
     language_cookie_days: int
+    page_size: int = Field(ge=1)
 
 
 class Capture(BaseModel):
@@ -310,7 +311,6 @@ class Screening(BaseModel):
     source: str
     capture: Capture
     follow: Follow
-    display_rows: int = Field(ge=1)
     regions: dict[str, list[str]]
     profile: Profile
     presets: dict[str, Profile]

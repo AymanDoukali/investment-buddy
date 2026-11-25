@@ -2,8 +2,6 @@
 {% block title %}Screening · {% endblock %}
 {% block content %}
 {% from "_macros.html" import hint, tip %}
-{% macro pct(x) %}{{ "%.0f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
-{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
 <h1>Screening</h1>
 <p class="lead">Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.</p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
@@ -175,25 +173,8 @@
 
   <div class="card">
     <h2 class="card-title">Ranking</h2>
-    {% if ranked %}
-    <div class="toolbar">
-      <label for="filter-ranked">Filter<input id="filter-ranked" type="search" data-filter="#ranked" data-count="#count-ranked" placeholder="Name, sector, ticker" autocomplete="off"></label>
-      <span id="count-ranked" class="count" aria-live="polite">{{ ranked|length }} rows{% if n_ranked > ranked|length %} of {{ n_ranked }}{% endif %}</span>
-    </div>
-    <div class="table-wrap tall">
-      <table id="ranked" class="sortable sticky-first">
-        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th{{ tip("in_ig") }}>IG</th><th{{ tip("rank") }}>Rank</th><th{{ tip("score") }}>Score</th>
-          {% for n in components %}<th{{ tip("theme_" ~ n) }}>{{ n.replace("_", " ").capitalize() }}</th>{% endfor %}
-          <th{{ tip("return_on_invested_capital_fq") }}>ROIC %</th><th{{ tip("operating_margin_ttm") }}>Op. margin %</th><th{{ tip(p.valuation.field) }}>{{ p.valuation.field }}</th><th{{ tip("market_cap_basic") }}>Market cap (B)</th><th{{ tip("change") }}>Day %</th><th{{ tip("Perf.W") }}>Week %</th><th{{ tip("Perf.1M") }}>1M %</th><th{{ tip("Perf.3M") }}>3M %</th><th{{ tip("Perf.6M") }}>6M %</th><th{{ tip("Perf.YTD") }}>YTD %</th><th{{ tip("Perf.Y") }}>1Y %</th><th{{ tip("Perf.5Y") }}>5Y %</th><th{{ tip("results_age") }}>Results age (days)</th><th{{ tip("flags") }}>Warnings</th><th{{ tip("watch") }}>Watch</th></tr></thead>
-        <tbody>{% for r in ranked %}
-          <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{% if r.in_ig is none %}<span class="empty">?</span>{% elif r.in_ig %}<span class="tag ok">In IG</span>{% else %}<span class="tag bad">Not in IG</span>{% endif %}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
-            {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
-            <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
-            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td>
-            <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button class="secondary" hx-post="/watchlist/add" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
-        {% endfor %}</tbody>
-      </table>
-    </div>
+    {% if n_ranked %}
+    {% set which = "ranked" %}{% set t = tables.ranked %}{% include "_screening_paged.html" %}
     <details><summary>How to read this table</summary>
       <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts and changes are in the unit TradingView gives (the exchange rate is ignored); ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
     </details>
@@ -202,21 +183,11 @@
 
   <div class="card">
     <h2 class="card-title">Why stocks were rejected</h2>
-    {% if n_ranked > ranked|length or n_rejected > rejected|length %}<p class="note">The tables show the first {{ display_rows }} rows (the best ranked first); the filter box searches those rows only. A real pagination comes later.</p>{% endif %}
     {% if reasons %}
     <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Stocks</th><th>What it means</th></tr></thead>
       <tbody>{% for label, n in reasons %}<tr><td>{{ label }}</td><td>{{ n }}</td><td>{{ explain_reason(label) }}</td></tr>{% endfor %}</tbody></table></div>
     <p class="note">A stock can fail several filters, so the counts add up to more than the number of rejected stocks.</p>
-    <div class="toolbar">
-      <label for="filter-rejected">Filter<input id="filter-rejected" type="search" data-filter="#rejected" data-count="#count-rejected" placeholder="Name, sector or reason" autocomplete="off"></label>
-      <span id="count-rejected" class="count" aria-live="polite">{{ rejected|length }} rows{% if n_rejected > rejected|length %} of {{ n_rejected }}{% endif %}</span>
-    </div>
-    <div class="table-wrap tall">
-      <table id="rejected" class="sortable">
-        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Reasons</th></tr></thead>
-        <tbody>{% for r in rejected %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
-      </table>
-    </div>
+    {% set which = "rejected" %}{% set t = tables.rejected %}{% include "_screening_paged.html" %}
     {% else %}<p class="empty">Nothing was rejected.</p>{% endif %}
   </div>
 {% endif %}

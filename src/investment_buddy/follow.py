@@ -9,7 +9,7 @@ import sqlite3
 from datetime import datetime
 from statistics import mean
 
-from investment_buddy import config, screener, screening
+from investment_buddy import config, screener
 
 
 def top_n() -> int:
@@ -56,8 +56,7 @@ def changes(conn: sqlite3.Connection, name: str, n: int | None = None) -> dict |
     entered_set, left_set = set(cur) - set(prev), set(prev) - set(cur)
 
     # why a stock left: the newest capture evaluated again with the settings stored for it (deterministic)
-    _, df = screener.load_run(conn, new["run_id"])
-    res = screening.evaluate(df, config.Profile.model_validate_json(new["config_json"]),
+    res = screener.evaluated(conn, new["run_id"], config.Profile.model_validate_json(new["config_json"]),
                              datetime.fromisoformat(new["captured_at_utc"])).set_index("ticker")
 
     def why(t: str) -> str:

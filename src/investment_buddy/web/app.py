@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, follow, history, ig_catalog, performance, positions_pnl, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, follow, history, ig_catalog, paging, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -176,13 +176,20 @@ def positions_page(request: Request):
     return templates.TemplateResponse(request, "positions.html", {"page": "positions", "data": data, "error": error})
 
 
+_SEARCH = {"ranked": ("ticker", "name", "sector"), "rejected": ("ticker", "name", "sector", "reasons")}  # where the text of the filter box looks
+
+
+def _table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascending: bool = True, page: int = 0) -> dict:
+    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_SEARCH[which], sort=sort, ascending=ascending, page=page)
+
+
 def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = None, edited: bool = False,
                     notice: str | None = None, error: str | None = None) -> dict:
     """Everything the Screening page shows: the profile (default, saved, or edited and not saved) applied to the latest capture."""
     ctx = {"page": "screening", "name": name, "edited": edited, "notice": notice, "error": error, "run": None,
            "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture,
            "tracked": [], "changes": None, "top_n": follow.top_n(), "watched": set(), "regions": list(_cfg.screening.regions),
-           "capture_countries": [], "unknown_countries": [], "n_ranked": 0, "n_rejected": 0, "display_rows": _cfg.screening.display_rows}
+           "capture_countries": [], "unknown_countries": [], "n_ranked": 0, "n_rejected": 0}
     if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
         return ctx
     try:
@@ -196,22 +203,16 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
             if p is None:
                 ctx["p"] = screening.load_profile(conn, name)
             latest = screener.latest_run(conn)
+            if latest:
+                run, df = latest
+                res = screener.evaluated(conn, run["run_id"], ctx["p"])
+                seen = df["country"].value_counts() if "country" in df else pd.Series(dtype=int)
+                ctx.update(run=run, tables={w: _table(res, w) for w in _SEARCH}, n_ranked=int((res["status"] == "ranked").sum()),
+                           n_rejected=int((res["status"] == "rejected").sum()), reasons=screening.reason_counts(res),
+                           components=[n for n in ctx["p"].components if f"score_{n}" in res],
+                           capture_countries=list(seen.items()), unknown_countries=[c for c in ctx["p"].countries if c not in seen.index])
         finally:
             conn.close()
-        if latest:
-            run, df = latest
-            res = screening.evaluate(df, ctx["p"])
-            limit = _cfg.screening.display_rows  # a world ranking has thousands of rows: only the first ones are drawn
-
-            def rows(frame):
-                head = frame.head(limit)
-                return head.astype(object).where(head.notna(), None).to_dict("records")
-
-            ranked, rejected = res[res["status"] == "ranked"], res[res["status"] == "rejected"]
-            seen = df["country"].value_counts() if "country" in df else pd.Series(dtype=int)
-            ctx.update(run=run, ranked=rows(ranked), rejected=rows(rejected), n_ranked=len(ranked), n_rejected=len(rejected), display_rows=limit,
-                       reasons=screening.reason_counts(res), components=[n for n in ctx["p"].components if f"score_{n}" in res],
-                       capture_countries=list(seen.items()), unknown_countries=[c for c in ctx["p"].countries if c not in seen.index])
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         ctx["error"] = ctx["error"] or str(e)
     return ctx
@@ -242,6 +243,32 @@ async def screening_apply(request: Request):
     except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:  # ValidationError is a ValueError
         p, edited, error = p or base, True, tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form"))
     return templates.TemplateResponse(request, "screening.html", _screening_view(name, p, edited, notice, error))
+
+
+@app.post("/screening/table")
+async def screening_table(request: Request):
+    """One page of the Ranking or of the rejected stocks: the form of the table carries the profile and the run it shows."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    which, ctx = form.get("which", ""), {"error": None}
+    try:
+        if which not in _SEARCH:
+            raise ValueError(tr("invalid form"))
+        p = config.Profile.model_validate_json(form["profile_json"])
+        sort, cur = form.get("sort", ""), (form.get("cur_sort", ""), form.get("cur_dir", "asc") == "asc")
+        ascending = (not cur[1] if sort == cur[0] else True) if sort else cur[1]  # the same column again reverses it
+        sort = sort or cur[0]
+        conn = db.connect(migrate=False)
+        try:
+            res = screener.evaluated(conn, int(form["run_id"]), p)
+            ctx.update(watched=watchlist.isins(conn), components=[n for n in p.components if f"score_{n}" in res])
+        finally:
+            conn.close()
+        page = int(form["page"]) if form.get("page", "").isdigit() else 0
+        ctx.update(which=which, p=p, name=form.get("profile_name", screening.DEFAULT), run_id=form["run_id"],
+                   t=_table(res, which, form.get("q", ""), sort, ascending, page))
+    except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:
+        ctx.update(which=which, error=tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form")))
+    return templates.TemplateResponse(request, "_screening_table.html", ctx)
 
 
 @app.post("/screening/track")
@@ -584,7 +611,7 @@ def stop(request: Request):
 
 
 @app.get("/raw-data/list")
-def raw_list(request: Request, day: str = "", host: str = "", status: str = ""):
+def raw_list(request: Request, day: str = "", host: str = "", status: str = "", page: int = 0):
     rows = []
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
         rows = [
@@ -592,7 +619,11 @@ def raw_list(request: Request, day: str = "", host: str = "", status: str = ""):
             for e in reversed(captures.read_index(day))
             if host.lower() in e["host"].lower() and (not status or str(e["status"]) == status.strip())
         ]
-    return templates.TemplateResponse(request, "_capture_list.html", {"rows": rows, "day": day})
+    size = _cfg.web.page_size
+    pages = max(1, -(-len(rows) // size))
+    page = min(max(page, 0), pages - 1)
+    return templates.TemplateResponse(request, "_capture_list.html", {"rows": rows[page * size:(page + 1) * size], "day": day, "page": page,
+                                                                       "pages": pages, "total": len(rows), "first": page * size + 1, "last": min((page + 1) * size, len(rows))})
 
 
 @app.get("/raw-data/item")
