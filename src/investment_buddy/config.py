@@ -276,9 +276,14 @@ class Profile(BaseModel):
         return self
 
 
+class Follow(BaseModel):
+    top_n: int = Field(ge=1)  # the stocks of a screen whose entries, exits and later performance are followed
+
+
 class Screening(BaseModel):
     source: str
     capture: Capture
+    follow: Follow
     profile: Profile
 
 

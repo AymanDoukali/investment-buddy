@@ -15,6 +15,7 @@ import pandas as pd
 from investment_buddy import config
 
 DEFAULT = "default"  # the profile of config.yaml, always available, never stored
+PERF_COLUMNS = ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y")  # day, week, ... 5 years
 OPS = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 
 
@@ -107,6 +108,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
     for extra in ("return_on_invested_capital_fq", "operating_margin_ttm", p.valuation.field):  # figures shown next to the score
         out[extra] = d[extra]
     out["age_days"] = age
+    for col in PERF_COLUMNS:  # TradingView's own changes, in the listing's unit (no conversion at this stage)
+        out[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan
     return out.sort_values(["status", "score", "name"], ascending=[True, False, True], na_position="last").reset_index(drop=True)
 
 
@@ -166,3 +169,37 @@ def profile_from_form(base: config.Profile, form) -> config.Profile:
     for i, f in enumerate(data["flags"]):
         f["value"] = float(form[f"flag_{i}_value"])
     return config.Profile.model_validate(data)
+
+
+# --- followed screens -------------------------------------------------------------------------------------------------
+
+def tracked(conn: sqlite3.Connection) -> list[str]:
+    return [r["name"] for r in conn.execute("SELECT name FROM screen_tracking ORDER BY name")]
+
+
+def set_tracking(conn: sqlite3.Connection, name: str, on: bool) -> None:
+    """Follow a screen every day (or stop). Only a name that can be loaded can be followed."""
+    load_profile(conn, name)  # raises if the name does not exist
+    with conn:
+        if on:
+            conn.execute("INSERT OR IGNORE INTO screen_tracking VALUES (?, ?)", (name, datetime.now(timezone.utc).isoformat()))
+        else:
+            conn.execute("DELETE FROM screen_tracking WHERE name = ?", (name,))
+
+
+def record_tracked(conn: sqlite3.Connection, run_id: int, df: pd.DataFrame, at: str) -> int:
+    """Evaluate every followed screen on a capture and keep the ranked stocks with the exact settings used. Insert-only:
+    a screen already evaluated on this run is left alone. Returns the number of evaluations stored."""
+    stored = 0
+    for name in tracked(conn):
+        p = load_profile(conn, name)  # the latest version saved under that name
+        ranked = evaluate(df, p, datetime.fromisoformat(at))
+        ranked = ranked[ranked["status"] == "ranked"]
+        with conn:
+            cur = conn.execute("INSERT OR IGNORE INTO screen_evaluation (run_id, name, config_json, evaluated_at_utc) VALUES (?, ?, ?, ?)",
+                               (run_id, name, p.model_dump_json(), datetime.now(timezone.utc).isoformat()))
+            if cur.rowcount:
+                conn.executemany("INSERT INTO screen_member VALUES (?, ?, ?, ?)",
+                                 [(cur.lastrowid, r.ticker, int(r.rank), float(r.score)) for r in ranked.itertuples()])
+                stored += 1
+    return stored

@@ -32,6 +32,16 @@
     </form>
   </div>
   <p class="note">"default" is the profile of config.yaml. Edited settings can be saved under a name; saving again under the same name adds a version, the latest one is used.</p>
+  <div class="toolbar">
+    {% if edited %}<span class="note">Save the edited settings under a name to follow them every day.</span>
+    {% elif name in tracked %}
+      <span class="tag ok">followed every day</span>
+      <form method="post" action="/screening/track"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="on" value="0"><button class="secondary">Stop following</button></form>
+    {% else %}
+      <form method="post" action="/screening/track"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="on" value="1"><button class="secondary">Follow every day</button></form>
+    {% endif %}
+    <span class="note">Followed screens: {{ tracked|join(", ") if tracked else "none" }}. Each capture evaluates them and keeps their ranked stocks.</span>
+  </div>
   <details{% if edited or error %} open{% endif %}>
     <summary>Advanced settings</summary>
     <form method="post" action="/screening">
@@ -102,6 +112,39 @@
     <div class="stat"><div class="label">Rejected</div><div class="value">{{ rejected|length }}</div><div class="sub">each with its reasons below</div></div>
   </div>
 
+  {% if changes %}
+  <div class="card">
+    <h2 class="card-title">Changes since the previous capture</h2>
+    <p class="note">{{ changes.old_at[:16].replace("T", " ") }} to {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.</p>
+    {% if changes.config_changed %}<p class="error">The settings of this screen changed between the two captures: some of these moves come from the new settings, not from the market.</p>{% endif %}
+    <div class="stats">
+      <div class="stat"><div class="label">Entered the top {{ changes.n }}</div><div class="value">{{ changes.entered_top|length }}</div></div>
+      <div class="stat"><div class="label">Left the top {{ changes.n }}</div><div class="value">{{ changes.left_top|length }}</div></div>
+      <div class="stat"><div class="label">Ranked set: in / out</div><div class="value">{{ changes.entered_set|length }} / {{ changes.left_set|length }}</div></div>
+    </div>
+    {% if changes.entered_top %}
+    <div class="table-wrap"><table><caption>Entered the top {{ changes.n }}</caption>
+      <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th><th>Rank before</th></tr></thead>
+      <tbody>{% for r in changes.entered_top %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td><td>{{ r.was if r.was else "not ranked" }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    {% if changes.left_top %}
+    <div class="table-wrap"><table><caption>Left the top {{ changes.n }}</caption>
+      <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank before</th><th>Now</th></tr></thead>
+      <tbody>{% for r in changes.left_top %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td><td>{{ r.why }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    <details><summary>The whole ranked set: {{ changes.entered_set|length }} in, {{ changes.left_set|length }} out</summary>
+      {% if changes.entered_set %}<div class="table-wrap tall"><table><caption>Entered the ranked set</caption>
+        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th></tr></thead>
+        <tbody>{% for r in changes.entered_set %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+      {% if changes.left_set %}<div class="table-wrap tall"><table><caption>Left the ranked set</caption>
+        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank before</th><th>Why</th></tr></thead>
+        <tbody>{% for r in changes.left_set %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td><td>{{ r.why }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </details>
+  </div>
+  {% elif name in tracked and not edited %}
+  <p class="card empty">This screen is followed. Its entries and exits appear once it has been evaluated on two captures.</p>
+  {% endif %}
+
   <div class="card">
     <h2 class="card-title">Ranking</h2>
     {% if ranked %}
@@ -113,17 +156,17 @@
       <table id="ranked" class="sortable sticky-first">
         <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th><th>Score</th>
           {% for n in components %}<th>{{ n.replace("_", " ").capitalize() }}</th>{% endfor %}
-          <th>ROIC %</th><th>Op. margin %</th><th>{{ p.valuation.field }}</th><th>Market cap (B)</th><th>Results age (days)</th><th>Warnings</th></tr></thead>
+          <th>ROIC %</th><th>Op. margin %</th><th>{{ p.valuation.field }}</th><th>Market cap (B)</th><th>Day %</th><th>Week %</th><th>1M %</th><th>3M %</th><th>6M %</th><th>YTD %</th><th>1Y %</th><th>5Y %</th><th>Results age (days)</th><th>Warnings</th></tr></thead>
         <tbody>{% for r in ranked %}
           <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
             {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
             <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
-            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td><td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td></tr>
+            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td></tr>
         {% endfor %}</tbody>
       </table>
     </div>
     <details><summary>How to read this table</summary>
-      <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts are in the unit TradingView gives; ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
+      <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts and changes are in the unit TradingView gives (the exchange rate is ignored); ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
     </details>
     {% else %}<p class="empty">No stock passed every filter with these settings.</p>{% endif %}
   </div>

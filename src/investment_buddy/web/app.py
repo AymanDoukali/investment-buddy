@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, costs, db, history, performance, positions_pnl, screener, screening
+from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -166,13 +166,17 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
                     notice: str | None = None, error: str | None = None) -> dict:
     """Everything the Screening page shows: the profile (default, saved, or edited and not saved) applied to the latest capture."""
     ctx = {"page": "screening", "name": name, "edited": edited, "notice": notice, "error": error, "run": None,
-           "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture}
+           "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture,
+           "tracked": [], "changes": None, "top_n": follow.top_n()}
     if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
         return ctx
     try:
         conn = db.connect(migrate=False)
         try:
             ctx["profiles"] = screening.list_profiles(conn)
+            ctx["tracked"] = screening.tracked(conn)
+            if name in ctx["tracked"]:
+                ctx["changes"] = follow.changes(conn, name)
             if p is None:
                 ctx["p"] = screening.load_profile(conn, name)
             latest = screener.latest_run(conn)
@@ -214,6 +218,37 @@ async def screening_apply(request: Request):
     except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:  # ValidationError is a ValueError
         p, edited, error = p or base, True, f"Not applied: {str(e).splitlines()[0] if str(e) else 'invalid form'}"
     return templates.TemplateResponse(request, "screening.html", _screening_view(name, p, edited, notice, error))
+
+
+@app.post("/screening/track")
+async def screening_track(request: Request):
+    """Follow a screen every day, or stop: the choice of which screens the daily capture evaluates."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    name, error = form.get("name", ""), None
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            screening.set_tracking(conn, name, form.get("on") == "1")
+        finally:
+            conn.close()
+    except (ValueError, RuntimeError, sqlite3.Error) as e:
+        error = str(e)
+    return templates.TemplateResponse(request, "screening.html", _screening_view(name if not error else screening.DEFAULT, error=error))
+
+
+@app.get("/follow")
+def follow_page(request: Request):
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = follow.follow_view(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    return templates.TemplateResponse(request, "follow.html", {"page": "follow", "data": data, "error": error})
 
 
 @app.post("/screening/capture")
@@ -312,6 +347,22 @@ def sync_view() -> dict:
             "stale": bool(status and status["state"] == "running" and sync_proc is None)}
 
 
+def _screener_alert() -> str | None:
+    """A followed screen needs a daily capture: say so when the last one is too old."""
+    if not db.DB_PATH.exists():
+        return None
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            last = conn.execute("SELECT MAX(captured_at_utc) FROM screener_run").fetchone()[0] if screening.tracked(conn) else None
+        finally:
+            conn.close()
+    except (RuntimeError, sqlite3.Error):
+        return None
+    hours = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 3600 if last else None
+    return f"No screener capture for {round(hours)} h." if hours and hours > _cfg.schedule.alert_after_hours else None
+
+
 def alert() -> str | None:
     """Banner text on every page: the last run did not succeed, or the last snapshot is too old. Nothing while a run is on."""
     v = sync_view()
@@ -323,7 +374,7 @@ def alert() -> str | None:
         return f"Last sync: {s['outcome']}{tries}. {s['message']}"
     if v["age_hours"] is not None and v["age_hours"] > _cfg.schedule.alert_after_hours:
         return f"No snapshot for {round(v['age_hours'])} h."
-    return None
+    return _screener_alert()
 
 
 templates.env.globals["alert"] = alert

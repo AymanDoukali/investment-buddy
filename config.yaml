@@ -168,7 +168,7 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
     row_limit: 5000 # a capture that is truncated (more rows reported than received) is refused
     fields:
       [name, description, exchange, currency, country, sector, industry, isin, type, close, volume,
-       average_volume_30d_calc, market_cap_basic, fundamental_currency_code, earnings_release_date,
+       average_volume_30d_calc, market_cap_basic, change, Perf.W, Perf.YTD, Perf.5Y, fundamental_currency_code, earnings_release_date,
        earnings_release_next_date, gross_profit_ttm, total_assets_fq, total_revenue_ttm, operating_margin_ttm,
        free_cash_flow_margin_ttm, return_on_invested_capital_fq, return_on_assets_fq, return_on_equity_fq,
        gross_margin_ttm, net_margin_ttm, net_income_ttm, cash_f_operating_activities_ttm, free_cash_flow_ttm,
@@ -178,6 +178,8 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
        price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm,
        dividends_yield_current, buyback_yield, Perf.1M, Perf.3M, Perf.6M, Perf.Y, price_52_week_high,
        price_52_week_low, RSI, SMA50, SMA200]
+  follow: # the screens followed every day (chosen in the UI): what enters and leaves them, how their best stocks did afterwards
+    top_n: 20 # owner's choice (2026-11-25)
   profile: # the default quality/growth profile; the UI can edit these values and save the result under a name
     market_cap_min: 1000000000 # owner delegated the choice (2026-11-25); the literature ties many anomalies to microcaps
     max_fundamentals_age_days: 120 # owner's choice: age of the last results, from earnings_release_date

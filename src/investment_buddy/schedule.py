@@ -57,6 +57,22 @@ def _stamp(outcome: str, attempts: int) -> None:
     SYNC_STATUS_FILE.write_text(json.dumps(status, indent=1), encoding="utf-8")
 
 
+def _screener_step() -> None:
+    """The daily TradingView capture and the evaluation of the followed screens: independent of the IG sync (a failed
+    sync does not stop it, nor the other way round). Once per local day; the heavy imports stay out of the other commands."""
+    from investment_buddy import db, screener
+
+    with SYNC_LOG_FILE.open("a", encoding="utf-8") as log:
+        try:
+            conn = db.connect()
+            try:
+                log.write(f"screener: {screener.daily(conn)}\n")
+            finally:
+                conn.close()
+        except Exception as e:  # shortcut: any failure is logged and shown as an age alert by the UI; narrow it if one needs a retry
+            log.write(f"screener failed: {type(e).__name__}: {e}\n")
+
+
 def run() -> str:
     DATA_DIR.mkdir(exist_ok=True)
     attempts = 0
@@ -67,6 +83,7 @@ def run() -> str:
             if outcome not in _S.retry_outcomes or attempts > _S.retries:
                 break
             time.sleep(_S.retry_pause_seconds)
+    _screener_step()
     _stamp(outcome, attempts)
     return outcome
 

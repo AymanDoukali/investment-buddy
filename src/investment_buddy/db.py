@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -137,6 +137,31 @@ CREATE TABLE IF NOT EXISTS screening_profile (
 """
 
 
+# v9: the screens followed every day. An evaluation is one screen applied to one capture, with the exact settings used (so it
+# can be re-run); its members are the ranked stocks only. The tracking list is a setting of the owner (a row = followed).
+FOLLOW_SCHEMA = """
+CREATE TABLE IF NOT EXISTS screen_evaluation (
+  eval_id INTEGER PRIMARY KEY,
+  run_id INTEGER NOT NULL REFERENCES screener_run,
+  name TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  evaluated_at_utc TEXT NOT NULL,
+  UNIQUE (run_id, name)
+);
+CREATE TABLE IF NOT EXISTS screen_member (
+  eval_id INTEGER NOT NULL REFERENCES screen_evaluation,
+  ticker TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  score REAL NOT NULL,
+  PRIMARY KEY (eval_id, ticker)
+);
+CREATE TABLE IF NOT EXISTS screen_tracking (
+  name TEXT PRIMARY KEY,
+  since_utc TEXT NOT NULL
+);
+"""
+
+
 def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
     conn.executescript(HISTORY_SCHEMA)
     columns = [r[1] for r in conn.execute("PRAGMA table_info(position)")]
@@ -145,7 +170,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -181,7 +206,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA + SCREENING_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
