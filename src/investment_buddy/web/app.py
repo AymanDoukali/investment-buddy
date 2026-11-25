@@ -446,10 +446,13 @@ def sync_view() -> dict:
     cat_running = _running(catalog_proc)
     cat_died = catalog_proc is not None and not cat_running and catalog_proc.returncode != 0
     cat_log = _tail(captures.CATALOG_LOG_FILE.read_text(encoding="utf-8", errors="replace")) if cat_died and captures.CATALOG_LOG_FILE.exists() else ""
+    cat_done = catalog_proc is not None and not cat_running and not cat_died
+    cat_flags = "\n".join(l for l in captures.CATALOG_LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines() if " ignored," in l) \
+        if cat_done and captures.CATALOG_LOG_FILE.exists() else ""
     return {"running": running, "status": status, "died": died, "log": log, "last_snapshot_at": last, "age_hours": age,
             "stale": bool(status and status["state"] == "running" and sync_proc is None),
             "catalog": catalog, "catalog_running": cat_running, "catalog_died": cat_died, "catalog_log": cat_log,
-            "catalog_done": catalog_proc is not None and not cat_running and not cat_died}
+            "catalog_done": cat_done, "catalog_flags": cat_flags}
 
 
 def _screener_alert() -> str | None:

@@ -75,6 +75,12 @@ def store(conn: sqlite3.Connection, instrument_type: str, items: list[dict], at:
     return run
 
 
+def split_usable(items: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(usable, ignored): an instrument without ticker code or name cannot be matched, so it is not stored (but it is reported)."""
+    usable = [i for i in items if (i.get("tickerCode") or "").strip() and (i.get("name") or "").strip()]
+    return usable, [i for i in items if i not in usable]
+
+
 def view(conn: sqlite3.Connection) -> list[dict]:
     """For the Sync page: per type, the last capture, its size and whether a new one is due."""
     out = []
@@ -159,9 +165,13 @@ def capture(visible: bool = False) -> list[dict]:
                     raise RuntimeError("the platform did not send a search request: nothing to copy the session from")
                 for t in _cfg.types:
                     items, at = capture_type(ctx, headers["url"], {**headers["h"], "Referer": cfg.ig.pages.instrument.split("/eu/")[0] + "/"}, t)
+                    items, ignored = split_usable(items)
                     store(conn, t, items, at, _cfg.page_size)
-                    stored.append({"type": t, "rows": len(items)})
+                    stored.append({"type": t, "rows": len(items), "ignored": len(ignored)})
                     print(f"{t}: {len(items)} instruments stored", flush=True)
+                    if ignored:  # the Sync page shows the lines that contain "ignored"
+                        shown = "; ".join(f"{i.get('name')!r} (id {i['id']})" for i in ignored[:20])
+                        print(f"{t}: {len(ignored)} ignored, no ticker code or no name: {shown}{' ...' if len(ignored) > 20 else ''}", flush=True)
                     time.sleep(_cfg.pause_seconds)
             finally:
                 ctx.close()

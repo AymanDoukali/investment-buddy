@@ -39,7 +39,8 @@
   {% endfor %}</ul>
   {% if v.catalog_running %}<p aria-live="polite"><span class="tag">running</span> The catalogue is being captured in the background.</p>
   {% elif v.catalog_died %}<p class="error"><span class="tag bad">stopped</span> The catalogue capture stopped (nothing is stored for the type that failed):</p><pre>{{ v.catalog_log }}</pre>
-  {% elif v.catalog_done %}<p><span class="tag ok">{{ _("success") }}</span> Catalogue captured.</p>{% endif %}
+  {% elif v.catalog_done %}<p><span class="tag ok">{{ _("success") }}</span> Catalogue captured.</p>
+    {% if v.catalog_flags %}<p class="note"><span class="tag bad">ignored</span> Ignored by the capture (no ticker code or no name, so they cannot be matched):</p><pre>{{ v.catalog_flags }}</pre>{% endif %}{% endif %}
   <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
 
   <hr>

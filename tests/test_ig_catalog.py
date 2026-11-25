@@ -28,6 +28,14 @@ def test_stocks_are_matched_by_code_and_a_compatible_name(tmp_path):
     assert list(ig_catalog.mark(conn, df.head(0))["in_ig"]) == []
 
 
+def test_an_instrument_without_code_or_name_is_ignored_not_stored(tmp_path):
+    conn = db.connect(tmp_path / "t.db")  # IG's real answer had a null tickerCode (2026-11-25): the first capture crashed on it
+    usable, ignored = ig_catalog.split_usable([item(1, "Alpha Inc", None), item(2, "Beta Inc", "BBB"), item(3, None, "CCC"), item(4, "Delta Inc", " ")])
+    assert [i["id"] for i in usable] == ["id-2"] and [i["id"] for i in ignored] == ["id-1", "id-3", "id-4"]
+    ig_catalog.store(conn, "STOCK", usable, "2026-11-25T10:00:00+00:00", 200)
+    assert conn.execute("SELECT COUNT(*) FROM ig_catalog_item").fetchone()[0] == 1
+
+
 def test_without_a_catalogue_in_ig_is_unknown_and_the_filter_rejects_nothing(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     df = pd.DataFrame([tv("AAA", "Alpha Inc"), tv("BBB", "Beta Inc")])

@@ -880,6 +880,8 @@ The catalogue capture stopped (nothing is stored for the type that failed):
 	La capture du catalogue s'est arrêtée (rien n'est enregistré pour le type qui a échoué) :
 Catalogue captured.
 	Catalogue capturé.
+Ignored by the capture (no ticker code or no name, so they cannot be matched):
+	Ignorés par la capture (sans code ni nom, donc impossibles à rapprocher) :
 In IG
 	Dans IG
 Not in IG
