@@ -10,7 +10,7 @@ from investment_buddy.collect import outcome
 
 def _run(**over):
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "assets_pages": {0, 1}, "orders_pages": {0}, "orders_total_pages": 1,
-         "total_pages": 2, "history_seen": True, "full_history_seen": True, "ledger_seen": True, "instrument_ids": {},
+         "orders_total": 1, "orders_known": set(), "orders_seen": {"a"}, "total_pages": 2, "history_seen": True, "full_history_seen": True, "ledger_seen": True, "instrument_ids": {},
          "details": set(),
          "watch_failed": 0, "watch_error": None, "instruments_failed": 0, "benchmark_failed": 0, "benchmark_missing": [], "benchmark_problems": [], "snapshots_new": 1, "ledger_new": 0, "problems": []}
     return outcome({**t, **over})
@@ -26,8 +26,12 @@ def test_run_outcomes():
     kind, message = _run(full_history_seen=False)
     assert kind == "partial" and "MAXIMUM" in message
     assert "element intercepts" in _run(full_history_seen=False, range_error="TimeoutError: element intercepts pointer events")[1]
-    kind, message = _run(orders_pages={0, 1}, orders_total_pages=3)
+    kind, message = _run(orders_pages={0, 1}, orders_total_pages=3, orders_total=60)
     assert kind == "partial" and "2 of 3 pages" in message
+    # first page fully stored already: nothing else to load, the run is complete without the other pages
+    assert _run(orders_pages={0}, orders_total_pages=3, orders_total=45, orders_known={*"abcdefghijklmnopqrstuvwxyz"} | set(map(str, range(19))), orders_seen={"a"})[0] == "success"
+    # stored orders do not cover what IG lists (an earlier run stopped early): keep scrolling, flag it if it stops
+    assert _run(orders_pages={0}, orders_total_pages=3, orders_total=45, orders_known={"a", "b"}, orders_seen={"a"})[0] == "partial"
     kind, message = _run(ledger_seen=False, session_dropped=True)
     assert kind == "partial" and "ended the session" in message
 

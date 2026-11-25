@@ -78,7 +78,11 @@ def _portfolio_complete(t: dict) -> bool:
 
 
 def _orders_complete(t: dict) -> bool:
-    return t["orders_total_pages"] is not None and set(range(t["orders_total_pages"])) <= t["orders_pages"]
+    """All pages seen, or every order IG lists is either already stored or seen in this run: the scroll can stop.
+    shortcut: an order stored but no longer listed by IG would hide a missing one, not observed (insert-only, IG keeps them all)."""
+    if t["orders_total_pages"] is not None and set(range(t["orders_total_pages"])) <= t["orders_pages"]:
+        return True
+    return t["orders_total"] is not None and len(t["orders_known"] | t["orders_seen"]) >= t["orders_total"]
 
 
 def _clean(message: str, lines: int = 1) -> str:
@@ -345,9 +349,12 @@ def browse(args, t: dict, report) -> None:
         elif _TRANSACTIONS.match(path):
             t["ledger_seen"] = True
         elif _ORDERS.match(path):
-            meta = json.loads(body)["meta"]
+            data = json.loads(body)
+            meta = data["meta"]
             t["orders_pages"].add(meta["pageNumber"])
             t["orders_total_pages"] = meta["totalPages"]
+            t["orders_total"] = meta["totalResults"]
+            t["orders_seen"].update(o["orderId"] for o in data["orders"])
         elif _SEARCH.match(path) and entry["method"] == "POST":
             asked = (json.loads(entry["request_body"] or "{}").get("query") or "").upper()
             if asked == (t["search_for"] or "").upper():  # the answer to the ISIN typed, not to a shorter text typed on the way
@@ -420,6 +427,7 @@ def browse(args, t: dict, report) -> None:
                 return
 
             report("executed orders")
+            t["orders_known"] = _read_db(lambda c: {r[0] for r in c.execute("SELECT order_id FROM executed_order")}, set())
             _visit(page, pages.orders)
             orders_scroll = lambda: _scroll_down(page) if t["orders_pages"] else None  # noqa: E731
             _wait_until(page, lambda: _orders_complete(t), col.orders_wait_timeout_seconds, orders_scroll)
@@ -519,7 +527,7 @@ def main() -> None:
     args.headless = _cfg.browser.headless and not args.visible
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
          "assets_pages": set(),
-         "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,
+         "orders_pages": set(), "orders_total_pages": None, "orders_new": 0, "orders_total": None, "orders_known": set(), "orders_seen": set(),
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
          "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_todo": [], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": [], "frames_name": None, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0, "snapshots_new": 0, "ledger_new": 0, "problems": [],
          "search_for": None, "search_result": None, "detail_info": {}, "watch_results": {}, "watch_failed": 0, "watch_error": None, "deep": set()}
