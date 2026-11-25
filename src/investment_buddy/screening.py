@@ -64,6 +64,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
               *(f.field for f in p.flags), *(m.field for c in p.components.values() for m in c.metrics),
               *(b for fields in DERIVED.values() for b in fields)}
     d["country"] = d["country"] if "country" in d else np.nan  # absent from an old capture: every country unknown
+    if "in_ig" not in d:  # the column of ig_catalog.mark: absent means that no IG catalogue is known
+        d["in_ig"] = None
     for col in wanted - {"sector", *DERIVED}:
         d[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan  # a field absent from the capture is missing
     _derived(d)
@@ -78,6 +80,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
     reject(d["sector"].isin(p.excluded_sectors), "sector excluded", d["sector"])
     if "exchange" in d:
         reject(d["exchange"].isin(p.excluded_exchanges), "exchange excluded", d["exchange"])
+    if p.only_in_ig and d["in_ig"].notna().any():  # without a catalogue the filter cannot be applied: nothing is rejected for it
+        reject(~d["in_ig"].astype(bool), "not on IG")
     cap = d["market_cap_basic"]
     reject(cap.isna(), "missing market cap")
     reject(cap < p.market_cap_min, "market cap below the minimum", cap.map("{:.3g}".format))
@@ -128,7 +132,7 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
         for i in d.index[OPS[f.op](d[f.field], f.value).fillna(False)]:
             notes[i].append(f.label)
 
-    out = d[[c for c in ("ticker", "name", "sector", "industry", "isin", "exchange", "close", "market_cap_basic") if c in d]].copy()
+    out = d[[c for c in ("ticker", "name", "sector", "industry", "isin", "exchange", "close", "market_cap_basic", "in_ig") if c in d]].copy()
     for n, s in scores.items():
         out[f"score_{n}"] = s.where(ranked)
     out["score"] = total.where(ranked)
@@ -189,6 +193,7 @@ def profile_from_form(base: config.Profile, form) -> config.Profile:
     data["market_cap_min"] = float(form["market_cap_min"])
     data["max_fundamentals_age_days"] = int(form["max_fundamentals_age_days"])
     data["min_peer_group"] = int(form["min_peer_group"])
+    data["only_in_ig"] = "only_in_ig" in form
     data["peer_scope"] = form["peer_scope"]
     for key in ("countries", "excluded_sectors", "excluded_exchanges"):  # comma-separated in the form
         data[key] = [x.strip() for x in form[key].split(",") if x.strip()]

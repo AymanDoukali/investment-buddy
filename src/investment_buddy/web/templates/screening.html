@@ -14,7 +14,7 @@
     <summary>How a stock is selected, step by step</summary>
     <p class="note">Every stock of the capture goes through the same steps, in this order. The first steps remove stocks, the next ones rank those that remain, the last one only adds warnings. Each rejection is explained at the bottom of the page.</p>
     <ol class="steps">
-      {% for k in ("countries", "excluded_sectors", "excluded_exchanges", "market_cap_min", "max_fundamentals_age_days", "gates", "peer_scope", "components", "valuation_cap", "flags") %}{% set e = explain(k) %}{% if e %}
+      {% for k in ("countries", "excluded_sectors", "excluded_exchanges", "only_in_ig", "market_cap_min", "max_fundamentals_age_days", "gates", "peer_scope", "components", "valuation_cap", "flags") %}{% set e = explain(k) %}{% if e %}
       <li><strong>{{ e.title }}</strong> {{ hint(k) }}</li>{% endif %}{% endfor %}
     </ol>
   </details>
@@ -78,6 +78,7 @@
         <p class="note">{% for c, n in capture_countries %}{{ c }} ({{ n }}){{ ", " if not loop.last }}{% endfor %}</p></details>
       <div class="toolbar">
         <label>Sectors left out (comma-separated)<input type="text" name="excluded_sectors" value="{{ p.excluded_sectors|join(', ') }}">{{ hint("excluded_sectors") }}</label>
+        <label><span><input type="checkbox" name="only_in_ig"{% if p.only_in_ig %} checked{% endif %}> Only stocks that IG offers</span>{{ hint("only_in_ig") }}</label>
         <label>Exchanges left out (comma-separated)<input type="text" name="excluded_exchanges" value="{{ p.excluded_exchanges|join(', ') }}">{{ hint("excluded_exchanges") }}</label>
       </div>
       {% if p.market_cap_min < capture.market_cap_min %}<p class="error">The capture only holds stocks of at least {{ "{:,.0f}".format(capture.market_cap_min) }}: a lower minimum changes nothing.</p>{% endif %}
@@ -181,11 +182,11 @@
     </div>
     <div class="table-wrap tall">
       <table id="ranked" class="sortable sticky-first">
-        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th{{ tip("rank") }}>Rank</th><th{{ tip("score") }}>Score</th>
+        <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th{{ tip("in_ig") }}>IG</th><th{{ tip("rank") }}>Rank</th><th{{ tip("score") }}>Score</th>
           {% for n in components %}<th{{ tip("theme_" ~ n) }}>{{ n.replace("_", " ").capitalize() }}</th>{% endfor %}
           <th{{ tip("return_on_invested_capital_fq") }}>ROIC %</th><th{{ tip("operating_margin_ttm") }}>Op. margin %</th><th{{ tip(p.valuation.field) }}>{{ p.valuation.field }}</th><th{{ tip("market_cap_basic") }}>Market cap (B)</th><th{{ tip("change") }}>Day %</th><th{{ tip("Perf.W") }}>Week %</th><th{{ tip("Perf.1M") }}>1M %</th><th{{ tip("Perf.3M") }}>3M %</th><th{{ tip("Perf.6M") }}>6M %</th><th{{ tip("Perf.YTD") }}>YTD %</th><th{{ tip("Perf.Y") }}>1Y %</th><th{{ tip("Perf.5Y") }}>5Y %</th><th{{ tip("results_age") }}>Results age (days)</th><th{{ tip("flags") }}>Warnings</th><th{{ tip("watch") }}>Watch</th></tr></thead>
         <tbody>{% for r in ranked %}
-          <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
+          <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{% if r.in_ig is none %}<span class="empty">?</span>{% elif r.in_ig %}<span class="tag ok">In IG</span>{% else %}<span class="tag bad">Not in IG</span>{% endif %}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
             {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
             <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
             <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td>

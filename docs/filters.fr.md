@@ -26,6 +26,10 @@ Exemple : `Finance` écarte banques, assurances et courtiers.
 Écarte les actions négociées sur ces places. Les marchés de gré à gré (OTC) ont peu d'échanges et peu de transparence.
 Exemple : `OTC` écarte les actions qui ne se négocient que de gré à gré.
 
+### `only_in_ig` — Seulement les actions proposées par IG
+Garde uniquement les actions présentes dans la liste d'IG (le catalogue capturé depuis la page Sync). Sans catalogue, la case ne fait rien : toutes les actions restent et la colonne « IG » affiche « ? ». Le rapprochement utilise le code et le nom de l'action : une société qu'IG écrit très différemment peut être manquée.
+Exemple : Sanofi (code SAN) est dans la liste d'IG, elle reste ; une action qu'IG ne vend pas est rejetée « absente d'IG ».
+
 ### `market_cap_min` — Capitalisation minimale
 Écarte les petites entreprises : la capitalisation est la valeur de toutes les actions, en dollars américains. Les très petites entreprises ont des données bruitées et sont faciles à faire bouger, et beaucoup d'« anomalies » publiées viennent d'elles.
 Exemple : `1000000000` = 1 milliard de dollars : une entreprise qui vaut 400 millions est écartée.
@@ -71,6 +75,10 @@ Notes affichées à côté d'une action, jamais un rejet : quelque chose à rega
 Exemple : « actifs en hausse de plus de 30 % en un an » peut signaler une grosse acquisition ou de fortes dépenses.
 
 ## 2. Lire les résultats
+
+### `in_ig` — IG
+Indique si IG propose cette action : « Dans IG » quand la liste d'IG contient le même code et un nom compatible, « Pas dans IG » sinon, « ? » tant qu'aucun catalogue n'a été capturé (inconnu ne veut pas dire non). Le calcul utilise le dernier catalogue : il change après une nouvelle capture du catalogue, pas après une nouvelle capture TradingView.
+Exemple : Nvidia (NVDA) affiche « Dans IG » ; une petite société asiatique absente de la liste d'IG affiche « Pas dans IG ».
 
 ### `score` — Score
 De 0 à 100 : la moyenne des rangs de l'action sur chaque thème, comparée aux actions comparables qui ont passé les filtres. C'est un rang, pas une note.
@@ -249,6 +257,10 @@ Exemple : 40 signifie que les actifs ont grandi de 40 % en un an, au-dessus de l
 ### `reason_country` — Pays
 L'entreprise n'est pas basée dans l'un des pays de la liste.
 Exemple : une entreprise néerlandaise quand la liste est `United States`.
+
+### `reason_not_on_ig` — Absente d'IG
+L'action n'est pas dans la liste d'IG et le profil ne garde que les actions proposées par IG.
+Exemple : une action coréenne qu'IG ne vend pas est rejetée ici.
 
 ### `reason_sector` — Secteur
 Son secteur fait partie des secteurs écartés.

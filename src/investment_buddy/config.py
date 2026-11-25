@@ -36,6 +36,7 @@ class Paths(BaseModel):
     endpoints_summary: str
     sync_status: str
     sync_log: str
+    catalog_log: str
     collect_debug: str
     benchmark_frames: str
     explore_log: str
@@ -222,6 +223,16 @@ class WatchlistIg(BaseModel):
     deep_history_gap_days: int = Field(ge=1)
 
 
+class Catalog(BaseModel):
+    """IG's own list of instruments (docs/decisions.md, 2026-11-25): captured by hand, a few requests, never at page load."""
+    types: list[str]  # the `instrumentType` filter values asked for, one capture each
+    page_size: int = Field(ge=1)  # 200 was accepted by IG, 500 was refused (probe of 2026-11-25)
+    pause_seconds: float = Field(ge=0)
+    max_pages: int = Field(ge=1)  # safety stop: more pages than this for one type means something is wrong
+    reminder_days: int = Field(ge=1)  # the Sync page suggests a new capture after this many days
+    name_noise_words: list[str]  # legal forms dropped before two company names are compared ("Corp" and "Corporation")
+
+
 class Web(BaseModel):
     poll_seconds: int
     log_tail_lines: int
@@ -278,6 +289,7 @@ class Profile(BaseModel):
     peer_scope: Literal["sector", "sector_country"] = "sector"
     excluded_sectors: list[str]
     excluded_exchanges: list[str]
+    only_in_ig: bool = False  # keep only the stocks that IG offers (the last catalogue captured); not applied while there is none
     gates: list[Gate]
     components: dict[str, Component]
     valuation: Valuation
@@ -321,6 +333,7 @@ class Config(BaseModel):
     schedule: Schedule
     screening: Screening
     watchlist: WatchlistIg
+    catalog: Catalog
     web: Web
 
     def path(self, name: str) -> Path:

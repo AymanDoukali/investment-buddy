@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -182,6 +182,29 @@ CREATE TABLE IF NOT EXISTS watchlist_item (
 """
 
 
+# v12: IG's catalogue (ig_catalog.py): one capture per instrument type, insert-only; an item is what IG's search answered
+# (its id, name, code, sectors and countries as IG writes them, dividend treatment), never the signed logo address.
+CATALOG_SCHEMA = """
+CREATE TABLE IF NOT EXISTS ig_catalog_run (
+  catalog_id INTEGER PRIMARY KEY,
+  captured_at_utc TEXT NOT NULL UNIQUE,
+  instrument_type TEXT NOT NULL,
+  page_size INTEGER NOT NULL,
+  row_count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ig_catalog_item (
+  catalog_id INTEGER NOT NULL REFERENCES ig_catalog_run,
+  ig_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  ticker_code TEXT NOT NULL,
+  sectors_json TEXT NOT NULL,
+  countries_json TEXT NOT NULL,
+  dividend_treatment TEXT,
+  PRIMARY KEY (catalog_id, ig_id)
+);
+"""
+
+
 def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
     """The IG id is no longer typed by the owner: it comes from a search by ISIN, with its status. A manual value is dropped."""
     columns = {r[1] for r in conn.execute("PRAGMA table_info(watchlist_item)")}
@@ -214,7 +237,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -250,7 +273,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

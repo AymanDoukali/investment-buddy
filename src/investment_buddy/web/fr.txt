@@ -862,6 +862,31 @@ Every stock of the capture goes through the same steps, in this order. The first
 What it means
 	Ce que cela signifie
 
+IG catalogue
+	Catalogue IG
+The list of the stocks and ETFs that IG offers, read from IG's own search (about 36 requests, 200 per page). The Screening page marks each stock "In IG" or "Not in IG" with it. The list rarely changes: capture it from time to time.
+	La liste des actions et ETFs que propose IG, lue dans la recherche d'IG (environ 36 requêtes, 200 par page). La page Screening marque chaque action « Dans IG » ou « Pas dans IG » grâce à elle. La liste change rarement : capturez-la de temps en temps.
+{{ c.rows }} instruments, captured {{ c.at[:10] }} ({{ c.days }} days ago)
+	{{ c.rows }} instruments, capturé le {{ c.at[:10] }} (il y a {{ c.days }} jours)
+capture again
+	à recapturer
+never captured
+	jamais capturé
+capture it
+	à capturer
+The catalogue is being captured in the background.
+	Le catalogue est en cours de capture en arrière-plan.
+The catalogue capture stopped (nothing is stored for the type that failed):
+	La capture du catalogue s'est arrêtée (rien n'est enregistré pour le type qui a échoué) :
+Catalogue captured.
+	Catalogue capturé.
+In IG
+	Dans IG
+Not in IG
+	Pas dans IG
+Only stocks that IG offers
+	Seulement les actions proposées par IG
+
 [strings]
 Overview
 	Vue d'ensemble
@@ -969,6 +994,19 @@ Example:
 	Exemple :
 {field} must be {op} {value}.
 	{field} doit être {op} {value}.
+
+ETF
+	ETFs
+STOCK
+	Actions
+Capture running…
+	Capture en cours…
+Capture the IG catalogue
+	Capturer le catalogue IG
+The IG catalogue capture is running and uses the same browser profile: wait for it to finish.
+	La capture du catalogue IG est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
+A sync or the exploration is running and uses the same browser profile: wait for it to finish.
+	Une synchronisation ou l'exploration est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
 
 [js]
 Light mode

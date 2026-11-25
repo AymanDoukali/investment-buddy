@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, follow, history, ig_catalog, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -43,6 +43,7 @@ async def set_language(request: Request, call_next):
 # shortcut: the handle lives in server memory, a server restart forgets a running exploration; upgrade with a pid file if needed.
 proc: subprocess.Popen | None = None
 sync_proc: subprocess.Popen | None = None  # same shortcut as above
+catalog_proc: subprocess.Popen | None = None  # the IG catalogue capture: same browser profile, so never together with the two above
 
 
 def _tail(text: str) -> str:
@@ -428,11 +429,13 @@ def sync_view() -> dict:
     if died and captures.SYNC_LOG_FILE.exists():
         log = _tail(captures.SYNC_LOG_FILE.read_text(encoding="utf-8", errors="replace"))
     last = age = None
+    catalog = []
     if db.DB_PATH.exists():
         try:
             conn = db.connect(migrate=False)
             try:
                 last = db.latest_snapshot_time(conn)
+                catalog = ig_catalog.view(conn)
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error):
@@ -440,8 +443,13 @@ def sync_view() -> dict:
     if last:
         age = round((datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 3600, 1)
     # a stale "running" status without a live process (server restarted) is shown as unknown, not as running
+    cat_running = _running(catalog_proc)
+    cat_died = catalog_proc is not None and not cat_running and catalog_proc.returncode != 0
+    cat_log = _tail(captures.CATALOG_LOG_FILE.read_text(encoding="utf-8", errors="replace")) if cat_died and captures.CATALOG_LOG_FILE.exists() else ""
     return {"running": running, "status": status, "died": died, "log": log, "last_snapshot_at": last, "age_hours": age,
-            "stale": bool(status and status["state"] == "running" and sync_proc is None)}
+            "stale": bool(status and status["state"] == "running" and sync_proc is None),
+            "catalog": catalog, "catalog_running": cat_running, "catalog_died": cat_died, "catalog_log": cat_log,
+            "catalog_done": catalog_proc is not None and not cat_running and not cat_died}
 
 
 def _screener_alert() -> str | None:
@@ -496,6 +504,8 @@ def sync_start(request: Request):
     global sync_proc
     if _running(proc):  # same browser profile: two Edge instances cannot share it
         return _sync_panel(request, tr("The exploration is running and uses the same browser profile: stop it first."))
+    if _running(catalog_proc):
+        return _sync_panel(request, tr("The IG catalogue capture is running and uses the same browser profile: wait for it to finish."))
     if not _running(sync_proc):
         try:
             config.load()
@@ -505,6 +515,25 @@ def sync_start(request: Request):
         log = captures.SYNC_LOG_FILE.open("w", encoding="utf-8")
         sync_proc = subprocess.Popen(
             [sys.executable, "-m", "investment_buddy.collect"],
+            cwd=captures.ROOT,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    return _sync_panel(request)
+
+
+@app.post("/sync/catalog")
+def catalog_start(request: Request):
+    """The IG catalogue capture (a few dozen requests, by hand only): a subprocess like the sync, on the same browser profile."""
+    global catalog_proc
+    if _running(proc) or _running(sync_proc):
+        return _sync_panel(request, tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish."))
+    if not _running(catalog_proc):
+        captures.DATA_DIR.mkdir(exist_ok=True)
+        log = captures.CATALOG_LOG_FILE.open("w", encoding="utf-8")
+        catalog_proc = subprocess.Popen(
+            [sys.executable, "-m", "investment_buddy.ig_catalog"],
             cwd=captures.ROOT,
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -527,7 +556,7 @@ def status(request: Request):
 @app.post("/explore/start")
 def start(request: Request):
     global proc
-    if _running(sync_proc):
+    if _running(sync_proc) or _running(catalog_proc):
         return _panel(request, tr("A sync is running and uses the same browser profile: wait for it to finish."))
     if proc is None or proc.poll() is not None:
         captures.DATA_DIR.mkdir(exist_ok=True)

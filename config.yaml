@@ -15,6 +15,7 @@ paths:
   endpoints_summary: data/endpoints_summary.md
   sync_status: data/sync_status.json
   sync_log: data/sync.log
+  catalog_log: data/catalog.log # the output of the IG catalogue capture (button of the Sync page)
   collect_debug: data/collect_debug.json # structure of the page, written when the full range could not be selected
   benchmark_frames: data/benchmark_frames # one .jsonl file per run: the frames received on the chart's websocket, kept raw before parsing
   explore_log: data/explore.log
@@ -164,6 +165,14 @@ watchlist: # what the sync does on IG for the instruments of the watchlist (low 
   recheck_not_found_days: 30 # an instrument not found (or ambiguous) is searched again after this many days
   max_fetches_per_run: 10 # daily-bars visits of watchlist instruments per run (the reference ETFs come on top)
   deep_history_gap_days: 100 # the chart is dragged back (older bars) only when no bar is stored or the last one is older than this
+
+catalog: # IG's list of instruments (instruments/search), captured by the button of the Sync page and matched with the screening
+  types: [ETF, STOCK] # one capture each (IG's `instrumentType` filter)
+  page_size: 200 # accepted by IG on 2026-11-25; 500 answered an internal error
+  pause_seconds: 3 # between two requests
+  max_pages: 60 # stop: 4,306 stocks are 22 pages of 200
+  reminder_days: 30 # the Sync page suggests a new capture after this many days (the list rarely changes)
+  name_noise_words: [inc, incorporated, corp, corporation, co, company, ltd, limited, plc, sa, se, nv, ag, spa, ab, asa, oyj, the] # dropped before comparing names
 
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels

@@ -25,6 +25,10 @@ Example: `Finance` removes banks, insurers and brokers.
 Removes the stocks traded on these exchanges. Over-the-counter (OTC) markets have little trading and light reporting.
 Example: `OTC` removes stocks that only trade over the counter.
 
+### `only_in_ig` — Only stocks that IG offers
+Keeps only the stocks that are in IG's own list (the catalogue captured from the Sync page). Without a catalogue the box does nothing: every stock stays and the column "IG" shows "?". The match uses the stock's code and its name, so a company that IG writes very differently can be missed.
+Example: Sanofi (code SAN) is in IG's list, so it stays; a stock IG does not sell is rejected as "not on IG".
+
 ### `market_cap_min` — Minimum market cap
 Removes small companies: the market cap is the value of all the shares, in US dollars. Very small companies have noisy data and are easy to move, and many published "anomalies" come from them.
 Example: `1000000000` is 1 billion dollars: a company worth 400 million is removed.
@@ -70,6 +74,10 @@ Notes shown next to a stock, never a rejection: something to look at before trus
 Example: "assets grew by more than 30 % in a year" can mean a large acquisition or heavy spending.
 
 ## 2. Reading the results
+
+### `in_ig` — IG
+Says whether IG offers this stock: "In IG" when IG's list has the same code and a compatible name, "Not in IG" when it does not, "?" while no catalogue was captured (unknown is not a no). It is computed from the latest catalogue, so it changes after a new capture, not after a new TradingView capture.
+Example: Nvidia (NVDA) shows "In IG"; a small Asian company absent from IG's list shows "Not in IG".
 
 ### `score` — Score
 From 0 to 100: the average of the stock's ranks on each theme, compared with the comparable stocks that passed the filters. It is a rank, not a grade.
@@ -248,6 +256,10 @@ Example: 40 means the assets grew by 40 % in a year, more than the 30 % warning.
 ### `reason_country` — Country
 The company is not based in one of the countries of the list.
 Example: a Dutch company when the list is `United States`.
+
+### `reason_not_on_ig` — Not on IG
+The stock is not in IG's list and the profile keeps only the stocks that IG offers.
+Example: a Korean stock that IG does not sell is rejected here.
 
 ### `reason_sector` — Sector
 Its sector is one of the sectors left out.

@@ -11,7 +11,7 @@ from importlib.metadata import version
 import pandas as pd
 from tradingview_screener import Column, Query
 
-from investment_buddy import config, db, screening
+from investment_buddy import config, db, ig_catalog, screening
 
 _cfg = config.get().screening
 
@@ -47,7 +47,7 @@ def store(conn: sqlite3.Connection, df: pd.DataFrame, query: dict, at: str) -> d
             "INSERT INTO screener_row VALUES (?, ?, ?)",
             [(run_id, r.pop("ticker"), json.dumps(r, default=lambda o: o.item())) for r in rows])
     try:
-        evaluations = screening.record_tracked(conn, run_id, df, at)
+        evaluations = screening.record_tracked(conn, run_id, ig_catalog.mark(conn, df), at)
     except (ValueError, KeyError) as e:
         raise ValueError(f"capture {run_id} stored, but the followed screens could not be evaluated: {e}") from e
     return {"run_id": run_id, "captured_at_utc": at, "rows": len(rows), "evaluations": evaluations}
@@ -68,7 +68,7 @@ def load_run(conn: sqlite3.Connection, run_id: int) -> tuple[dict, pd.DataFrame]
     """A run and its rows (one column per field, plus `ticker`)."""
     run = conn.execute("SELECT * FROM screener_run WHERE run_id = ?", (run_id,)).fetchone()
     rows = conn.execute("SELECT ticker, fields_json FROM screener_row WHERE run_id = ?", (run_id,)).fetchall()
-    return dict(run), pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows])
+    return dict(run), ig_catalog.mark(conn, pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows]))
 
 
 def latest_run(conn: sqlite3.Connection) -> tuple[dict, pd.DataFrame] | None:
