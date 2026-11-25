@@ -142,8 +142,18 @@ Observed on 2026-11-24 with the collector on two ETF pages (diagnostic listing e
 - Listings: instrument `5a9fc525-c671-4029-af7f-4e814e0c7c43` is `TRADEGATE:VWCE` (the position's ticker on IG is VWRA, ISIN IE00BK5BQT80), instrument `967ee4d9-d84e-4f34-93e1-6f3c35cd900b` is `TRADEGATE:VUAA`; both in EUR.
 - What the system does with it (benchmark.py, docs/decisions.md): the collector keeps the received frames raw, one file per run in `data/benchmark_frames/`, and stores the closed daily bars in `benchmark_bar`. It is a third-party stream, undocumented and not guaranteed stable; its terms are for the owner to check. If the format changes, the run ends `partial` and the raw frames allow a re-parse.
 
+### 1.10 Search and watchlist check (observed 2026-11-25, exploration session: searches for SEZL and BAC, no watchlist change)
+
+Prefix `/eu-investments-api-gateway`, host `api.ig.com`. The request bodies are those the platform sent (the recorder keeps the method and the JSON body of requests).
+
+- **`POST .../instruments/search`**, body `{"query": "<text typed>", "pageSize": 4 | 20, "pageNumber": 0}`. The search box sent it on each keystroke group with `pageSize` 4 (drop-down: `query` `ba`, then `bac`), and the results page sent `pageSize` 20. Answer: `{meta: {pageNumber, pageSize, totalPages, totalResults}, instruments: [{id, name, logoURL, tickerCode, sectors: [text], countries: [text], instrumentType}]}`. `instrumentType` seen: `STOCK`, `ETF`. `sectors` and `countries` are French labels; the text encoding of the saved file shows replacement characters on accents (to check when parsing). `logoURL` carries a signed query string (expires, signature): never store it.
+- Facts about the matches: the query `SEZL` returned 6 results with Sezzle Inc (`STOCK`, `États-Unis`) first, then ETFs whose name contains it; `bac` returned 17, Bank of America (`BAC`, `États-Unis`) first. A ticker is **not unique**: `BA` is Boeing (US) and `BA.` is BAE Systems (UK) in the same answer. **The answer has no ISIN and no exchange.** The ISIN is only in `.../instruments/{id}/details` (1.4), one call per candidate.
+- **`POST .../accounts/{accountId}/watchlist/instruments`**, body `{"instrumentIds": [<uuid>, ...]}` (the ids of the results being displayed), answer `{items: [{instrumentId, inWatchlist: bool}]}`. It is a membership **check** for the ids it is given, not the list of the watchlist: all answers were `false`. `GET .../accounts/{accountId}/watchlist/instruments/{id}` gives `{inWatchlist: bool}` for one instrument (instrument page).
+- The click of 00:53:02 on the SEZL page was the "clear the search" button, not a watchlist star: nothing was added to the watchlist, so **the call that returns the owner's watchlist, and the call that adds to it, were not seen.**
+
 ## 2. Not observed yet
 
+- **The owner's watchlist itself**: the page that lists it and the call behind it (1.10). Needs a session in which the owner adds an instrument to the watchlist and opens the watchlist view.
 - **The frames of `wtp.ig.com/lightstreamer`** (opened by the instrument page; probably live prices).
 
 - **Available cash.** No dedicated endpoint was seen. The owner confirms that two figures computed locally match the cash shown on the platform: the last point of `value/history` minus the sum of the positions, and the sum of all `delta` of the ledger. The owner also says the platform shows several cash figures (total, uninvested, available) on the portfolio page, which loads the positions and the history: they are probably computed on the page. Only one figure was checked, and only once. The meaning of the other two is unknown.
