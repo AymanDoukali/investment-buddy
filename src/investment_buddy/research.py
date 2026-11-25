@@ -37,8 +37,15 @@ def _table(header: tuple, rows: list) -> str:
 
 
 def _row(df: pd.DataFrame, ticker: str | None, isin: str | None) -> dict | None:
+    """The row of a stock: by full ticker (NASDAQ:SEZL), by bare symbol (SEZL, case ignored; several listings are an error), or by ISIN."""
     if ticker and (df["ticker"] == ticker).any():
         return df[df["ticker"] == ticker].iloc[0].to_dict()
+    if ticker and ":" not in ticker:
+        same = df[df["ticker"].str.split(":").str[-1].str.upper() == ticker.upper()]
+        if len(same) > 1:
+            raise ValueError(f"{ticker} is listed on several exchanges: type one of {', '.join(same['ticker'])}")
+        if len(same) == 1:
+            return same.iloc[0].to_dict()
     return watchlist._tv_row(df, isin, ticker) if isin else None
 
 

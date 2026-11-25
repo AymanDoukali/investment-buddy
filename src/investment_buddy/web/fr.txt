@@ -933,6 +933,8 @@ Build the pack
 	Préparer le dossier
 Stocks of the latest stock capture only. The Research links of the Screening, Watchlist and Portfolio pages fill this form.
 	Uniquement les actions de la dernière capture d'actions. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
+AAPL, NASDAQ:AAPL or an ISIN
+	AAPL, NASDAQ:AAPL ou un ISIN
 Copy the prompt
 	Copier le prompt
 Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}

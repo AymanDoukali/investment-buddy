@@ -7,7 +7,7 @@
 
 <div class="card">
   <form method="get" action="/research" class="toolbar">
-    <label>Ticker or ISIN <input name="ticker" value="{{ ticker }}" placeholder="NASDAQ:AAPL" required></label>
+    <label>Ticker or ISIN <input name="ticker" value="{{ ticker }}" placeholder="AAPL, NASDAQ:AAPL or an ISIN" required></label>
     <label>Screen profile <select name="profile">{% for n in profiles %}<option value="{{ n }}"{% if n == profile %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
     <button>Build the pack</button>
   </form>

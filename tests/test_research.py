@@ -40,6 +40,7 @@ def test_the_pack_holds_the_capture_the_peers_and_the_position_and_its_id_is_sta
     assert peers.index("NASDAQ:BBB") < peers.index("NYSE:CCC") and "NYSE:DDD" not in peers  # same sector and country, closest size first
     assert research.build_pack(conn, isin=ISIN)["pack_id"] == pack["pack_id"]  # the same data has the same id, by ticker or by ISIN
     assert research.store(conn, pack) and not research.store(conn, pack)  # insert-only
+    assert research.build_pack(conn, "aaa")["pack_id"] == pack["pack_id"]  # the bare symbol is enough
     with pytest.raises(ValueError):
         research.build_pack(conn, "NYSE:NOPE")
 
