@@ -18,13 +18,15 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
-from investment_buddy import benchmark, config, db
+from investment_buddy import benchmark, config, db, watchlist
 from investment_buddy.captures import COLLECT_DEBUG_FILE, DATA_DIR, FRAMES_DIR, PROFILE_DIR, SYNC_STATUS_FILE
 from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _ORDERS, _TRANSACTIONS
 from investment_buddy.recorder import Recorder
 
 _cfg = config.get()
 _SECRETS = _cfg.ig.secrets
+_SEARCH = re.compile(_cfg.ig.endpoints.search)
+_WATCH = _cfg.watchlist
 
 
 def outcome(t: dict) -> tuple[str, str]:
@@ -55,11 +57,13 @@ def outcome(t: dict) -> tuple[str, str]:
         seen, total = len(t["orders_pages"]), t["orders_total_pages"]
         issues.append(f"the executed orders are incomplete ({seen} of {total if total is not None else '?'} pages)")
     if t["benchmark_missing"]:
-        issues.append(f"no daily bars stored for {len(t['benchmark_missing'])} reference ETF(s)")
+        issues.append(f"no daily bars stored for {len(t['benchmark_missing'])} instrument(s) (reference ETFs or watchlist)")
     if t["benchmark_problems"]:
         issues.append(f"{len(t['benchmark_problems'])} benchmark problem(s): {t['benchmark_problems'][0]}")
     if t["benchmark_failed"]:
         issues.append(f"{t['benchmark_failed']} benchmark chart(s) not loaded or not clicked ({t.get('range_error') or 'no detail'})")
+    if t["watch_failed"]:
+        issues.append(f"{t['watch_failed']} watchlist search(es) did not finish ({t['watch_error'] or 'no detail'}), tried again next run")
     if t["instruments_failed"]:
         issues.append(f"{t['instruments_failed']} instrument page(s) gave no details")
     if t["problems"]:
@@ -252,21 +256,6 @@ def _host_path(url: str) -> str:
     return parts.netloc + parts.path
 
 
-def _benchmark_todo() -> list[str]:
-    """The reference ETFs not fetched yet today (once a day). Read-only: an outdated schema means nothing is stored yet."""
-    ids = list(_cfg.benchmark.instrument_ids)
-    if not db.DB_PATH.exists():
-        return ids
-    try:
-        conn = db.connect(migrate=False)
-    except RuntimeError:
-        return ids
-    try:
-        return [i for i in ids if not benchmark.fetched_today(conn, i)]
-    finally:
-        conn.close()
-
-
 def _instruments_with_isin() -> set[str]:
     if not db.DB_PATH.exists():
         return set()
@@ -278,6 +267,62 @@ def _instruments_with_isin() -> set[str]:
         return {r[0] for r in conn.execute("SELECT instrument_id FROM instrument WHERE isin IS NOT NULL")}
     finally:
         conn.close()
+
+
+def _search_isin(page, t: dict, isin: str) -> list[dict] | None:
+    """Types the ISIN in IG's search box, as the owner does, and returns the instruments the drop-down answered
+    (observed: the box asks `instruments/search` while one types). None: no answer in time."""
+    t["search_for"], t["search_result"] = isin, None
+    if not _visit(page, _cfg.ig.pages.discover):
+        return None
+    page.locator(_cfg.ig.search_input).first.fill(isin, timeout=_cfg.collector.click_timeout_seconds * 1000)
+    _wait_until(page, lambda: t["search_result"] is not None, _cfg.collector.wait_timeout_seconds)
+    return t["search_result"]
+
+
+def _resolve(page, t: dict, isin: str) -> tuple[str, dict | None]:
+    """(status, found) for one ISIN: `found` only when the details of a result carry exactly this ISIN (the search answer has
+    none), `not_found` when the search returned nothing, `ambiguous` when it returned results and none matched,
+    `to_find` when no answer came (nothing is concluded)."""
+    results = _search_isin(page, t, isin)
+    if results is None:
+        return "to_find", None
+    for candidate in results[: _WATCH.max_candidates_per_search]:
+        instrument_id = candidate["id"]
+        _visit(page, _cfg.ig.pages.instrument.format(instrument_id=instrument_id))
+        _wait_until(page, lambda: instrument_id in t["detail_info"], _cfg.collector.wait_timeout_seconds)
+        info = t["detail_info"].get(instrument_id)
+        if info and info["isin"] == isin:
+            return "found", {"id": instrument_id, "name": info["name"], "type": info["instrumentType"], "chart_symbol": info["tradingViewSymbol"]}
+        page.wait_for_timeout(_cfg.collector.pause_between_instruments_seconds * 1000)
+    return ("ambiguous" if results else "not_found"), None
+
+
+def _read_db(read, default):
+    """A read of the database for the run's plan. An absent or outdated one means nothing to do yet (the import at the end upgrades it)."""
+    if not db.DB_PATH.exists():
+        return default
+    try:
+        conn = db.connect(migrate=False)
+    except RuntimeError:
+        return default
+    try:
+        return read(conn)
+    finally:
+        conn.close()
+
+
+def _fetch_plan(t: dict) -> tuple[list[str], set[str]]:
+    """(instruments whose daily bars are fetched today, those among them that need the deep history): the reference ETFs, then
+    the watchlist instruments found on IG (including those found earlier in this run), once a day each."""
+    found_now = [f["id"] for status, f in t["watch_results"].values() if status == "found"]
+
+    def plan(conn):
+        ids = list(_cfg.benchmark.instrument_ids)
+        ids += [i for i in dict.fromkeys(watchlist.found_ids(conn) + found_now) if i not in ids][: _WATCH.max_fetches_per_run]
+        todo = [i for i in ids if not benchmark.fetched_today(conn, i)]
+        return todo, {i for i in todo if watchlist.needs_deep_history(conn, i)}
+    return _read_db(plan, (list(_cfg.benchmark.instrument_ids) + found_now, set(found_now)))
 
 
 def browse(args, t: dict, report) -> None:
@@ -303,8 +348,15 @@ def browse(args, t: dict, report) -> None:
             meta = json.loads(body)["meta"]
             t["orders_pages"].add(meta["pageNumber"])
             t["orders_total_pages"] = meta["totalPages"]
+        elif _SEARCH.match(path) and entry["method"] == "POST":
+            asked = (json.loads(entry["request_body"] or "{}").get("query") or "").upper()
+            if asked == (t["search_for"] or "").upper():  # the answer to the ISIN typed, not to a shorter text typed on the way
+                t["search_result"] = json.loads(body).get("instruments", [])
         elif _DETAILS.match(path):
-            t["details"].add(path.rstrip("/").split("/")[-2])
+            instrument_id = path.rstrip("/").split("/")[-2]
+            t["details"].add(instrument_id)
+            data = json.loads(body)
+            t["detail_info"][instrument_id] = {k: data.get(k) for k in ("isin", "name", "tickerCode", "instrumentType", "tradingViewSymbol")}
 
     with sync_playwright() as p:
         # A big window like the owner's: the default 1280x720 viewport changes what the page loads.
@@ -387,7 +439,23 @@ def browse(args, t: dict, report) -> None:
                         return
                 page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)  # low frequency towards IG
 
-            t["benchmark_todo"] = _benchmark_todo()
+            for n, isin in enumerate(_read_db(watchlist.to_find, []), 1):
+                report(f"IG search {n}")
+                try:
+                    status, found = _resolve(page, t, isin)
+                except PlaywrightError as e:  # search box not found, page closed: this instrument is tried again next run
+                    status, found = "to_find", None
+                    t["watch_error"] = _clean(f"{type(e).__name__}: {e}", lines=3)
+                if status == "to_find":
+                    t["watch_failed"] += 1
+                else:
+                    t["watch_results"][isin] = (status, found)
+                if _at_login(page):
+                    t["session_dropped"] = True
+                    return
+                page.wait_for_timeout(col.pause_between_instruments_seconds * 1000)
+
+            t["benchmark_todo"], t["deep"] = _fetch_plan(t)
             for n, instrument_id in enumerate(t["benchmark_todo"], 1):
                 report(f"benchmark chart {n}/{len(t['benchmark_todo'])}")
                 t["benchmark_watch"], t["benchmark_current"], t["benchmark_range"] = True, instrument_id, "page load"  # frames are kept from the page load on
@@ -400,7 +468,7 @@ def browse(args, t: dict, report) -> None:
                         t["benchmark_range"] = label  # the frames that follow are tagged with this range
                         _select_benchmark_range(page, label)
                         page.wait_for_timeout(_cfg.benchmark.settle_seconds * 1000)
-                    if _cfg.benchmark.pan_drags and not _pan_back(page, t):
+                    if _cfg.benchmark.pan_drags and instrument_id in t["deep"] and not _pan_back(page, t):
                         t["benchmark_failed"] += 1  # without the drags the chart only reaches back about 6 months
                         t["range_error"] = "the chart canvas was not found, the older bars were not requested"
                 except PlaywrightError as e:
@@ -431,6 +499,19 @@ def _import_benchmark(t: dict) -> None:
         t["error"] = t["error"] or _clean(f"benchmark import failed, {type(e).__name__}: {e}")
 
 
+def _import_watchlist(t: dict) -> None:
+    """Keeps what the searches concluded; an instrument without an answer stays `to_find`."""
+    try:
+        conn = db.connect()
+        try:
+            for isin, (status, found) in t["watch_results"].items():
+                watchlist.record_search(conn, isin, status, found)
+        finally:
+            conn.close()
+    except Exception as e:
+        t["error"] = t["error"] or _clean(f"watchlist import failed, {type(e).__name__}: {e}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--visible", action="store_true", help="show the Edge window for this run (config: browser.headless)")
@@ -440,7 +521,8 @@ def main() -> None:
          "assets_pages": set(),
          "orders_pages": set(), "orders_total_pages": None, "orders_new": 0,
          "total_pages": None, "history_seen": False, "full_history_seen": False, "ledger_seen": False, "instrument_ids": {}, "details": set(),
-         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_todo": [], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": [], "frames_name": None, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0, "snapshots_new": 0, "ledger_new": 0, "problems": []}
+         "instruments_failed": 0, "benchmark_failed": 0, "benchmark_watch": False, "benchmark_todo": [], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": [], "frames_name": None, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0, "snapshots_new": 0, "ledger_new": 0, "problems": [],
+         "search_for": None, "search_result": None, "detail_info": {}, "watch_results": {}, "watch_failed": 0, "watch_error": None, "deep": set()}
     status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "finished_at_utc": None, "outcome": None, "message": "", "headless": args.headless}
 
@@ -466,6 +548,7 @@ def main() -> None:
         t["snapshots_new"], t["ledger_new"], t["problems"] = result["imported"], result["ledger_new"], result["new_problems"]
         t["orders_new"] = result["orders_new"]
         _import_benchmark(t)
+        _import_watchlist(t)
     except Exception as e:
         t["error"] = t["error"] or _clean(f"import failed, {type(e).__name__}: {e}")
     kind, message = outcome(t)
@@ -475,7 +558,8 @@ def main() -> None:
                   ledger_seen=t["ledger_seen"], instruments_visited=len(t["details"]), snapshots_new=t["snapshots_new"],
                   ledger_new=t["ledger_new"], orders_new=t["orders_new"],
                   orders_pages=len(t["orders_pages"]), orders_total_pages=t["orders_total_pages"], problems=t["problems"][:5],
-                  benchmark_bars_new=t["benchmark_bars_new"])
+                  benchmark_bars_new=t["benchmark_bars_new"],
+                  watchlist_searched={k: v[0] for k, v in t["watch_results"].items()})
     _write_status(status)
     print(f"{kind}: {message}", flush=True)
 

@@ -282,14 +282,7 @@ async def watchlist_add(request: Request):
 @app.post("/watchlist/manual")
 async def watchlist_manual(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
-    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), "manual", f.get("ig_instrument_id")))
-    return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
-
-
-@app.post("/watchlist/ig-id")
-async def watchlist_ig_id(request: Request):
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
-    error = _watchlist_change(request, form, lambda c, f: watchlist.set_ig_id(c, f["isin"], f.get("ig_instrument_id", "")))
+    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), "manual"))
     return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
 
 
@@ -298,6 +291,25 @@ async def watchlist_remove(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.remove(c, f["isin"]))
     return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
+
+
+@app.get("/watchlist/{isin}")
+def watchlist_item_page(request: Request, isin: str):
+    item = error = chart = None
+    if db.DB_PATH.exists() and watchlist.ISIN.fullmatch(isin):  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                item = watchlist.detail(conn, isin)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    if item:
+        cfg = config.get().history
+        chart = {"chart": item["chart"], "name": item["ig_name"] or item["isin"], "currency": config.get().general.currency,
+                 "height": cfg.chart_height_px, "colors": cfg.palette()}
+    return templates.TemplateResponse(request, "watchlist_item.html", {"page": "watchlist", "item": item, "error": error, "chart": chart})
 
 
 @app.get("/follow")

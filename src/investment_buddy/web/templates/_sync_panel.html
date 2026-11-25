@@ -21,7 +21,8 @@
         (full range: {{ "yes" if s.full_history_seen else "no" }}),
         transactions: {{ "yes" if s.ledger_seen else "no" }}, instrument pages: {{ s.instruments_visited }},
         new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }}, {% if s.orders_total_pages is defined %}executed orders: {{ s.orders_pages }} of {{ s.orders_total_pages }} pages, {{ s.orders_new }} new.{% endif %}
-        {% if s.benchmark_bars_new is defined %}Reference ETF bars: {{ s.benchmark_bars_new }} new.{% endif %}
+        {% if s.benchmark_bars_new is defined %}Daily bars (reference ETFs and watchlist): {{ s.benchmark_bars_new }} new.{% endif %}
+        {% if s.watchlist_searched %}Watchlist searched on IG: {% for isin, st in s.watchlist_searched.items() %}{{ isin }} {{ st }}{{ ", " if not loop.last }}{% endfor %}.{% endif %}
         {% if s.scheduled %}Scheduled run, attempts: {{ s.attempts }}.{% endif %}</p>
     </details>
     {% if s.problems %}<ul>{% for p in s.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}

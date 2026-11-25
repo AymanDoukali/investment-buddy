@@ -49,6 +49,7 @@ class Pages(BaseModel):
     activity: str
     orders: str
     instrument: str
+    discover: str
 
     @field_validator("instrument")
     @classmethod
@@ -64,8 +65,9 @@ class Endpoints(BaseModel):
     transactions: str
     orders_history: str
     instrument_details: str
+    search: str
 
-    @field_validator("assets", "value_history", "transactions", "orders_history", "instrument_details")
+    @field_validator("assets", "value_history", "transactions", "orders_history", "instrument_details", "search")
     @classmethod
     def valid_regex(cls, v: str) -> str:
         return _regex(v)
@@ -94,6 +96,7 @@ class Ig(BaseModel):
     api_host: str
     pages: Pages
     endpoints: Endpoints
+    search_input: str
     value_history: ValueHistoryRanges
     login_form: LoginForm
     secrets: Secrets
@@ -211,6 +214,14 @@ class Schedule(BaseModel):
     alert_after_hours: int
 
 
+class WatchlistIg(BaseModel):
+    max_searches_per_run: int = Field(ge=0)
+    max_candidates_per_search: int = Field(ge=1)
+    recheck_not_found_days: int = Field(ge=1)
+    max_fetches_per_run: int = Field(ge=0)
+    deep_history_gap_days: int = Field(ge=1)
+
+
 class Web(BaseModel):
     poll_seconds: int
     log_tail_lines: int
@@ -303,6 +314,7 @@ class Config(BaseModel):
     probe: Probe
     schedule: Schedule
     screening: Screening
+    watchlist: WatchlistIg
     web: Web
 
     def path(self, name: str) -> Path:

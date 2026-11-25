@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -172,9 +172,27 @@ CREATE TABLE IF NOT EXISTS watchlist_item (
   name TEXT,
   source TEXT NOT NULL,
   added_at_utc TEXT NOT NULL,
-  ig_instrument_id TEXT
+  ig_instrument_id TEXT,
+  ig_status TEXT NOT NULL DEFAULT 'to_find' CHECK (ig_status IN ('to_find', 'found', 'not_found', 'ambiguous')),
+  ig_checked_at_utc TEXT,
+  ig_name TEXT,
+  ig_type TEXT,
+  ig_chart_symbol TEXT
 );
 """
+
+
+def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
+    """The IG id is no longer typed by the owner: it comes from a search by ISIN, with its status. A manual value is dropped."""
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(watchlist_item)")}
+    if "ig_status" not in columns:
+        conn.executescript("""
+ALTER TABLE watchlist_item ADD COLUMN ig_status TEXT NOT NULL DEFAULT 'to_find' CHECK (ig_status IN ('to_find', 'found', 'not_found', 'ambiguous'));
+ALTER TABLE watchlist_item ADD COLUMN ig_checked_at_utc TEXT;
+ALTER TABLE watchlist_item ADD COLUMN ig_name TEXT;
+ALTER TABLE watchlist_item ADD COLUMN ig_type TEXT;
+ALTER TABLE watchlist_item ADD COLUMN ig_chart_symbol TEXT;
+UPDATE watchlist_item SET ig_instrument_id = NULL;""")
 
 
 def _migrate_9_to_10(conn: sqlite3.Connection) -> None:
@@ -196,7 +214,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,

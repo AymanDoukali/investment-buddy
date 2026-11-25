@@ -29,12 +29,15 @@ ig:
     activity: https://deal.ig.com/eu/web-platform/activity # deposits, withdrawals, dividends
     orders: https://deal.ig.com/eu/web-platform/orders/executed # filled orders, 20 per page, the next page loads on scroll
     instrument: https://deal.ig.com/eu/web-platform/instrument/{instrument_id}
+    discover: https://deal.ig.com/eu/web-platform/discover/etfs # a page with the search box (observed 2026-11-25)
   endpoints: # regular expressions on the path of the responses we parse (docs/ig_endpoints.md)
     assets: ^/eu-investments-api-gateway/accounts/[^/]+/assets$
     value_history: ^/eu-investments-api-gateway/accounts/[^/]+/value/history$
     transactions: ^/eu-investments-api-gateway/accounts/[^/]+/transactions$
     orders_history: ^/eu-investments-api-gateway/accounts/[^/]+/orders/history$
     instrument_details: ^/eu-investments-api-gateway/instruments/[^/]+/details$
+    search: ^/eu-investments-api-gateway/instruments/search$ # POST {query, pageSize, pageNumber}
+  search_input: 'input[aria-label="Barre de recherche d''instruments"]' # the search box, by its observed accessible name
   value_history: # the portfolio chart's ranges (observed with the click log, 2026-11-24)
     stored_ranges:
       [ONE_MONTH, MAXIMUM] # timeRange values whose points are daily dates; ONE_DAY and ONE_WEEK return
@@ -153,6 +156,13 @@ schedule: # the scheduled run (python -m investment_buddy.schedule install)
     [error] # outcomes worth another attempt; add login_failed to retry a rejected login
     # (a wrong password repeated 3 times may lock the account: off by default)
   alert_after_hours: 48 # banner on every page when the last snapshot is older
+
+watchlist: # what the sync does on IG for the instruments of the watchlist (low frequency: the owner's account must not be at risk)
+  max_searches_per_run: 5 # ISIN searches per run (one per instrument not found yet)
+  max_candidates_per_search: 3 # results whose page is opened to compare their ISIN
+  recheck_not_found_days: 30 # an instrument not found (or ambiguous) is searched again after this many days
+  max_fetches_per_run: 10 # daily-bars visits of watchlist instruments per run (the reference ETFs come on top)
+  deep_history_gap_days: 100 # the chart is dragged back (older bars) only when no bar is stored or the last one is older than this
 
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels
