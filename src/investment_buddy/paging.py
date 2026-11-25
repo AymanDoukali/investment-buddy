@@ -26,3 +26,10 @@ def page_of(frame: pd.DataFrame, size: int, *, q: str = "", search: tuple[str, .
     return {"rows": rows.astype(object).where(rows.notna(), None).to_dict("records"), "total": total, "matched": matched, "page": page,
             "pages": pages, "first": page * size + 1 if matched else 0, "last": min((page + 1) * size, matched), "q": q,
             "sort": sort if sort in frame.columns else "", "ascending": ascending}
+
+
+def sort_choice(sort: str, cur_sort: str, cur_dir: str) -> tuple[str, bool]:
+    """(column, ascending) after a click: a header clicked again reverses the current sort, a new header starts ascending, no click keeps it."""
+    if not sort:
+        return cur_sort, cur_dir != "desc"
+    return sort, (cur_dir == "desc") if sort == cur_sort else True

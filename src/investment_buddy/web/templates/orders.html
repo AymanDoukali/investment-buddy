@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Orders · {% endblock %}
 {% block content %}
+{% from "_macros.html" import pager %}
 <h1>Orders</h1>
 {% if error %}
   <p class="card error">{{ error }}</p>
@@ -52,18 +53,22 @@
   </div>
   <div class="card">
     <h2 class="card-title">All orders</h2>
-    <form class="filters" method="get" action="/orders">
-      <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
-      <button type="submit">Filter orders</button>
-    </form>
-    <div class="table-wrap tall">
-      <table class="sortable sticky-first">
-        <thead><tr><th>Date (UTC)</th><th>Side</th><th>Instrument</th><th>Quantity</th><th>Amount ({{ currency }})</th>
-          <th title="Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.">Unit price (derived)</th>
-          <th>Type</th>
-          <th title="Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.">Tax</th><th>Rate</th></tr></thead>
+    {% macro th(key, label, title=none) %}<th{% if title %} title="{{ title }}"{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ label }}</button></th>{% endmacro %}
+    <form method="get" action="/orders">
+      <input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
+      <div class="filters">
+        <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
+        <button type="submit">Filter orders</button>
+      </div>
+      <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
+    <div class="table-wrap">
+      <table class="sticky-first">
+        <thead><tr>{{ th("when", _("Date (UTC)")) }}{{ th("direction", _("Side")) }}{{ th("instrument_name", _("Instrument")) }}{{ th("size_n", _("Quantity")) }}{{ th("amount_n", _("Amount ({currency})", currency=currency)) }}
+          {{ th("unit_price", _("Unit price (derived)"), _("Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.")) }}
+          {{ th("order_type", _("Type")) }}
+          {{ th("fee", _("Tax"), _("Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.")) }}{{ th("fee_rate", _("Rate")) }}</tr></thead>
         <tbody>
-        {% for r in data.rows %}
+        {% for r in t.rows %}
         <tr>
           <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td class="name">{{ r.instrument_name }}</td><td>{{ r.size }}</td>
           <td>{{ r.cash_amount }}</td>
@@ -78,6 +83,8 @@
         </tbody>
       </table>
     </div>
+    {% if t.pages > 1 %}{{ pager(t) }}{% endif %}
+    </form>
   </div>
 {% endif %}
 {% endblock %}

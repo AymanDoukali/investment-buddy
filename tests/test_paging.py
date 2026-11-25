@@ -2,7 +2,7 @@ import pandas as pd
 from test_screening import NOW, profile, stock
 
 from investment_buddy import db, screener
-from investment_buddy.paging import page_of
+from investment_buddy.paging import page_of, sort_choice
 
 
 def frame():
@@ -32,3 +32,9 @@ def test_a_run_is_read_and_evaluated_once_per_capture(tmp_path):
     other = db.connect(tmp_path / "u.db")  # another database with a run of the same number must not read this one's cache
     screener.store(other, pd.DataFrame([stock("X:BBB")]), {}, "2026-11-25T10:00:00+00:00")
     assert list(screener.load_run(other, 1)[1]["ticker"]) == ["X:BBB"]
+
+
+def test_a_header_clicked_again_reverses_the_sort():
+    assert sort_choice("score", "", "asc") == ("score", True)  # a new column starts ascending
+    assert sort_choice("score", "score", "asc") == ("score", False) and sort_choice("score", "score", "desc") == ("score", True)
+    assert sort_choice("", "score", "desc") == ("score", False)  # a page change or a search keeps the sort

@@ -3,6 +3,8 @@ import re
 import sqlite3
 import subprocess
 import sys
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
 from html import escape as html_escape
@@ -21,7 +23,31 @@ from investment_buddy.web.i18n import tr
 from investment_buddy import captures, config, costs, db, follow, history, ig_catalog, paging, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
-app = FastAPI()
+
+
+def _warm_screening() -> None:
+    """Read and evaluate the latest capture with the default profile, so that the first opening of the Screening page is not the slow one."""
+    try:
+        if not db.DB_PATH.exists():
+            return
+        conn = db.connect(migrate=False)
+        try:
+            latest = screener.latest_run(conn)
+            if latest:
+                screener.evaluated(conn, latest[0]["run_id"], screening.load_profile(conn, screening.DEFAULT))
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 (a warm-up that fails changes nothing: the page reports the real problem when it is opened)
+        pass
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    threading.Thread(target=_warm_screening, daemon=True).start()  # in the background: the server answers at once
+    yield
+
+
+app = FastAPI(lifespan=_lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = i18n.Templates(HERE / "templates")
 _cfg = config.get()
@@ -111,8 +137,8 @@ def portfolio(request: Request):
 
 
 @app.get("/orders")
-def orders_page(request: Request, q: str = ""):
-    data = error = None
+def orders_page(request: Request, q: str = "", sort: str = "", cur_sort: str = "", cur_dir: str = "asc", page: int = 0):
+    data = error = t = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
@@ -128,7 +154,12 @@ def orders_page(request: Request, q: str = ""):
         f = data["costs"]["fees"][r["order_id"]]
         r["fee"] = f["fee"]
         r["fee_rate"] = f["fee"] / Decimal(r["cash_amount"]) if f["fee"] and Decimal(r["cash_amount"]) else None
-    return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q})
+        r["size_n"], r["amount_n"] = float(r["size"]), float(r["cash_amount"])  # the exact texts stay shown; these sort as numbers
+    if data:
+        sort, ascending = paging.sort_choice(sort, cur_sort, cur_dir)
+        t = paging.page_of(pd.DataFrame(data["rows"]), _cfg.web.page_size, sort=sort, ascending=ascending, page=page)
+        t["total"] = data["check"]["stored"]  # the filter by name is the server's (orders_view): the total is every stored order
+    return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q, "t": t})
 
 
 @app.get("/history")
@@ -254,9 +285,7 @@ async def screening_table(request: Request):
         if which not in _SEARCH:
             raise ValueError(tr("invalid form"))
         p = config.Profile.model_validate_json(form["profile_json"])
-        sort, cur = form.get("sort", ""), (form.get("cur_sort", ""), form.get("cur_dir", "asc") == "asc")
-        ascending = (not cur[1] if sort == cur[0] else True) if sort else cur[1]  # the same column again reverses it
-        sort = sort or cur[0]
+        sort, ascending = paging.sort_choice(form.get("sort", ""), form.get("cur_sort", ""), form.get("cur_dir", "asc"))
         conn = db.connect(migrate=False)
         try:
             res = screener.evaluated(conn, int(form["run_id"]), p)

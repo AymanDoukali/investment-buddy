@@ -882,6 +882,8 @@ Only stocks that IG offers
 	Seulement les actions proposées par IG
 
 [strings]
+Amount ({currency})
+	Montant ({currency})
 Previous
 	Précédent
 Next

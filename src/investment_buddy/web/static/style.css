@@ -160,7 +160,7 @@ td.bar-pos { background-image: linear-gradient(90deg, var(--pos-bg) var(--w), tr
 td.bar-neg { background-image: linear-gradient(90deg, var(--neg-bg) var(--w), transparent var(--w)); }
 tr.row { cursor: pointer; }
 tr.row:focus-visible { outline-offset: -2px; }
-th .th-btn, th .sort-btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; }
+th .th-btn, th .sort-btn { text-decoration: none; display: inline-flex; align-items: center; gap: var(--s1); min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; }
 th .th-btn:hover, th .sort-btn:hover { background: none; text-decoration: underline; }
 th[aria-sort="ascending"] .th-btn::after, th[aria-sort="ascending"] .sort-btn::after { content: "\25B2"; font-size: .65em; }
 th[aria-sort="descending"] .th-btn::after, th[aria-sort="descending"] .sort-btn::after { content: "\25BC"; font-size: .65em; }

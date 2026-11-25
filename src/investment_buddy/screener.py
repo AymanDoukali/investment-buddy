@@ -5,6 +5,7 @@ IG is never touched. The values are stored exactly as received, dated by our own
 
 import json
 import sqlite3
+import threading
 from datetime import date, datetime, timezone
 from importlib.metadata import version
 
@@ -69,12 +70,16 @@ _evaluations: dict = {}  # stamp + profile + instant -> evaluated frame
 _KEPT = 4  # shortcut: kept in this process only and never invalidated by time, only by a new capture or catalogue; a restart empties it
 
 
+_lock = threading.RLock()  # a request that arrives while the start-up warm-up reads the same run waits for it instead of reading it twice
+
+
 def _remember(cache: dict, key, make):
-    if key not in cache:
-        while len(cache) >= _KEPT:
-            cache.pop(next(iter(cache)))
-        cache[key] = make()
-    return cache[key]
+    with _lock:
+        if key not in cache:
+            while len(cache) >= _KEPT:
+                cache.pop(next(iter(cache)))
+            cache[key] = make()
+        return cache[key]
 
 
 def _stamp(conn: sqlite3.Connection, run_id: int) -> tuple:
