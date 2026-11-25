@@ -919,6 +919,35 @@ Not in IG
 Only stocks that IG offers
 	Seulement les actions proposées par IG
 
+LLM analysis ·
+	Analyse LLM ·
+LLM analysis
+	Analyse LLM
+Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.
+	Python prépare les données d'une décision et le prompt qui va avec. Vous collez le prompt vous-même dans ChatGPT ou Claude : rien n'est envoyé depuis cette page.
+Ticker or ISIN
+	Ticker ou ISIN
+Screen profile
+	Profil de screen
+Build the pack
+	Préparer le dossier
+Stocks of the latest stock capture only. The Research links of the Screening, Watchlist and Portfolio pages fill this form.
+	Uniquement les actions de la dernière capture d'actions. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
+Copy the prompt
+	Copier le prompt
+Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
+	Données du {{ pack.as_of[:16].replace("T", " ") }} UTC · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
+Suggested model: {{ pack.model_hint }}.
+	Modèle conseillé : {{ pack.model_hint }}.
+Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.
+	Valeurs manquantes ({{ pack.missing|length }}) : {{ pack.missing|join(", ") }}.
+The answer must end with one JSON block. Keep it: importing it into the platform is the next increment.
+	La réponse doit se terminer par un bloc JSON. Gardez-la : son import dans la plateforme est l'incrément suivant.
+The pack
+	Le dossier
+The whole prompt (rules, task, output contract, pack)
+	Le prompt complet (règles, tâche, contrat de sortie, dossier)
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1083,6 +1112,19 @@ The IG catalogue capture is running and uses the same browser profile: wait for 
 	La capture du catalogue IG est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
 A sync or the exploration is running and uses the same browser profile: wait for it to finish.
 	Une synchronisation ou l'exploration est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
+
+LLM analysis of this stock
+	Analyse LLM de cette action
+not held
+	non détenu
+copied
+	copié
+not stored
+	non enregistré
+pack {id} stored
+	dossier {id} enregistré
+The data changed since the page was opened: reload it and copy again.
+	Les données ont changé depuis l'ouverture de la page : rechargez-la et copiez à nouveau.
 
 [js]
 Light mode

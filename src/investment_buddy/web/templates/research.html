@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}LLM analysis · {% endblock %}
+{% block content %}
+<h1>LLM analysis</h1>
+<p class="lead">Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="card">
+  <form method="get" action="/research" class="toolbar">
+    <label>Ticker or ISIN <input name="ticker" value="{{ ticker }}" placeholder="NASDAQ:AAPL" required></label>
+    <label>Screen profile <select name="profile">{% for n in profiles %}<option value="{{ n }}"{% if n == profile %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <button>Build the pack</button>
+  </form>
+  <p class="note">Stocks of the latest stock capture only. The Research links of the Screening, Watchlist and Portfolio pages fill this form.</p>
+</div>
+
+{% if pack %}
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">{{ pack.name }} <small>{{ pack.ticker }} · {{ pack.isin or "n/a" }}</small></h2>
+    <button type="button" data-copy="#prompt" hx-post="/research/pack" hx-target="#copy-status" hx-swap="innerHTML"
+            hx-vals='{{ {"ticker": pack.ticker, "isin": pack.isin or "", "profile": profile, "pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
+  </div>
+  <p id="copy-status" role="status"></p>
+  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
+  <p>Suggested model: {{ pack.model_hint }}.</p>
+  {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
+  <p class="note">The answer must end with one JSON block. Keep it: importing it into the platform is the next increment.</p>
+  <h3>The pack</h3>
+  <pre>{{ pack.text }}</pre>
+  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+</div>
+{% endif %}
+{% endblock %}

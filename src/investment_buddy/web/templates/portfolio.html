@@ -80,7 +80,7 @@
           <tbody>
           {% for p in data.positions %}
           <tr>
-            <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
+            <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{% if p.isin %}<a href="/research?{{ {"isin": p.isin}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ p.isin }}</a>{% endif %}</td><td>{{ p.quantity }}</td>
             <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
             <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
             <td>{{ p.position_updated }}</td>

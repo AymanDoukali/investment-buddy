@@ -21,6 +21,7 @@ paths:
   explore_log: data/explore.log
   explore_stop: data/explore.stop # its presence asks the exploration to stop
   explore_clicks: data/explore_clicks.jsonl # what you click during an exploration: element type and label only
+  prompts: prompts # the versioned prompt texts of phase 3 (committed, not data): one file per contract, e.g. deep_dive_1.md
 
 ig:
   api_host: api.ig.com # only JSON responses from this host are parsed
@@ -173,6 +174,29 @@ catalog: # IG's list of instruments (instruments/search), captured by the button
   max_pages: 60 # stop: 4,306 stocks are 22 pages of 200
   reminder_days: 30 # the Sync page suggests a new capture after this many days (the list rarely changes)
   name_noise_words: [inc, incorporated, corp, corporation, co, company, ltd, limited, plc, sa, se, nv, ag, spa, ab, asa, oyj, the] # dropped before comparing names
+
+research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt for an LLM used through its web interface (copied by the owner, nothing is sent from here)
+  language: fr # the language of the free texts of the answers (fr or en); the keys stay in English
+  horizon_months: 12 # owner's choice: every forecast is at this horizon, so that forecasts can be compared and scored
+  peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
+  deep_dive: # prompt P2: one stock, one decision
+    contract: deep_dive/1 # the active version; its text is prompts/deep_dive_1.md (a change of the text is a new version)
+    model_hint: a reasoning model with web search on (a deep research mode if the interface has one)
+    sections: # the fields of the capture shown in the pack, in this order (a missing value is listed in the pack)
+      Identity: [description, isin, exchange, currency, country, sector, industry, market_cap_basic, fundamental_currency_code]
+      Price and trend: [close, change, Perf.W, Perf.1M, Perf.3M, Perf.6M, Perf.YTD, Perf.Y, Perf.5Y, price_52_week_high, price_52_week_low,
+                        SMA50, SMA200, RSI, Volatility.M, beta_1_year, average_volume_30d_calc]
+      Profitability: [gross_margin_ttm, operating_margin_ttm, net_margin_ttm, free_cash_flow_margin_ttm, return_on_invested_capital_fq,
+                      return_on_equity_fq, return_on_assets_fq]
+      Growth: [total_revenue_yoy_growth_ttm, gross_profit_yoy_growth_ttm, earnings_per_share_diluted_yoy_growth_ttm, total_revenue_cagr_5y,
+               total_assets_yoy_growth_fq]
+      Size of the accounts: [total_revenue_ttm, gross_profit_ttm, net_income_ttm, cash_f_operating_activities_ttm, free_cash_flow_ttm, total_assets_fq]
+      Balance sheet and quality: [debt_to_equity_fq, current_ratio_fq, altman_z_score_ttm, piotroski_f_score_ttm]
+      Valuation: [price_earnings_ttm, price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm]
+      Shareholder returns: [dividends_yield_current, buyback_yield]
+      Results dates: [earnings_release_date, earnings_release_next_date]
+    peer_fields: [description, market_cap_basic, operating_margin_ttm, return_on_invested_capital_fq, total_revenue_yoy_growth_ttm,
+                  enterprise_value_to_ebit_ttm, price_earnings_ttm, Perf.Y]
 
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels

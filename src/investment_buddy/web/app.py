@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, research, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 
@@ -462,6 +462,49 @@ def watchlist_item_page(request: Request, isin: str):
         chart = {"chart": item["chart"], "name": item["ig_name"] or item["isin"], "currency": config.get().general.currency,
                  "height": cfg.chart_height_px, "colors": cfg.palette()}
     return templates.TemplateResponse(request, "watchlist_item.html", {"page": "watchlist", "item": item, "error": error, "chart": chart})
+
+
+def _pack(conn: sqlite3.Connection, ticker: str, isin: str, profile: str) -> dict:
+    ticker, isin = ticker.strip(), isin.strip().upper()
+    if not isin and watchlist.ISIN.fullmatch(ticker.upper()):  # the box of the page takes a ticker or an ISIN
+        ticker, isin = "", ticker.upper()
+    return research.build_pack(conn, ticker or None, isin or None, profile)
+
+
+@app.get("/research")
+def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = screening.DEFAULT):
+    """The pack and the prompt of one stock, built on read (nothing is stored until the prompt is copied)."""
+    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT]}
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                ctx["profiles"] = screening.list_profiles(conn)
+                if ticker.strip() or isin.strip():
+                    ctx["pack"] = _pack(conn, ticker, isin, profile)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            ctx["error"] = str(e)
+    return templates.TemplateResponse(request, "research.html", ctx)
+
+
+@app.post("/research/pack")
+async def research_store(request: Request):
+    """The Copy button (htmx): stores the pack it copied, if the data did not change since the page was built."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            pack = _pack(conn, form.get("ticker", ""), form.get("isin", ""), form.get("profile", screening.DEFAULT))
+            if pack["pack_id"] != form.get("pack_id"):
+                raise ValueError(tr("The data changed since the page was opened: reload it and copy again."))
+            research.store(conn, pack)
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
+    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])}')
 
 
 @app.get("/follow")

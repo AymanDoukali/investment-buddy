@@ -95,6 +95,12 @@
     if (count) count.textContent = q ? shown + ' of ' + rows.length : rows.length + ' rows';
   });
 
+  // A button with data-copy="#id" puts the text of that element in the clipboard (the click itself is the user gesture it needs).
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-copy]');
+    if (button) navigator.clipboard.writeText(document.querySelector(button.dataset.copy).textContent);
+  });
+
   document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));
   enhance(document);
 })();

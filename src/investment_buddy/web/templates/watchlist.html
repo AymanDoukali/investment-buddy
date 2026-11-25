@@ -37,7 +37,7 @@
           {% for it in data["items"] %}
           <tr>
             <td class="name"><a href="/watchlist/{{ it.isin }}">{{ it.ig_name or it.name or it.tv.name or it.ticker or "n/a" }}</a>{% if not it.in_capture %} <span class="tag" title="Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed">no figures</span>{% endif %}</td>
-            <td>{{ it.isin }}</td><td>{{ it.tv.sector or "n/a" }}</td>
+            <td>{% if it.in_capture and not it.is_etf %}<a href="/research?{{ {"isin": it.isin, "ticker": it.ticker or ""}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ it.isin }}</a>{% else %}{{ it.isin }}{% endif %}</td><td>{{ it.tv.sector or "n/a" }}</td>
             <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
             {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
             {% if it.is_etf %}{% for s in data.screens %}<td>n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}

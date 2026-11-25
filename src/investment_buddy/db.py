@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -206,6 +206,24 @@ CREATE TABLE IF NOT EXISTS ig_catalog_item (
 """
 
 
+# v14: the research packs of phase 3 (research.py). A pack is stored when the owner copies its prompt, insert-only, keyed by
+# the hash of its content, so that an answer pasted back later can be tied to the exact data and prompt it came from.
+RESEARCH_SCHEMA = """
+CREATE TABLE IF NOT EXISTS research_pack (
+  pack_id TEXT PRIMARY KEY,
+  contract TEXT NOT NULL,
+  run_id INTEGER NOT NULL REFERENCES screener_run,
+  ticker TEXT NOT NULL,
+  isin TEXT,
+  as_of_utc TEXT NOT NULL,
+  stored_at_utc TEXT NOT NULL,
+  pack_text TEXT NOT NULL,
+  prompt_text TEXT NOT NULL,
+  prompt_sha256 TEXT NOT NULL
+);
+"""
+
+
 def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
     """The IG id is no longer typed by the owner: it comes from a search by ISIN, with its status. A manual value is dropped."""
     columns = {r[1] for r in conn.execute("PRAGMA table_info(watchlist_item)")}
@@ -244,7 +262,8 @@ def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13,
+              13: RESEARCH_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -280,7 +299,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

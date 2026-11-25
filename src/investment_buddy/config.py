@@ -42,6 +42,7 @@ class Paths(BaseModel):
     explore_log: str
     explore_stop: str
     explore_clicks: str
+    prompts: str
 
 
 class Pages(BaseModel):
@@ -341,6 +342,20 @@ class Screening(BaseModel):
     presets: dict[str, Profile]
 
 
+class DeepDive(BaseModel):
+    contract: str = Field(pattern=r"^[a-z_]+/\d+$")  # name/version; the prompt text is prompts/<name>_<version>.md
+    model_hint: str
+    sections: dict[str, list[str]]  # title -> fields of the capture
+    peer_fields: list[str]
+
+
+class Research(BaseModel):
+    language: Literal["fr", "en"]
+    horizon_months: int = Field(ge=1, le=36)
+    peers: int = Field(ge=0)
+    deep_dive: DeepDive
+
+
 class Config(BaseModel):
     general: General
     paths: Paths
@@ -359,6 +374,7 @@ class Config(BaseModel):
     screening: Screening
     watchlist: WatchlistIg
     catalog: Catalog
+    research: Research
     web: Web
 
     def path(self, name: str) -> Path:
