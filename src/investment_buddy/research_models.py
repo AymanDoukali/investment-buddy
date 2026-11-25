@@ -1,7 +1,9 @@
 """The output contracts of the prompts (docs/decisions.md, 2026-11-25): what an LLM answer pasted back must hold.
 
 The prompt shows the same contract in a compact TypeScript-like notation (prompts/<contract>.md); tests/test_research.py
-checks that the two name the same fields. Unknown fields are refused, every list and text is bounded."""
+checks that the two name the same fields. Unknown fields are refused. The length limits of texts and lists are NOT enforced
+here (owner's decision, 2026-11-25: an answer is not refused for a text a few characters too long): they live in the JSON schema
+(`json_schema_extra`) and `length_notes` flags every overflow, the answer being kept whole."""
 
 from datetime import date
 from typing import Annotated, Literal
@@ -12,7 +14,12 @@ Level = Literal["low", "medium", "high"]
 
 
 def _text(n: int):
-    return Annotated[str, Field(min_length=1, max_length=n)]
+    return Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": n})]
+
+
+def _up_to(n: int, **kw):
+    """A list of at most n items, a limit that is flagged and not enforced (see the module text)."""
+    return Field(json_schema_extra={"maxItems": n}, **kw)
 
 
 class _Strict(BaseModel):
@@ -21,7 +28,7 @@ class _Strict(BaseModel):
 
 class Source(_Strict):
     id: _text(20)
-    url: Annotated[str, Field(pattern=r"^https?://\S+$", max_length=500)]
+    url: Annotated[str, Field(pattern=r"^https?://\S+$", json_schema_extra={"maxLength": 500})]
     title: _text(200)
     published: date | None
 
@@ -102,8 +109,8 @@ class Decision(_Strict):
     conviction: Level
     max_buy_price: float | None = Field(gt=0)
     why: _text(400)
-    entry_conditions: list[Trigger] = Field(max_length=3)
-    kill_criteria: list[Trigger] = Field(min_length=1, max_length=3)
+    entry_conditions: list[Trigger] = _up_to(3)
+    kill_criteria: list[Trigger] = _up_to(3, min_length=1)
     review_by: date
 
     @model_validator(mode="after")
@@ -115,12 +122,12 @@ class Decision(_Strict):
 
 class DeepDive(_Strict):
     thesis: Thesis
-    evidence: list[Claim] = Field(max_length=8)
-    risks: list[Risk] = Field(max_length=5)
+    evidence: list[Claim] = _up_to(8)
+    risks: list[Risk] = _up_to(5)
     pre_mortem: _text(300)
     forecast: Forecast
     decision: Decision
-    kpis_to_watch: list[_text(100)] = Field(max_length=4)
+    kpis_to_watch: list[_text(100)] = _up_to(4)
 
 
 class Conflict(_Strict):
@@ -136,9 +143,9 @@ class _Envelope(_Strict):
     as_of: date
     web_search_used: bool
     language: Literal["fr", "en"]
-    sources: list[Source] = Field(max_length=30)
-    data_conflicts: list[Conflict] = Field(max_length=10)
-    missing: list[_text(200)] = Field(max_length=10)
+    sources: list[Source] = _up_to(30)
+    data_conflicts: list[Conflict] = _up_to(10)
+    missing: list[_text(200)] = _up_to(10)
 
 
 class DeepDiveAnswer(_Envelope):
@@ -146,3 +153,41 @@ class DeepDiveAnswer(_Envelope):
 
 
 CONTRACTS = {"deep_dive": DeepDiveAnswer}  # the contract name (before the version) -> the model of its answer
+
+
+def length_notes(model: type[BaseModel], obj: dict) -> list[str]:
+    """Every text or list of an answer longer than its limit in the schema, as a note: 'result.risks.4.text: 215 characters, 200 allowed'."""
+    schema = model.model_json_schema()
+    defs, notes = schema.get("$defs", {}), []
+
+    def resolve(node: dict) -> dict:
+        while "$ref" in node:
+            node = defs[node["$ref"].split("/")[-1]]
+        return node
+
+    def walk(node: dict, value, path: list) -> None:
+        node = resolve(node)
+        if "anyOf" in node:  # a union: the member whose keys fit (a trigger), else every member (a nullable text)
+            for sub in node["anyOf"]:
+                sub = resolve(sub)
+                if isinstance(value, dict):
+                    if set(value) <= set(sub.get("properties", {})) and set(sub.get("required", [])) <= set(value):
+                        return walk(sub, value, path)
+                else:
+                    walk(sub, value, path)
+            return
+        where = ".".join(str(x) for x in path)
+        if isinstance(value, str) and len(value) > node.get("maxLength", len(value)):
+            notes.append(f"{where}: {len(value)} characters, {node['maxLength']} allowed")
+        elif isinstance(value, list):
+            if len(value) > node.get("maxItems", len(value)):
+                notes.append(f"{where}: {len(value)} items, {node['maxItems']} allowed")
+            for i, v in enumerate(value):
+                walk(node.get("items", {}), v, [*path, i])
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                if k in node.get("properties", {}):
+                    walk(node["properties"][k], v, [*path, k])
+
+    walk(schema, obj, [])
+    return notes

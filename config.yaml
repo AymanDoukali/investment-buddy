@@ -194,7 +194,7 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     stale_days: 5 # a last bar older than this before the TradingView capture date is flagged in the pack
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
   deep_dive: # prompt P2: one stock, one decision
-    contract: deep_dive/3 # the active version; its text is prompts/deep_dive_3.md (a change of the text is a new version; the older ones stay for the packs already stored)
+    contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)
     sections: # the fields of the capture shown in the pack, in this order (a missing value is listed in the pack)
       Identity: [description, isin, exchange, currency, country, sector, industry, market_cap_basic, fundamental_currency_code]

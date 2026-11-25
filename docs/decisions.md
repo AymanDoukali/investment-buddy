@@ -289,3 +289,10 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 
 - Owner's request (2026-11-25): delete a pack and delete an answer of a pack. Done, with a confirmation box in the browser (`data-confirm` of `ui.js`). Deleting an answer also deletes the owner's decisions on it; deleting a pack deletes its answers and their decisions. This is the one exception to "insert-only" in the research tables, only on the owner's own click: these are working notes (packs, replies, journal), not records of IG; nothing else is touched (the IG prices, the watchlist and the captures stay). A deleted decision leaves no trace: the journal is not an audit log.
 - Not verified: the confirmation box in a browser (the forms were checked through direct calls).
+
+## 2026-11-25 — Length limits are flagged, not enforced; prompt deep_dive/4
+
+- Owner's request: the length errors came back often (`result.risks.4.text` over 200, `result.pre_mortem` over 300, `result.decision.why` over 400); an overflow must only be flagged, the answer accepted.
+- Done: `research_models` no longer enforces any maximum length of a text or a list; the limits stay in the JSON schema (`json_schema_extra`, so the test that compares them with the prompt still holds) and `length_notes` lists every overflow ("result.pre_mortem: 400 characters, 300 allowed"). The answer is kept whole (no text is cut, no item dropped) and the overflows are shown under the card as "too long, kept whole". What is still refused is structure: no JSON, a contract violation, the probabilities that do not add up to 1, a source id that does not exist, prices out of range, a wrong pack, an action that does not fit.
+- Prompt `deep_dive/4`: rule 8 says that an overflow is flagged to the investor (it said "refused"). The earlier versions stay for the packs already stored.
+- An answer that was refused earlier for its lengths stays refused in the journal (insert-only history); paste the reply again to get it accepted.

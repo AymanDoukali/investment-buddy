@@ -292,3 +292,20 @@ def test_the_owner_can_delete_an_answer_or_a_whole_pack_and_nothing_else_goes(tm
     assert research_answer.delete_pack(conn, pack["pack_id"]) and not research_answer.delete_pack(conn, pack["pack_id"])
     assert [conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("research_pack", "research_response", "decision")] == [0, 0, 0]
     assert conn.execute("SELECT COUNT(*) FROM price_bar").fetchone()[0] > 0 and watchlist.isins(conn)  # IG's prices and the watchlist are untouched
+
+
+def test_a_text_or_a_list_over_its_limit_is_flagged_and_the_answer_is_kept_whole(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    r = obj["result"]
+    r["pre_mortem"] = "p" * 400  # the limit is 300
+    r["risks"] = [{"text": "r" * 250, "p": "low", "impact": "low", "src": []}] * 6  # 6 risks of 250 characters: 5 and 200 allowed
+    r["decision"]["why"] = "w" * 500
+    a = _answer(conn, pack, obj)
+    assert a["valid"] and not a["errors"]
+    assert len(a["card"]["pre_mortem"]) == 400 and len(a["card"]["risks"]) == 6 and len(a["card"]["why"]) == 500  # nothing is cut
+    flags = chr(10).join(a["warnings"])
+    for expected in ("result.pre_mortem: 400 characters, 300 allowed", "result.risks: 6 items, 5 allowed", "result.risks.5.text: 250 characters, 200 allowed",
+                     "result.decision.why: 500 characters, 400 allowed"):
+        assert expected in flags
+    r["decision"]["kill_criteria"] = []  # a structural defect is still refused
+    assert not _answer(conn, pack, obj)["valid"]

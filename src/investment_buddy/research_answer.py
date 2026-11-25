@@ -100,6 +100,7 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
     if errors:
         return out
 
+    out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]  # a limit is flagged, never a refusal
     data = ans.model_dump(mode="json")
     facts = [c for c in data["result"]["evidence"] if c["kind"] == "fact" and not c["src"]]
     for c in facts:
