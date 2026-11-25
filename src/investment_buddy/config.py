@@ -228,7 +228,6 @@ class Web(BaseModel):
 
 
 class Capture(BaseModel):
-    market: str
     typespec: str
     primary_listing_only: bool
     market_cap_min: float
@@ -273,6 +272,8 @@ class Profile(BaseModel):
     market_cap_min: float
     max_fundamentals_age_days: int = Field(ge=0)  # 0: the age (and the date) of the results is not checked
     min_peer_group: int = Field(ge=1)
+    countries: list[str] = []  # domicile as TradingView writes it; empty = the whole world
+    peer_scope: Literal["sector", "sector_country"] = "sector"
     excluded_sectors: list[str]
     excluded_exchanges: list[str]
     gates: list[Gate]
@@ -295,6 +296,8 @@ class Screening(BaseModel):
     source: str
     capture: Capture
     follow: Follow
+    display_rows: int = Field(ge=1)
+    regions: dict[str, list[str]]
     profile: Profile
     presets: dict[str, Profile]
 

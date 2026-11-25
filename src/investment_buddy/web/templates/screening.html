@@ -18,7 +18,7 @@
   {% else %}
     <p class="empty">No capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.</p>
   {% endif %}
-  <p class="note">A capture holds the {{ capture.market }} market, ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} (unit given by TradingView, no conversion). That floor is in config.yaml, not in the profile.</p>
+  <p class="note">A capture holds the whole world in one request: ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} US dollars (every amount of the capture is in dollars, prices are in the quote currency). That floor is in config.yaml, not in the profile; the countries are chosen by the profile.</p>
 </div>
 
 <div class="card">
@@ -52,6 +52,16 @@
         <label title="0 = the age of the results is not checked (a profile on prices only)">Results at most (days old, 0 = off)<input type="number" min="0" name="max_fundamentals_age_days" value="{{ p.max_fundamentals_age_days }}"></label>
         <label>Smallest sector group<input type="number" min="1" name="min_peer_group" value="{{ p.min_peer_group }}"></label>
       </div>
+      <div class="toolbar">
+        <label>Countries of domicile (comma-separated, empty = world)<input type="text" name="countries" value="{{ p.countries|join(', ') }}"></label>
+        <label>Add a region<select name="region"><option value="">(none)</option>{% for r in regions %}<option>{{ r }}</option>{% endfor %}</select></label>
+        <label title="Percentiles are computed inside the sector of the same country (a group with fewer stocks than the smallest group falls back to the sector, then to all)">Compare inside
+          <select name="peer_scope"><option value="sector_country"{% if p.peer_scope == "sector_country" %} selected{% endif %}>the sector of the same country</option>
+            <option value="sector"{% if p.peer_scope == "sector" %} selected{% endif %}>the sector, all countries together</option></select></label>
+      </div>
+      {% if unknown_countries %}<p class="error">Not in the capture (spelled differently by TradingView, or no such stock): {{ unknown_countries|join(", ") }}. Countries of the capture are listed below.</p>{% endif %}
+      <details><summary>Countries in the capture ({{ capture_countries|length }})</summary>
+        <p class="note">{% for c, n in capture_countries %}{{ c }} ({{ n }}){{ ", " if not loop.last }}{% endfor %}</p></details>
       <div class="toolbar">
         <label>Sectors left out (comma-separated)<input type="text" name="excluded_sectors" value="{{ p.excluded_sectors|join(', ') }}"></label>
         <label>Exchanges left out (comma-separated)<input type="text" name="excluded_exchanges" value="{{ p.excluded_exchanges|join(', ') }}"></label>
@@ -108,8 +118,8 @@
 {% if run %}
   <div class="stats">
     <div class="stat"><div class="label">Captured</div><div class="value">{{ run.row_count }}</div><div class="sub">stocks in the capture</div></div>
-    <div class="stat"><div class="label">Ranked</div><div class="value">{{ ranked|length }}</div><div class="sub">passed every filter</div></div>
-    <div class="stat"><div class="label">Rejected</div><div class="value">{{ rejected|length }}</div><div class="sub">each with its reasons below</div></div>
+    <div class="stat"><div class="label">Ranked</div><div class="value">{{ n_ranked }}</div><div class="sub">passed every filter</div></div>
+    <div class="stat"><div class="label">Rejected</div><div class="value">{{ n_rejected }}</div><div class="sub">each with its reasons below</div></div>
   </div>
 
   {% if changes %}
@@ -150,7 +160,7 @@
     {% if ranked %}
     <div class="toolbar">
       <label for="filter-ranked">Filter<input id="filter-ranked" type="search" data-filter="#ranked" data-count="#count-ranked" placeholder="Name, sector, ticker" autocomplete="off"></label>
-      <span id="count-ranked" class="count" aria-live="polite">{{ ranked|length }} rows</span>
+      <span id="count-ranked" class="count" aria-live="polite">{{ ranked|length }} rows{% if n_ranked > ranked|length %} of {{ n_ranked }}{% endif %}</span>
     </div>
     <div class="table-wrap tall">
       <table id="ranked" class="sortable sticky-first">
@@ -174,13 +184,14 @@
 
   <div class="card">
     <h2 class="card-title">Why stocks were rejected</h2>
+    {% if n_ranked > ranked|length or n_rejected > rejected|length %}<p class="note">The tables show the first {{ display_rows }} rows (the best ranked first); the filter box searches those rows only. A real pagination comes later.</p>{% endif %}
     {% if reasons %}
     <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Stocks</th></tr></thead>
       <tbody>{% for label, n in reasons %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
     <p class="note">A stock can fail several filters, so the counts add up to more than the number of rejected stocks.</p>
     <div class="toolbar">
       <label for="filter-rejected">Filter<input id="filter-rejected" type="search" data-filter="#rejected" data-count="#count-rejected" placeholder="Name, sector or reason" autocomplete="off"></label>
-      <span id="count-rejected" class="count" aria-live="polite">{{ rejected|length }} rows</span>
+      <span id="count-rejected" class="count" aria-live="polite">{{ rejected|length }} rows{% if n_rejected > rejected|length %} of {{ n_rejected }}{% endif %}</span>
     </div>
     <div class="table-wrap tall">
       <table id="rejected" class="sortable">

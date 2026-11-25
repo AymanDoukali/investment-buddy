@@ -9,6 +9,7 @@ from html import escape as html_escape
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import pandas as pd
 import yaml
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -168,7 +169,8 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
     """Everything the Screening page shows: the profile (default, saved, or edited and not saved) applied to the latest capture."""
     ctx = {"page": "screening", "name": name, "edited": edited, "notice": notice, "error": error, "run": None,
            "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture,
-           "tracked": [], "changes": None, "top_n": follow.top_n(), "watched": set()}
+           "tracked": [], "changes": None, "top_n": follow.top_n(), "watched": set(), "regions": list(_cfg.screening.regions),
+           "capture_countries": [], "unknown_countries": [], "n_ranked": 0, "n_rejected": 0, "display_rows": _cfg.screening.display_rows}
     if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
         return ctx
     try:
@@ -187,9 +189,17 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
         if latest:
             run, df = latest
             res = screening.evaluate(df, ctx["p"])
-            rows = res.astype(object).where(res.notna(), None).to_dict("records")
-            ctx.update(run=run, ranked=[r for r in rows if r["status"] == "ranked"], rejected=[r for r in rows if r["status"] == "rejected"],
-                       reasons=screening.reason_counts(res), components=[n for n in ctx["p"].components if f"score_{n}" in res])
+            limit = _cfg.screening.display_rows  # a world ranking has thousands of rows: only the first ones are drawn
+
+            def rows(frame):
+                head = frame.head(limit)
+                return head.astype(object).where(head.notna(), None).to_dict("records")
+
+            ranked, rejected = res[res["status"] == "ranked"], res[res["status"] == "rejected"]
+            seen = df["country"].value_counts() if "country" in df else pd.Series(dtype=int)
+            ctx.update(run=run, ranked=rows(ranked), rejected=rows(rejected), n_ranked=len(ranked), n_rejected=len(rejected), display_rows=limit,
+                       reasons=screening.reason_counts(res), components=[n for n in ctx["p"].components if f"score_{n}" in res],
+                       capture_countries=list(seen.items()), unknown_countries=[c for c in ctx["p"].countries if c not in seen.index])
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         ctx["error"] = ctx["error"] or str(e)
     return ctx
@@ -203,7 +213,7 @@ def screening_page(request: Request, profile: str = screening.DEFAULT):
 @app.post("/screening")
 async def screening_apply(request: Request):
     """Evaluate the edited settings, or save them under a name; the form carries the profile it started from."""
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     base = p = notice = error = None
     name = form.get("profile_name", screening.DEFAULT)
     try:
@@ -225,7 +235,7 @@ async def screening_apply(request: Request):
 @app.post("/screening/track")
 async def screening_track(request: Request):
     """Follow a screen every day, or stop: the choice of which screens the daily capture evaluates."""
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     name, error = form.get("name", ""), None
     try:
         conn = db.connect(migrate=False)
@@ -273,7 +283,7 @@ def watchlist_page(request: Request):
 @app.post("/watchlist/add")
 async def watchlist_add(request: Request):
     """The Watch button of the ranking (htmx): answers with the small tag that replaces the button."""
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
     html = '<span class="tag ok">watching</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">not added</span>'
     return HTMLResponse(html)
@@ -281,14 +291,14 @@ async def watchlist_add(request: Request):
 
 @app.post("/watchlist/manual")
 async def watchlist_manual(request: Request):
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), "manual"))
     return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
 
 
 @app.post("/watchlist/remove")
 async def watchlist_remove(request: Request):
-    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.remove(c, f["isin"]))
     return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
 

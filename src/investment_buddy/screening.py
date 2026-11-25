@@ -63,6 +63,7 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
     wanted = {"market_cap_basic", "earnings_release_date", "sector", p.valuation.field, *(g.field for g in p.gates),
               *(f.field for f in p.flags), *(m.field for c in p.components.values() for m in c.metrics),
               *(b for fields in DERIVED.values() for b in fields)}
+    d["country"] = d["country"] if "country" in d else np.nan  # absent from an old capture: every country unknown
     for col in wanted - {"sector", *DERIVED}:
         d[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan  # a field absent from the capture is missing
     _derived(d)
@@ -72,6 +73,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
         for i in d.index[mask.fillna(False)]:
             reasons[i].append(label if detail is None else f"{label} ({detail[i]})")
 
+    if p.countries:
+        reject(~d["country"].isin(p.countries), "country not included", d["country"].fillna("n/a"))
     reject(d["sector"].isin(p.excluded_sectors), "sector excluded", d["sector"])
     if "exchange" in d:
         reject(d["exchange"].isin(p.excluded_exchanges), "exchange excluded", d["exchange"])
@@ -89,14 +92,18 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
         reject(~OPS[g.op](v, g.value) & v.notna(), f"{g.field} not {g.op} {g.value:g}", v.map("{:.3g}".format))
 
     eligible = pd.Series([not r for r in reasons], index=d.index)
-    sector = d["sector"].fillna("(none)")
+    sector, country = d["sector"].fillna("(none)"), d["country"].fillna("(none)")
 
     def percentile(field: str, higher_is_better: bool) -> pd.Series:
+        """Percentile in the smallest group that has min_peer_group stocks: sector and country (if the profile asks), then sector, then all."""
         s = d[field].where(eligible)
         by_sector = s.groupby(sector)
-        own = by_sector.rank(pct=True, ascending=higher_is_better)
-        whole = s.rank(pct=True, ascending=higher_is_better)
-        return own.where(by_sector.transform("count") >= p.min_peer_group, whole)
+        out = by_sector.rank(pct=True, ascending=higher_is_better).where(
+            by_sector.transform("count") >= p.min_peer_group, s.rank(pct=True, ascending=higher_is_better))
+        if p.peer_scope == "sector_country":
+            by_both = s.groupby([sector, country])
+            out = by_both.rank(pct=True, ascending=higher_is_better).where(by_both.transform("count") >= p.min_peer_group, out)
+        return out
 
     notes: list[list[str]] = [[] for _ in range(len(d))]
     if p.valuation.enabled:
@@ -182,8 +189,12 @@ def profile_from_form(base: config.Profile, form) -> config.Profile:
     data["market_cap_min"] = float(form["market_cap_min"])
     data["max_fundamentals_age_days"] = int(form["max_fundamentals_age_days"])
     data["min_peer_group"] = int(form["min_peer_group"])
-    for key in ("excluded_sectors", "excluded_exchanges"):  # comma-separated in the form
+    data["peer_scope"] = form["peer_scope"]
+    for key in ("countries", "excluded_sectors", "excluded_exchanges"):  # comma-separated in the form
         data[key] = [x.strip() for x in form[key].split(",") if x.strip()]
+    region = form.get("region", "")  # a region shortcut adds its countries to the list
+    if region:
+        data["countries"] += [c for c in config.get().screening.regions[region] if c not in data["countries"]]
     for i, g in enumerate(data["gates"]):
         g.update(enabled=f"gate_{i}_on" in form, value=float(form[f"gate_{i}_value"]), on_missing=form[f"gate_{i}_missing"])
     for name, c in data["components"].items():

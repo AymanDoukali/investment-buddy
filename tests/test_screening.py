@@ -10,7 +10,7 @@ NOW = datetime(2026, 11, 25, tzinfo=timezone.utc)
 
 def stock(ticker, quality=1.0, **over):
     """A healthy stock; `quality` scales the metrics that are ranked (higher = better), `over` replaces any field."""
-    row = {"ticker": ticker, "name": ticker, "sector": "Tech", "industry": "x", "isin": "US0", "exchange": "NYSE", "close": 10,
+    row = {"ticker": ticker, "name": ticker, "sector": "Tech", "country": "United States", "industry": "x", "isin": "US0", "exchange": "NYSE", "close": 10,
            "market_cap_basic": 5e9, "earnings_release_date": NOW.timestamp() - 30 * 86400,
            "gross_profit_ttm": 40 * quality, "total_assets_fq": 100, "net_income_ttm": 10, "cash_f_operating_activities_ttm": 10 + quality,
            "operating_margin_ttm": 10 * quality, "free_cash_flow_margin_ttm": 5, "return_on_invested_capital_fq": 10 * quality,
@@ -52,7 +52,8 @@ def test_valuation_cap_rejects_the_most_expensive_of_the_sector():
 def test_form_round_trip_and_saved_profiles(tmp_path):
     base = screening.default_profile()
     form = {"market_cap_min": "2e9", "max_fundamentals_age_days": "90", "min_peer_group": "10", "valuation_percentile": "70",
-            "valuation_on": "on", "excluded_sectors": "Finance, Utilities", "excluded_exchanges": ""}
+            "valuation_on": "on", "excluded_sectors": "Finance, Utilities", "excluded_exchanges": "",
+            "countries": "France", "region": "North America", "peer_scope": "sector"}
     form |= {f"gate_{i}_value": str(g.value) for i, g in enumerate(base.gates)} | {f"gate_{i}_on": "on" for i in range(len(base.gates))}
     form |= {f"gate_{i}_missing": g.on_missing for i, g in enumerate(base.gates)}
     form |= {f"flag_{i}_value": str(f.value) for i, f in enumerate(base.flags)}
@@ -63,6 +64,7 @@ def test_form_round_trip_and_saved_profiles(tmp_path):
             form[f"metric_{name}_{j}_on"] = "on"
     edited = screening.profile_from_form(base, form)
     assert edited.excluded_sectors == ["Finance", "Utilities"] and edited.excluded_exchanges == []
+    assert edited.countries == ["France", "United States", "Canada"] and edited.peer_scope == "sector"  # a region adds its countries to the typed ones
     assert edited.market_cap_min == 2e9 and edited.valuation.max_percentile == 0.7 and edited.components["growth"].weight == 2
     conn = db.connect(tmp_path / "t.db")
     screening.save_profile(conn, "strict", edited)
@@ -109,3 +111,24 @@ def screening_momentum(year, month):
         d[c] = 1.0
     screening._derived(d)
     return d.loc[0, "momentum_12_1"]
+
+
+def test_countries_filter_and_percentiles_inside_the_sector_of_the_same_country():
+    jp = [stock(f"JP{i}", 1 + i / 10, country="Japan") for i in range(3)]
+    us = [stock(f"US{i}", 1 + i / 10) for i in range(3)]
+    world = pd.DataFrame(jp + us)
+    base = profile()
+    only_japan = base.model_copy(update={"countries": ["Japan"]})
+    r = screening.evaluate(world, only_japan, NOW).set_index("ticker")
+    assert (r.loc[[f"JP{i}" for i in range(3)], "status"] == "ranked").all() and "country not included" in r.loc["US0", "reasons"]
+    # same sector, two countries: ranked together the best of each country share the top, ranked by country each country has its own 0..1 scale
+    everywhere = base.model_copy(update={"countries": [], "peer_scope": "sector", "min_peer_group": 3})
+    together = screening.evaluate(world, everywhere, NOW).set_index("ticker")
+    apart = screening.evaluate(world, everywhere.model_copy(update={"peer_scope": "sector_country"}), NOW).set_index("ticker")
+    assert together.loc["JP2", "score"] < 1.0 and apart.loc["JP2", "score"] == apart.loc["US2", "score"]  # best of its country, whichever the country
+
+
+def test_the_capture_asks_the_global_address_for_the_whole_world():
+    from investment_buddy import screener
+    q = screener._query(config.get().screening.capture)
+    assert q.url.endswith("/global/scan") and q.query["markets"] == []

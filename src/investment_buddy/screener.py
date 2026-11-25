@@ -20,7 +20,8 @@ def _query(cap: config.Capture) -> Query:
     conditions = [Column("market_cap_basic") >= cap.market_cap_min, Column("typespecs").has([cap.typespec])]
     if cap.primary_listing_only:
         conditions.append(Column("is_primary") == True)  # noqa: E712 (the library builds a filter from the operator)
-    return Query().select(*cap.fields).set_markets(cap.market).where(*conditions).limit(cap.row_limit)
+    # set_markets() with no argument: the global address, one request for the whole world, amounts in US dollars
+    return Query().select(*cap.fields).set_markets().where(*conditions).limit(cap.row_limit)
 
 
 def capture(conn: sqlite3.Connection) -> dict:
@@ -30,7 +31,7 @@ def capture(conn: sqlite3.Connection) -> dict:
     total, df = _query(cap).get_scanner_data()
     if total > len(df):
         raise ValueError(f"TradingView reports {total} stocks but sent {len(df)}: raise screening.capture.row_limit")
-    query = {"market": cap.market, "typespec": cap.typespec, "primary_listing_only": cap.primary_listing_only,
+    query = {"scope": "world, global address", "typespec": cap.typespec, "primary_listing_only": cap.primary_listing_only,
              "market_cap_min": cap.market_cap_min, "fields": cap.fields}
     return store(conn, df, query, at)
 

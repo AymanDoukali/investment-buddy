@@ -172,11 +172,12 @@ web:
 screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scanner through tradingview-screener (unofficial endpoint)
   source: tradingview-screener
   capture: # one request; what is stored with each run. Not part of a saved profile
-    market: america # a market is where a stock trades; the unit of every amount is the one TradingView gives (no conversion at this stage)
+    # The whole world in ONE request on TradingView's global address (docs/decisions.md, 2026-11-25): amounts are in US dollars there,
+    # one unit for every country. A market-specific address is never used (its unit is not established). A profile picks the countries.
     typespec: common # ordinary shares only
     primary_listing_only: true # drops the secondary listings of the same company
-    market_cap_min: 300000000 # capture floor: a profile can ask for more, never for less than what was captured
-    row_limit: 5000 # a capture that is truncated (more rows reported than received) is refused
+    market_cap_min: 300000000 # US dollars; capture floor: a profile can ask for more, never for less than what was captured
+    row_limit: 60000 # a capture that is truncated (more rows reported than received) is refused; the whole world has 47362 stocks with a market cap (a page of that size came in 4.4 s)
     fields:
       [name, description, exchange, currency, country, sector, industry, isin, type, close, volume,
        average_volume_30d_calc, market_cap_basic, change, Perf.W, Perf.YTD, Perf.5Y, fundamental_currency_code, earnings_release_date,
@@ -189,12 +190,19 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
        price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm,
        dividends_yield_current, buyback_yield, Perf.1M, Perf.3M, Perf.6M, Perf.Y, price_52_week_high,
        price_52_week_low, RSI, SMA50, SMA200]
+  display_rows: 300 # rows shown in each table of the Screening page (a world ranking has thousands); a real pagination comes later
+  regions: # shortcuts of the profile form: a region fills the list of countries (names as TradingView writes the domicile; one that is not in the capture is reported)
+    North America: [United States, Canada]
+    Europe: [United Kingdom, Germany, France, Italy, Spain, Netherlands, Switzerland, Sweden, Norway, Denmark, Finland, Belgium, Austria, Ireland, Portugal, Poland, Greece, Luxembourg]
+    Asia-Pacific: [Japan, Australia, New Zealand, Hong Kong, Singapore, South Korea, Taiwan]
   follow: # the screens followed every day (chosen in the UI): what enters and leaves them, how their best stocks did afterwards
     top_n: 20 # owner's choice (2026-11-25)
   profile: # the default quality/growth profile; the UI can edit these values and save the result under a name
     market_cap_min: 1000000000 # owner delegated the choice (2026-11-25); the literature ties many anomalies to microcaps
     max_fundamentals_age_days: 120 # owner's choice: age of the last results, from earnings_release_date
-    min_peer_group: 15 # a sector with fewer eligible stocks is ranked against all of them
+    min_peer_group: 15 # a group with fewer eligible stocks is ranked against the next larger one (sector and country, then sector, then all)
+    countries: [United States] # domicile; empty = the whole world. Kept to the United States so that the profile ranks what it ranked before the world capture
+    peer_scope: sector_country # percentile inside the sector of the same country (a P/E of 15 does not mean the same in Tokyo and in New York); "sector" = all countries together
     excluded_sectors: [Finance] # first capture (2026-11-25): 258 of 977 ranked stocks were financials, for which ROIC, margins and debt/equity do not mean the same thing (EV/EBIT is undefined); the usual practice of the factor literature is to leave them out
     excluded_exchanges: [OTC] # over-the-counter listings are flagged primary by TradingView; thin reporting and liquidity (assistant's choice, editable)
     gates: # absolute safety gates; on_missing: reject (a missing value rejects) or ignore (the gate is skipped)
@@ -236,6 +244,8 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       market_cap_min: 1000000000
       max_fundamentals_age_days: 120
       min_peer_group: 15
+      countries: [United States]
+      peer_scope: sector_country
       excluded_sectors: [Finance]
       excluded_exchanges: [OTC]
       gates:
@@ -265,6 +275,8 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       market_cap_min: 1000000000
       max_fundamentals_age_days: 0
       min_peer_group: 15
+      countries: [United States]
+      peer_scope: sector_country
       excluded_sectors: [Finance]
       excluded_exchanges: [OTC]
       gates: []
@@ -284,6 +296,8 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       market_cap_min: 1000000000
       max_fundamentals_age_days: 120
       min_peer_group: 15
+      countries: [United States]
+      peer_scope: sector_country
       excluded_sectors: [Finance]
       excluded_exchanges: [OTC]
       gates:
