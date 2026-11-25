@@ -262,9 +262,15 @@ class EtfFilters(BaseModel):
     equity_asset_class: str  # TradingView's code of the equity group (read off the names of the funds, 2026-11-25: an inference)
 
 
+class EtfScore(BaseModel):
+    fee_weight: float = Field(ge=0)  # weight of the fee percentile (the cheapest is best)
+    aum_weight: float = Field(ge=0)  # weight of the size percentile (the largest is best)
+
+
 class Etf(BaseModel):
     capture: EtfCapture
     filters: EtfFilters
+    score: EtfScore
 
 
 class Gate(BaseModel):

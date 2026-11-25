@@ -2,7 +2,7 @@
 
 One row per ETF of IG's catalogue. The join key is the code and a compatible name, looked for among every listing of every fund
 (a fund is listed on 1 to 13 exchanges and IG's code is the symbol of one of them). An ETF with no match is kept in the table,
-rejected as "not found on TradingView", never dropped. No score yet: the kept ETFs are listed by size (A2 adds the ranking)."""
+rejected as "not found on TradingView", never dropped. The score of the kept ETFs (fees and size) is computed among the rows shown (`add_score`)."""
 
 import json
 import sqlite3
@@ -54,6 +54,20 @@ def evaluate(items: list, tv: pd.DataFrame) -> pd.DataFrame:
     d["status"] = np.where(d["reasons"] == "", "kept", "rejected")
     kept = d[d["status"] == "kept"].sort_values("aum", ascending=False, kind="stable")
     return pd.concat([kept, d[d["status"] == "rejected"]], ignore_index=True)
+
+
+def add_score(frame: pd.DataFrame) -> pd.DataFrame:
+    """`score` (0 to 1) and `rank` of each ETF among the rows of `frame`: the weighted mean of two percentiles, fees (the cheapest is best)
+    and net assets (the largest is best). Relative to these rows only: with a filter on "S&P 500" the funds are ranked among themselves.
+    It measures the cost and the size of the fund, never its exposure or its tracking. One row has nothing to be compared with: no score."""
+    w = _cfg.score
+    d = frame.copy()
+    if len(d) < 2 or w.fee_weight + w.aum_weight == 0:
+        d["score"] = d["rank"] = np.nan
+        return d
+    d["score"] = (w.fee_weight * d["expense_ratio"].rank(pct=True, ascending=False) + w.aum_weight * d["aum"].rank(pct=True)) / (w.fee_weight + w.aum_weight)
+    d["rank"] = d["score"].rank(ascending=False, method="min")
+    return d
 
 
 def latest(conn: sqlite3.Connection) -> dict | None:

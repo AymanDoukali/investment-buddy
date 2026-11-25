@@ -2,7 +2,7 @@
 {% block title %}ETFs · {% endblock %}
 {% block content %}
 <h1>ETFs</h1>
-<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request. No score yet: the kept ETFs are listed by size.</p>
+<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request.</p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 
 <div class="card">
@@ -30,7 +30,7 @@
   <div class="card">
     <h2 class="card-title">Kept ETFs</h2>
     <p class="note">{{ _("Filters: equity funds, net assets of at least {aum} million dollars, fees of at most {fee} % a year.", aum="{:,.0f}".format(filters.aum_min / 1e6), fee=filters.fee_max) }}</p>
-    <p class="note">Listed by net assets, the largest first. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).</p>
+    <p class="note">The score compares the rows shown, so typing a name in the filter box (for example S&P 500) ranks those funds among themselves. It measures cost and size, not what the fund invests in nor how closely it follows its index. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).</p>
     {% if n_kept %}
     {% set which = "kept" %}{% set t = tables.kept %}{% include "_etf_paged.html" %}
     {% else %}<p class="empty">No ETF passed every filter.</p>{% endif %}

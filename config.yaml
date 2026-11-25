@@ -213,6 +213,9 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       aum_min: 100000000 # US dollars
       fee_max: 0.50 # percent a year
       equity_asset_class: c05f85d35d1cd0be6ebb2af4be16e06a # the group of 4,911 of the 8,000 European listings (inferred from the fund names, not documented by TradingView)
+    score: # increment A2 (owner's choice, 2026-11-25): fees and size only, compared among the rows shown; the performances are displayed, never scored
+      fee_weight: 0.5
+      aum_weight: 0.5
   regions: # shortcuts of the profile form: a region fills the list of countries (names as TradingView writes the domicile; one that is not in the capture is reported)
     North America: [United States, Canada]
     Europe: [United Kingdom, Germany, France, Italy, Spain, Netherlands, Switzerland, Sweden, Norway, Denmark, Finland, Belgium, Austria, Ireland, Portugal, Poland, Greece, Luxembourg]

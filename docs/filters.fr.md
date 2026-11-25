@@ -339,3 +339,7 @@ Exemple : « Capitalisation » pour un fonds qui réinvestit ses dividendes.
 ### `etf_countries` — Premier pays (IG)
 Le premier des pays qu'IG liste pour le fonds (10 au plus, sans pondération). L'ordre ressemble à un classement par poids (la plupart des fonds S&P 500 commencent par les États-Unis) mais IG ne le dit pas, et ce n'est pas une mesure d'exposition. Survole la cellule pour voir toute la liste.
 Exemple : un fonds monde commence par les États-Unis.
+
+### `etf_score` — Score et rang
+Compare les ETFs affichés : par défaut la moitié du score est le percentile des frais (le moins cher est le meilleur) et l'autre moitié le percentile de l'encours (le plus gros est le meilleur) ; les poids sont dans config.yaml. Le score est recalculé sur les lignes que la zone de filtre laisse : taper `S&P 500` classe les fonds S&P 500 entre eux. Il mesure le coût et la taille du fonds, pas ce dans quoi il investit, ni la fidélité avec laquelle il suit son indice. Avec une seule ligne il n'y a rien à comparer.
+Exemple : parmi les fonds S&P 500, le moins cher et le plus gros a un score proche de 100.

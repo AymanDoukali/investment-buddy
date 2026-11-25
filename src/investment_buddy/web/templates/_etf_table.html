@@ -8,10 +8,10 @@
 <div class="table-wrap">
   {% if which == "kept" %}
   <table class="sticky-first">
-    <thead><tr>{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("exchange", "Exchange") }}{{ th("currency", "Currency") }}{{ th("aum", "AUM (M$)", "etf_aum") }}{{ th("expense_ratio", "Fees %", "etf_fee") }}{{ th("dividend", "Dividends", "etf_dividend") }}{{ th("first_country", "First country (IG)", "etf_countries") }}
+    <thead><tr>{{ th("rank", "Rank", "etf_score") }}{{ th("score", "Score", "etf_score") }}{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("exchange", "Exchange") }}{{ th("currency", "Currency") }}{{ th("aum", "AUM (M$)", "etf_aum") }}{{ th("expense_ratio", "Fees %", "etf_fee") }}{{ th("dividend", "Dividends", "etf_dividend") }}{{ th("first_country", "First country (IG)", "etf_countries") }}
       {{ th("Perf.1M", "1M %") }}{{ th("Perf.YTD", "YTD %") }}{{ th("Perf.Y", "1Y %") }}{{ th("Perf.3Y", "3Y %") }}{{ th("Perf.5Y", "5Y %") }}{{ th("Volatility.M", "Volatility %") }}</tr></thead>
     <tbody>{% for r in t.rows %}
-      <tr><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.exchange or "n/a" }}</td><td>{{ r.currency or "n/a" }}</td>
+      <tr><td>{{ num(r["rank"], "%.0f") }}</td><td><strong>{{ num(r.score * 100 if r.score is not none else none, "%.0f") }}</strong></td><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.exchange or "n/a" }}</td><td>{{ r.currency or "n/a" }}</td>
         <td>{{ num(r.aum / 1e6 if r.aum is not none else none, "%.0f") }}</td><td>{{ num(r.expense_ratio, "%.2f") }}</td><td>{{ _(r.dividend) if r.dividend else "n/a" }}</td>
         <td title="{{ r.countries }}">{{ r.first_country or "n/a" }}</td>
         {% for k in ("Perf.1M", "Perf.YTD", "Perf.Y", "Perf.3Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r["Volatility.M"]) }}</td></tr>

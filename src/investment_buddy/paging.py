@@ -4,9 +4,9 @@ import pandas as pd
 
 
 def page_of(frame: pd.DataFrame, size: int, *, q: str = "", search: tuple[str, ...] = (), sort: str = "", ascending: bool = True,
-            page: int = 0) -> dict:
+            page: int = 0, prepare=None) -> dict:
     """The rows of one page of `frame`, with what the pager needs. `search` lists the columns the text is looked for in
-    (case-insensitive, any of them); `sort` must be a column of the frame (anything else is ignored); missing values go last."""
+    (case-insensitive, any of them); `prepare(frame)` runs on the rows that the search leaves, before the sort (a score relative to them); `sort` must be a column of the frame (anything else is ignored); missing values go last."""
     total = len(frame)
     q = q.strip()
     if q:
@@ -15,6 +15,8 @@ def page_of(frame: pd.DataFrame, size: int, *, q: str = "", search: tuple[str, .
             if c in frame:
                 hit |= frame[c].fillna("").astype(str).str.contains(q, case=False, regex=False)
         frame = frame[hit]
+    if prepare:
+        frame = prepare(frame)
     if sort in frame.columns:
         key = frame[sort]
         key = key.astype(float) if sort == "in_ig" else key.map(lambda v: v.lower() if isinstance(v, str) else v)  # bool or None: numbers

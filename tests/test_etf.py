@@ -2,7 +2,7 @@ import pandas as pd
 from test_ig_catalog import item
 from test_screening import stock
 
-from investment_buddy import config, db, etf, ig_catalog, screener, screening
+from investment_buddy import config, db, etf, ig_catalog, paging, screener, screening
 from investment_buddy.web import explain
 
 EQUITY = config.get().screening.etf.filters.equity_asset_class
@@ -57,3 +57,13 @@ def test_the_migration_to_v13_marks_the_old_captures_as_stock(tmp_path):
     conn.close()
     conn = db.connect(path)  # migrates 12 -> 13
     assert [r[0] for r in conn.execute("SELECT universe FROM screener_run")] == ["stock"] and conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_the_score_compares_the_rows_that_the_search_leaves():
+    d = pd.DataFrame({"name": ["SP cheap big", "SP dear small", "SP mid", "World cheapest biggest"], "code": list("abcd"), "isin": list("wxyz"),
+                      "first_country": ["US"] * 4, "expense_ratio": [0.10, 0.40, 0.20, 0.03], "aum": [5e9, 2e8, 1e9, 9e10]})
+    everyone = etf.add_score(d).set_index("code")
+    assert everyone.loc["d", "rank"] == 1 and everyone.loc["b", "rank"] == 4  # compared with all the rows
+    sp = paging.page_of(d, 10, q="SP", search=("name",), prepare=etf.add_score, sort="rank")
+    assert [r["code"] for r in sp["rows"]] == ["a", "c", "b"] and sp["rows"][0]["score"] == 1.0 and sp["rows"][2]["score"] < 0.5  # recomputed among the 3 funds
+    assert etf.add_score(d.head(1))["score"].isna().all()  # one row has nothing to be compared with

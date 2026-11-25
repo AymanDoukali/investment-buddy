@@ -5,8 +5,8 @@
 # [js]      texts of the chart scripts (window.tr).
 
 [pages]
-The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request. No score yet: the kept ETFs are listed by size.
-	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, avec une seule requête. Pas encore de score : les ETFs retenus sont classés par taille.
+The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request.
+	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés et notés sur les frais et la taille. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, avec une seule requête.
 Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.
 	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} cotations · {{ run.source }} {{ run.library_version }}.
 No ETF capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.
@@ -27,8 +27,8 @@ Kept
 	Retenus
 Kept ETFs
 	ETFs retenus
-Listed by net assets, the largest first. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).
-	Classés par encours, le plus grand d'abord. Le pays affiché est le premier de la liste d'IG (IG donne jusqu'à 10 pays, sans pondération : survole la cellule pour les voir).
+The score compares the rows shown, so typing a name in the filter box (for example S&P 500) ranks those funds among themselves. It measures cost and size, not what the fund invests in nor how closely it follows its index. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).
+	Le score compare les lignes affichées : taper un nom dans la zone de filtre (par exemple S&P 500) classe ces fonds entre eux. Il mesure le coût et la taille, pas ce dans quoi le fonds investit ni la fidélité avec laquelle il suit son indice. Le pays affiché est le premier de la liste d'IG (IG donne jusqu'à 10 pays, sans pondération : survole la cellule pour les voir).
 No ETF passed every filter.
 	Aucun ETF n'a passé tous les filtres.
 Why ETFs were rejected

@@ -338,3 +338,7 @@ Example: "Accumulating" for a fund that reinvests its dividends.
 ### `etf_countries` — First country (IG)
 The first of the countries IG lists for the fund (at most 10, without weights). The order looks like a ranking by weight (most S&P 500 funds start with the United States) but IG does not say so, and it is not an exposure figure. Hover the cell to see the whole list.
 Example: a world fund starts with the United States.
+
+### `etf_score` — Score and rank
+Compares the ETFs that are shown: by default half of the score is the fee percentile (the cheapest is best) and half is the size percentile (the largest is best); the weights are in config.yaml. The score is recalculated on the rows that the Filter box leaves, so typing `S&P 500` ranks the S&P 500 funds among themselves. It measures the cost and the size of the fund, not what it invests in, and not how closely it follows its index. With a single row there is nothing to compare.
+Example: among the S&P 500 funds, the cheapest and largest one gets a score close to 100.

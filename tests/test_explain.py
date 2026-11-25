@@ -7,7 +7,7 @@ from investment_buddy.web import explain
 # the keys the Screening page asks for by name (the others come from the profiles of config.yaml)
 PAGE_KEYS = ["countries", "region", "excluded_sectors", "excluded_exchanges", "market_cap_min", "max_fundamentals_age_days", "gates",
              "on_missing", "min_peer_group", "peer_scope", "components", "weight", "higher_is_better", "valuation_cap", "flags", "score",
-             "rank", "watch", "results_age", "market_cap_basic", "capture", "in_ig", "only_in_ig", "ttm", "etf_match", "etf_asset_class", "etf_aum", "etf_fee", "etf_dividend", "etf_countries", *screening.PERF_COLUMNS]
+             "rank", "watch", "results_age", "market_cap_basic", "capture", "in_ig", "only_in_ig", "ttm", "etf_match", "etf_asset_class", "etf_aum", "etf_fee", "etf_dividend", "etf_countries", "etf_score", *screening.PERF_COLUMNS]
 
 
 def test_both_languages_have_the_same_keys_and_every_entry_is_complete():

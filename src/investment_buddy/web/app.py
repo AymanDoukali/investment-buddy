@@ -304,7 +304,9 @@ _ETF_SEARCH = {"kept": ("code", "name", "isin", "first_country"), "rejected": ("
 
 
 def _etf_table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascending: bool = True, page: int = 0) -> dict:
-    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_ETF_SEARCH[which], sort=sort, ascending=ascending, page=page)
+    kept = which == "kept"  # the kept ETFs are scored among the rows the search leaves, and start in the order of that score
+    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_ETF_SEARCH[which], sort=sort or ("rank" if kept else ""),
+                          ascending=ascending, page=page, prepare=etf.add_score if kept else None)
 
 
 def _etf_view(error: str | None = None) -> dict:
