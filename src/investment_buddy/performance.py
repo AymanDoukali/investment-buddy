@@ -77,8 +77,8 @@ def _shadow(conn: sqlite3.Connection, instrument_id: str, flows: list[tuple[date
     """The same credits on the same dates, put into a reference ETF: each credit buys at the mean of the open and the
     close of the first trading day on or after it, paying the cost rate of config.yaml. It is valued at the close of the
     latest stored bar (days without a bar keep the last close, nothing is interpolated). None if no bar is stored."""
-    bars = conn.execute("SELECT bar_date, open, close FROM benchmark_bar WHERE instrument_id = ? ORDER BY bar_date", (instrument_id,)).fetchall()
-    fetch = conn.execute("SELECT symbol FROM benchmark_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1", (instrument_id,)).fetchone()
+    bars = conn.execute("SELECT bar_date, open, close FROM price_bar WHERE instrument_id = ? ORDER BY bar_date", (instrument_id,)).fetchall()
+    fetch = conn.execute("SELECT symbol FROM price_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1", (instrument_id,)).fetchone()
     if not bars:
         return None
     days = [date.fromisoformat(b["bar_date"]) for b in bars]
@@ -155,7 +155,9 @@ def performance_data(conn: sqlite3.Connection, tz=None) -> dict:
     dividends = Decimal(conn.execute("SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) FROM ledger_entry WHERE category = ?",
                                      (config.get().ledger.dividend_category,)).fetchone()[0]).quantize(Decimal("0.01"))
     # The comparison is made on one date: the reference prices stop at the last closed day, so the portfolio is read at that date too.
-    last_bar = conn.execute("SELECT MIN(m) FROM (SELECT MAX(bar_date) AS m FROM benchmark_bar GROUP BY instrument_id)").fetchone()[0]
+    ids = list(config.get().benchmark.instrument_ids)  # only the reference ETFs: other instruments (watchlist) must not move the comparison date
+    last_bar = conn.execute(f"SELECT MIN(m) FROM (SELECT MAX(bar_date) AS m FROM price_bar WHERE instrument_id IN ({','.join('?' * len(ids))}) "
+                            "GROUP BY instrument_id)", ids).fetchone()[0]
     ref_series = [(d, v) for d, v in series if d <= date.fromisoformat(last_bar)] if last_bar else series
     ref_series = ref_series or series
     ref_end, ref_value = ref_series[-1]

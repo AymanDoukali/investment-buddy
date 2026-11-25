@@ -156,12 +156,13 @@
       <table id="ranked" class="sortable sticky-first">
         <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th><th>Score</th>
           {% for n in components %}<th>{{ n.replace("_", " ").capitalize() }}</th>{% endfor %}
-          <th>ROIC %</th><th>Op. margin %</th><th>{{ p.valuation.field }}</th><th>Market cap (B)</th><th>Day %</th><th>Week %</th><th>1M %</th><th>3M %</th><th>6M %</th><th>YTD %</th><th>1Y %</th><th>5Y %</th><th>Results age (days)</th><th>Warnings</th></tr></thead>
+          <th>ROIC %</th><th>Op. margin %</th><th>{{ p.valuation.field }}</th><th>Market cap (B)</th><th>Day %</th><th>Week %</th><th>1M %</th><th>3M %</th><th>6M %</th><th>YTD %</th><th>1Y %</th><th>5Y %</th><th>Results age (days)</th><th>Warnings</th><th>Watch</th></tr></thead>
         <tbody>{% for r in ranked %}
           <tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ "%.0f"|format(r["rank"]) }}</td><td><strong>{{ pct(r.score) }}</strong></td>
             {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
             <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
-            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td></tr>
+            <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td>
+            <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button class="secondary" hx-post="/watchlist/add" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
         {% endfor %}</tbody>
       </table>
     </div>

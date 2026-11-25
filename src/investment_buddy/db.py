@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -162,6 +162,32 @@ CREATE TABLE IF NOT EXISTS screen_tracking (
 """
 
 
+# v10: the daily bars are not only the reference ETFs' (the instruments of the watchlist will have theirs): the tables are
+# renamed price_fetch / price_bar. The watchlist is the owner's list in this application, keyed by ISIN (a ticker is not
+# unique); `ig_instrument_id` is the IG instrument, empty until it is given by hand (or, later, resolved by a search).
+WATCHLIST_SCHEMA = """
+CREATE TABLE IF NOT EXISTS watchlist_item (
+  isin TEXT PRIMARY KEY,
+  ticker TEXT,
+  name TEXT,
+  source TEXT NOT NULL,
+  added_at_utc TEXT NOT NULL,
+  ig_instrument_id TEXT
+);
+"""
+
+
+def _migrate_9_to_10(conn: sqlite3.Connection) -> None:
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    for old, new in (("benchmark_fetch", "price_fetch"), ("benchmark_bar", "price_bar")):
+        if old in tables and new not in tables:  # a database built from the current schema already has the new names
+            conn.execute(f"ALTER TABLE {old} RENAME TO {new}")
+    conn.executescript(WATCHLIST_SCHEMA)
+
+
+PRICE_SCHEMA = BENCHMARK_SCHEMA.replace("benchmark_", "price_")  # a new database gets the new names at once
+
+
 def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
     conn.executescript(HISTORY_SCHEMA)
     columns = [r[1] for r in conn.execute("PRAGMA table_info(position)")]
@@ -170,7 +196,7 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -206,7 +232,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + BENCHMARK_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

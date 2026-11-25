@@ -5,17 +5,18 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from decimal import Decimal
+from html import escape as html_escape
 from pathlib import Path
 from urllib.parse import parse_qs
 
 import yaml
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening
+from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 app = FastAPI()
@@ -167,7 +168,7 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
     """Everything the Screening page shows: the profile (default, saved, or edited and not saved) applied to the latest capture."""
     ctx = {"page": "screening", "name": name, "edited": edited, "notice": notice, "error": error, "run": None,
            "profiles": [screening.DEFAULT], "p": p or screening.default_profile(), "capture": _cfg.screening.capture,
-           "tracked": [], "changes": None, "top_n": follow.top_n()}
+           "tracked": [], "changes": None, "top_n": follow.top_n(), "watched": set()}
     if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
         return ctx
     try:
@@ -175,6 +176,7 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
         try:
             ctx["profiles"] = screening.list_profiles(conn)
             ctx["tracked"] = screening.tracked(conn)
+            ctx["watched"] = watchlist.isins(conn)
             if name in ctx["tracked"]:
                 ctx["changes"] = follow.changes(conn, name)
             if p is None:
@@ -234,6 +236,68 @@ async def screening_track(request: Request):
     except (ValueError, RuntimeError, sqlite3.Error) as e:
         error = str(e)
     return templates.TemplateResponse(request, "screening.html", _screening_view(name if not error else screening.DEFAULT, error=error))
+
+
+def _watchlist_page(request: Request, error: str | None = None):
+    data = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = watchlist.view(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = error or str(e)
+    return templates.TemplateResponse(request, "watchlist.html", {"page": "watchlist", "data": data, "error": error})
+
+
+def _watchlist_change(request: Request, form: dict, action) -> str | None:
+    """Run one change of the watchlist; returns an error text, or None."""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            action(conn, form)
+        finally:
+            conn.close()
+    except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:
+        return str(e)
+    return None
+
+
+@app.get("/watchlist")
+def watchlist_page(request: Request):
+    return _watchlist_page(request)
+
+
+@app.post("/watchlist/add")
+async def watchlist_add(request: Request):
+    """The Watch button of the ranking (htmx): answers with the small tag that replaces the button."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
+    html = '<span class="tag ok">watching</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">not added</span>'
+    return HTMLResponse(html)
+
+
+@app.post("/watchlist/manual")
+async def watchlist_manual(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), "manual", f.get("ig_instrument_id")))
+    return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
+
+
+@app.post("/watchlist/ig-id")
+async def watchlist_ig_id(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    error = _watchlist_change(request, form, lambda c, f: watchlist.set_ig_id(c, f["isin"], f.get("ig_instrument_id", "")))
+    return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
+
+
+@app.post("/watchlist/remove")
+async def watchlist_remove(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode()).items()}
+    error = _watchlist_change(request, form, lambda c, f: watchlist.remove(c, f["isin"]))
+    return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
 
 
 @app.get("/follow")

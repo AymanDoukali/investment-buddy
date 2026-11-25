@@ -90,7 +90,7 @@ def import_frames(conn: sqlite3.Connection) -> dict:
             line = json.loads(raw)
             by_instrument.setdefault(line["instrument_id"], []).append(line)
         for instrument_id, lines in by_instrument.items():
-            if conn.execute("SELECT 1 FROM benchmark_fetch WHERE instrument_id = ? AND source_file = ?", (instrument_id, path.name)).fetchone():
+            if conn.execute("SELECT 1 FROM price_fetch WHERE instrument_id = ? AND source_file = ?", (instrument_id, path.name)).fetchone():
                 continue
             parsed = parse_frames(lines)
             problems += parsed["problems"]
@@ -103,15 +103,15 @@ def import_frames(conn: sqlite3.Connection) -> dict:
             dates = [datetime.fromtimestamp(e, timezone.utc).date().isoformat() for e, _ in closed]
             with conn:
                 fetch_id = conn.execute(
-                    "INSERT INTO benchmark_fetch (instrument_id, symbol, captured_at_utc, bar_count, first_bar_date, last_bar_date, "
+                    "INSERT INTO price_fetch (instrument_id, symbol, captured_at_utc, bar_count, first_bar_date, last_bar_date, "
                     "source_file, source_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (instrument_id, parsed["symbol"], captured, len(closed), dates[0], dates[-1], path.name, digest)).lastrowid
                 for (e, v), day in zip(closed, dates):
                     row = [_price(x, parsed["decimals"]) for x in v[:4]] + [format(Decimal(repr(v[4])).normalize(), "f")]
-                    old = conn.execute("SELECT open, high, low, close FROM benchmark_bar WHERE instrument_id = ? AND bar_date = ?",
+                    old = conn.execute("SELECT open, high, low, close FROM price_bar WHERE instrument_id = ? AND bar_date = ?",
                                        (instrument_id, day)).fetchone()
                     if old is None:
-                        conn.execute("INSERT INTO benchmark_bar VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (instrument_id, day, *row, fetch_id))
+                        conn.execute("INSERT INTO price_bar VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (instrument_id, day, *row, fetch_id))
                         bars_new += 1
                     elif list(old) != row[:4]:
                         problems.append(f"{parsed['symbol']} {day}: the bar differs from the stored one, the stored one is kept")
@@ -121,5 +121,5 @@ def import_frames(conn: sqlite3.Connection) -> dict:
 
 def fetched_today(conn: sqlite3.Connection, instrument_id: str) -> bool:
     """True if a fetch of this instrument was captured today (machine's local date): the once-a-day rule."""
-    row = conn.execute("SELECT MAX(captured_at_utc) FROM benchmark_fetch WHERE instrument_id = ?", (instrument_id,)).fetchone()
+    row = conn.execute("SELECT MAX(captured_at_utc) FROM price_fetch WHERE instrument_id = ?", (instrument_id,)).fetchone()
     return bool(row[0]) and datetime.fromisoformat(row[0]).astimezone().date() == date.today()

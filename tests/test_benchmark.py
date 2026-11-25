@@ -36,4 +36,4 @@ def test_import_stores_closed_days_once(tmp_path, monkeypatch):
     conn = db.connect(tmp_path / "t.db")
     assert benchmark.import_frames(conn)["bars_new"] == 15
     assert benchmark.import_frames(conn) == {"fetches_new": 0, "bars_new": 0, "problems": []}  # same file: nothing again
-    assert conn.execute("SELECT COUNT(*) FROM benchmark_bar").fetchone()[0] == 15
+    assert conn.execute("SELECT COUNT(*) FROM price_bar").fetchone()[0] == 15

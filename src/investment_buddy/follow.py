@@ -23,6 +23,11 @@ def _evals(conn: sqlite3.Connection, name: str) -> list[sqlite3.Row]:
         "WHERE e.name = ? ORDER BY r.captured_at_utc DESC, e.eval_id DESC", (name,)).fetchall()
 
 
+def latest_eval(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
+    evals = _evals(conn, name)
+    return evals[0] if evals else None
+
+
 def _members(conn: sqlite3.Connection, eval_id: int) -> dict[str, tuple[int, float]]:
     return {r["ticker"]: (r["rank"], r["score"])
             for r in conn.execute("SELECT ticker, rank, score FROM screen_member WHERE eval_id = ?", (eval_id,))}
@@ -83,7 +88,7 @@ def _num(x) -> float | None:
 
 def _bar_close(conn: sqlite3.Connection, instrument_id: str, day: str) -> tuple[str, float] | None:
     """Close of the last stored bar on or before a date (UTC, ISO text): nothing is interpolated."""
-    r = conn.execute("SELECT bar_date, close FROM benchmark_bar WHERE instrument_id = ? AND bar_date <= ? "
+    r = conn.execute("SELECT bar_date, close FROM price_bar WHERE instrument_id = ? AND bar_date <= ? "
                      "ORDER BY bar_date DESC LIMIT 1", (instrument_id, day)).fetchone()
     return (r["bar_date"], float(r["close"])) if r else None
 
@@ -96,7 +101,7 @@ def follow_view(conn: sqlite3.Connection, n: int | None = None) -> dict:
     names = [r[0] for r in conn.execute("SELECT DISTINCT name FROM screen_evaluation ORDER BY name")]
     refs = []
     for i in config.get().benchmark.instrument_ids:
-        sym = conn.execute("SELECT symbol FROM benchmark_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1", (i,)).fetchone()
+        sym = conn.execute("SELECT symbol FROM price_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1", (i,)).fetchone()
         refs.append({"id": i, "symbol": sym["symbol"].split(":")[-1] if sym else i[:8]})
     screens = []
     for name in names if latest else []:

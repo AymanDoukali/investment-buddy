@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Watchlist · {% endblock %}
+{% block content %}
+{% from "_macros.html" import sign %}
+{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+<h1>Watchlist</h1>
+<p class="lead">The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">Add by hand</h2>
+  <form method="post" action="/watchlist/manual" class="toolbar">
+    <label>ISIN (required)<input type="text" name="isin" maxlength="12" required placeholder="US8168511090" autocomplete="off"></label>
+    <label>TradingView ticker<input type="text" name="ticker" placeholder="NASDAQ:SEZL" autocomplete="off"></label>
+    <label>Name<input type="text" name="name" autocomplete="off"></label>
+    <label>IG instrument id<input type="text" name="ig_instrument_id" placeholder="end of the IG instrument page address" autocomplete="off"></label>
+    <button>Add</button>
+  </form>
+  <p class="note">The ISIN is what identifies an instrument (a ticker is not unique). Figures are TradingView's, from the latest capture, in the listing's unit; prices in euros from IG will come once the instrument is found on IG.</p>
+</div>
+
+{% if data is none %}
+  <p class="card empty">No database yet. Capture the universe on <a href="/screening">Screening</a> first.</p>
+{% elif not data["items"] %}
+  <p class="card empty">The watchlist is empty. Use the Watch button in the ranking of <a href="/screening">Screening</a>, or add an ISIN above.</p>
+{% else %}
+  <div class="card">
+    <div class="toolbar">
+      <label for="filter-watch">Filter<input id="filter-watch" type="search" data-filter="#watch" data-count="#count-watch" placeholder="Name, ISIN, sector" autocomplete="off"></label>
+      <span id="count-watch" class="count" aria-live="polite">{{ data["items"]|length }} rows</span>
+    </div>
+    <div class="table-wrap tall">
+      <table id="watch" class="sortable sticky-first">
+        <thead><tr><th>Name</th><th>ISIN</th><th>Sector</th><th>Price</th><th>Day %</th><th>1M %</th><th>YTD %</th><th>1Y %</th>
+          {% for s in data.screens %}<th title="Rank in the latest evaluation of the followed screen {{ s }}">{{ s }}</th>{% endfor %}
+          <th>IG</th><th>Added</th><th></th></tr></thead>
+        <tbody>
+          {% for it in data["items"] %}
+          <tr>
+            <td class="name">{{ it.tv.name or it.name or it.ticker or "n/a" }}{% if not it.in_capture %} <span class="tag" title="Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed">no figures</span>{% endif %}</td>
+            <td>{{ it.isin }}</td><td>{{ it.tv.sector or "n/a" }}</td>
+            <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
+            {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
+            {% for s, rank in it.ranks %}<td>{{ rank if rank else "out" }}</td>{% endfor %}
+            <td>
+              <form method="post" action="/watchlist/ig-id" class="toolbar">
+                <input type="hidden" name="isin" value="{{ it.isin }}">
+                <input type="text" name="ig_instrument_id" value="{{ it.ig_instrument_id or "" }}" aria-label="IG instrument id of {{ it.isin }}" placeholder="to find">
+                <button class="secondary">Save</button>
+              </form>
+            </td>
+            <td>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
+            <td><form method="post" action="/watchlist/remove"><input type="hidden" name="isin" value="{{ it.isin }}"><button class="secondary" aria-label="Remove {{ it.isin }} from the watchlist">Remove</button></form></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else "none" }}. "out" means the instrument is not in the ranked stocks of that followed screen. Clearing the IG id field and saving removes it.</p>
+  </div>
+{% endif %}
+{% endblock %}

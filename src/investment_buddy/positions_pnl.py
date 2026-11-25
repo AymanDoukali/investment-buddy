@@ -44,8 +44,8 @@ def positions_view(conn: sqlite3.Connection) -> dict:
     cv = costs.cost_view(conn)
     reference_id = cfg.benchmark.instrument_ids[0]
     all_bars = [{"day": date.fromisoformat(r["bar_date"]), "open": Decimal(r["open"]), "close": Decimal(r["close"])} for r in conn.execute(
-        "SELECT bar_date, open, close FROM benchmark_bar WHERE instrument_id = ? ORDER BY bar_date", (reference_id,))]
-    symbol = conn.execute("SELECT symbol FROM benchmark_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1",
+        "SELECT bar_date, open, close FROM price_bar WHERE instrument_id = ? ORDER BY bar_date", (reference_id,))]
+    symbol = conn.execute("SELECT symbol FROM price_fetch WHERE instrument_id = ? ORDER BY captured_at_utc DESC LIMIT 1",
                           (reference_id,)).fetchone()
     snaps = conn.execute("SELECT snapshot_id, captured_at_utc, total_value FROM snapshot ORDER BY captured_at_utc").fetchall()
     if not snaps:
