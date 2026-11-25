@@ -71,6 +71,15 @@ class Parsed:
     problems: list[str] = field(default_factory=list)
 
 
+def _is_hourly(day: str, entry: dict) -> bool:
+    """A value history whose points are epoch timestamps (hourly), not dates: not a daily value, not an error."""
+    try:
+        points = json.loads((captures.SNAPSHOTS_DIR / day / entry["file"]).read_bytes()).get("totalValueSnapshots") or []
+    except (OSError, ValueError, AttributeError):
+        return False  # unreadable: the normal loading reports it
+    return bool(points) and all(isinstance(p.get("pointInTime"), (int, float)) for p in points[:3] if isinstance(p, dict))
+
+
 def _load(day: str, entry: dict, problems: list[str], model):
     """Read one capture, check its hash against the index, validate it. None (and a problem) on failure."""
     path = captures.SNAPSHOTS_DIR / day / entry["file"]
@@ -111,6 +120,8 @@ def parse_captures() -> Parsed:
                 time_range = parse_qs(urlsplit(e.get("url", "")).query).get("timeRange", [None])[0]
                 if time_range is not None and time_range not in _cfg.ig.value_history.stored_ranges:
                     continue  # ONE_DAY / ONE_WEEK: hourly epoch timestamps, not handled (and not an error)
+                if _is_hourly(day, e):
+                    continue  # observed 2026-11-25: IG also answered ONE_MONTH with hourly points, so the format decides, not the range name
                 history = _load(day, e, out.problems, ValueHistory)
                 if history and history.totalValueSnapshots:
                     histories.append((datetime.fromisoformat(e["captured_at_utc"]), e["file"], e["sha256"], history))

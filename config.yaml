@@ -41,7 +41,7 @@ ig:
   value_history: # the portfolio chart's ranges (observed with the click log, 2026-11-24)
     stored_ranges:
       [ONE_MONTH, MAXIMUM] # timeRange values whose points are daily dates; ONE_DAY and ONE_WEEK return
-      # hourly epoch timestamps and are ignored
+      # hourly epoch timestamps and are ignored (so does ONE_MONTH sometimes, seen 2026-11-25: any series of epoch points is skipped)
     full_range: MAXIMUM # the range the collector asks for: every day since the account's first position
     range_group: '[role="radiogroup"][aria-label="Sélectionner la période"]' # the 24H / 1S / 1M / MAX selector
     full_range_label: MAX # text of the label that selects the full range

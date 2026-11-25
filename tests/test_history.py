@@ -34,6 +34,8 @@ def test_intraday_ranges_are_ignored_without_a_problem(snapshots_dir, tmp_path):
         {"pointInTime": 1795431600, "value": 1000.5, "changeAmount": 0, "changeRatio": 0.0}]}
     write_capture(snapshots_dir / "2026-01-01", "h_day.json", json.dumps(hourly).encode(), HISTORY_PATH, "10:20:00",
                   "https://api.ig.com/x/value/history?timeRange=ONE_DAY")
+    write_capture(snapshots_dir / "2026-01-01", "h_month.json", json.dumps(hourly).encode(), HISTORY_PATH, "10:20:30",
+                  "https://api.ig.com/x/value/history?timeRange=ONE_MONTH")  # observed 2026-11-25: hourly points under a daily range name
     daily = json.loads((FIXTURES / "value_history.json").read_text("utf-8"), parse_float=Decimal)
     write_capture(snapshots_dir / "2026-01-01", "h_max.json", json.dumps(daily, default=str).encode(), HISTORY_PATH, "10:21:00",
                   "https://api.ig.com/x/value/history?timeRange=MAXIMUM")
