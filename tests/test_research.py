@@ -309,3 +309,11 @@ def test_a_text_or_a_list_over_its_limit_is_flagged_and_the_answer_is_kept_whole
         assert expected in flags
     r["decision"]["kill_criteria"] = []  # a structural defect is still refused
     assert not _answer(conn, pack, obj)["valid"]
+
+
+def test_the_models_already_used_are_offered_most_recent_first(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    for label in ("Claude Opus", "ChatGPT", "Claude Opus", ""):
+        research_answer.store_answer(conn, pack["pack_id"], _reply(obj), label)
+    assert research_answer.models(conn) == ["Claude Opus", "ChatGPT"]  # an empty name is stored as n/a and not offered
+    assert research_answer.view(conn, pack["pack_id"])["models"] == ["Claude Opus", "ChatGPT"]

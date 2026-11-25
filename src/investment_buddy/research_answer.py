@@ -170,6 +170,11 @@ def delete_pack(conn: sqlite3.Connection, pack_id: str) -> bool:
         return conn.execute("DELETE FROM research_pack WHERE pack_id = ?", (pack_id,)).rowcount == 1
 
 
+def models(conn: sqlite3.Connection) -> list[str]:
+    """The model names already typed, the most recently used first (offered when the owner names the model of a new reply)."""
+    return [r[0] for r in conn.execute("SELECT model_label FROM research_response WHERE model_label != 'n/a' GROUP BY model_label ORDER BY MAX(answer_id) DESC")]
+
+
 def packs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     return [dict(r) for r in conn.execute(
         "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "
@@ -268,4 +273,4 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
         else:
             a["repair"] = repair_prompt(a["errors"])
         answers.append(a)
-    return {"pack": dict(pack), "answers": answers, "held": "\nHeld: yes" in pack["pack_text"]}
+    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": "\nHeld: yes" in pack["pack_text"]}

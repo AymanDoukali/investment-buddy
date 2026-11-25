@@ -24,7 +24,8 @@
   <h2 class="card-title">Paste the answer</h2>
   <form method="post" action="/research/answer">
     <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label></div>
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
+      <datalist id="models">{% for m in data.models %}<option value="{{ m }}">{% endfor %}</datalist></div>
     <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
     <button>Check the answer</button>
   </form>
