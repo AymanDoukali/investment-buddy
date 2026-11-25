@@ -225,6 +225,8 @@ class WatchlistIg(BaseModel):
 class Web(BaseModel):
     poll_seconds: int
     log_tail_lines: int
+    language_cookie: str
+    language_cookie_days: int
 
 
 class Capture(BaseModel):

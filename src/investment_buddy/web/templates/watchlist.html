@@ -40,8 +40,8 @@
             <td>{{ it.isin }}</td><td>{{ it.tv.sector or "n/a" }}</td>
             <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
             {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
-            {% for s, rank in it.ranks %}<td>{{ rank if rank else "out" }}</td>{% endfor %}
-            <td><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ {"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status] }}</span></td>
+            {% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}
+            <td><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
             <td>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
             <td class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>
             <td>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
@@ -51,7 +51,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else "none" }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
+    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
   </div>
 {% endif %}
 {% endblock %}

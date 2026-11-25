@@ -11,7 +11,7 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">Capture</h2>
-    <form method="post" action="/screening/capture"><button>{{ "Capture again" if run else "Capture now" }}</button></form>
+    <form method="post" action="/screening/capture"><button>{{ _("Capture again") if run else _("Capture now") }}</button></form>
   </div>
   {% if run %}
     <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>
@@ -40,7 +40,7 @@
     {% else %}
       <form method="post" action="/screening/track"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="on" value="1"><button class="secondary">Follow every day</button></form>
     {% endif %}
-    <span class="note">Followed screens: {{ tracked|join(", ") if tracked else "none" }}. Each capture evaluates them and keeps their ranked stocks.</span>
+    <span class="note">Followed screens: {{ tracked|join(", ") if tracked else _("none") }}. Each capture evaluates them and keeps their ranked stocks.</span>
   </div>
   <details{% if edited or error %} open{% endif %}>
     <summary>Advanced settings</summary>
@@ -135,7 +135,7 @@
     {% if changes.entered_top %}
     <div class="table-wrap"><table><caption>Entered the top {{ changes.n }}</caption>
       <thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Rank</th><th>Rank before</th></tr></thead>
-      <tbody>{% for r in changes.entered_top %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td><td>{{ r.was if r.was else "not ranked" }}</td></tr>{% endfor %}</tbody></table></div>
+      <tbody>{% for r in changes.entered_top %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.rank }}</td><td>{{ r.was if r.was else _("not ranked") }}</td></tr>{% endfor %}</tbody></table></div>
     {% endif %}
     {% if changes.left_top %}
     <div class="table-wrap"><table><caption>Left the top {{ changes.n }}</caption>

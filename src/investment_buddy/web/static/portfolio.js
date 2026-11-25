@@ -11,15 +11,15 @@
     const end = (color) => ({show: !narrow(), color, fontWeight: 600, formatter: (p) => money(p.value[1], cur, 0)});
     const series = [];
     if (total.ig_daily.length) {
-      series.push({name: 'IG daily value', type: 'line', data: pts(total.ig_daily), showSymbol: false, lineStyle: {width: 2.5, color: c.ig_daily},
+      series.push({name: tr('IG daily value'), type: 'line', data: pts(total.ig_daily), showSymbol: false, lineStyle: {width: 2.5, color: c.ig_daily},
                    itemStyle: {color: c.ig_daily}, areaStyle: {color: fade(c.ig_daily)}, endLabel: end(t.ink)});
     }
     if (total.snapshots.length) {
-      series.push({name: 'Our snapshots', type: 'line', data: pts(total.snapshots), symbolSize: 6, lineStyle: {width: 1.5, color: c.snapshots},
+      series.push({name: tr('Our snapshots'), type: 'line', data: pts(total.snapshots), symbolSize: 6, lineStyle: {width: 1.5, color: c.snapshots},
                    itemStyle: {color: c.snapshots}});
     }
     if (total.deposits.length) {
-      series.push({name: 'Money in (deposits)', type: 'line', step: 'end', data: pts(total.deposits), showSymbol: false,
+      series.push({name: tr('Money in (deposits)'), type: 'line', step: 'end', data: pts(total.deposits), showSymbol: false,
                    lineStyle: {width: 2, type: 'dashed', color: c.deposits}, itemStyle: {color: c.deposits}, endLabel: end(t.ink)});
     }
     series.forEach((s) => { s.labelLayout = {moveOverlap: 'shiftY'}; });
@@ -31,7 +31,7 @@
 
   // Heatmap: tile size = position value, tile colour = P&L % (loss - neutral - gain, full colour at +/- cap %). Colour is never alone: sign and arrow.
   const heatEl = document.getElementById('heatmap');
-  if (!heat.length) { heatEl.classList.add('empty'); heatEl.textContent = 'No position in this snapshot.'; return; }
+  if (!heat.length) { heatEl.classList.add('empty'); heatEl.textContent = tr('No position in this snapshot.'); return; }
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, (n & 255)]; };
   const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
@@ -53,8 +53,8 @@
     });
     return {textStyle: f.textStyle, animation: f.animation, aria: f.aria,
             tooltip: {...f.tooltip, trigger: 'item', formatter: (p) => { const h = p.data.h; return `<div style="margin-bottom:6px"><b>${esc(h.ticker)}</b> · ${esc(h.name)}</div>`
-              + line('Value', `${money(h.value, cur)} (${(h.value / sum * 100).toFixed(1)} % of positions)`) + line('P&L', `${h.pnl} ${cur} · ${pctText(h.pct)}`)
-              + line('Quantity', h.quantity) + line('Avg price', h.average_price) + line('Last price', h.last_price) + (h.isin ? line('ISIN', h.isin) : ''); }},
+              + line(tr('Value'), `${money(h.value, cur)} (${(h.value / sum * 100).toFixed(1)} % ${tr('of positions')})`) + line(tr('P&L'), `${h.pnl} ${cur} · ${pctText(h.pct)}`)
+              + line(tr('Quantity'), h.quantity) + line(tr('Avg price'), h.average_price) + line(tr('Last price'), h.last_price) + (h.isin ? line('ISIN', h.isin) : ''); }},
             series: [{type: 'treemap', left: 0, right: 0, top: 0, bottom: 0, roam: false, nodeClick: false, breadcrumb: {show: false}, squareRatio: 1,
                       itemStyle: {borderColor: t.surface, borderWidth: 2, gapWidth: 2, borderRadius: 8},
                       label: {show: true, position: 'insideTopLeft', padding: [7, 8], overflow: 'truncate'}, data: tiles}]};

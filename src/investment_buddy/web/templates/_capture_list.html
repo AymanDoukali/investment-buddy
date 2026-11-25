@@ -11,7 +11,7 @@
     <td>{{ e.status }}</td>
     <td>{{ e.host }}</td>
     <td>{{ e.path }}</td>
-    <td>{{ e.size if e.file else "body redacted" }}</td>
+    <td>{{ e.size if e.file else _("body redacted") }}</td>
   </tr>
   {% endfor %}
   </tbody>

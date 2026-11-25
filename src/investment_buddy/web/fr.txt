@@ -1,0 +1,1015 @@
+# French of the interface. Format: an English line, then its French on the next line, indented with a tab. Blank lines and "# " lines are ignored.
+# [pages]   whole text nodes (or title / placeholder / aria-label values) of the templates, copied from the template with its {{ }} expressions
+#           (runs of spaces match any whitespace); a key that matches nothing is reported by tests/test_i18n.py.
+# [strings] texts built in Python or inside a template expression: looked up by tr() / _().
+# [js]      texts of the chart scripts (window.tr).
+
+[pages]
+Skip to content
+	Aller au contenu
+Menu
+	Menu
+Dark mode
+	Mode sombre
+Main
+	Principal
+Switch colour theme
+	Changer le thème de couleur
+Switch language
+	Changer de langue
+Portfolio ·
+	Portefeuille ·
+Portfolio
+	Portefeuille
+Performance ·
+	Performance ·
+History ·
+	Historique ·
+History
+	Historique
+Positions ·
+	Positions ·
+Orders ·
+	Ordres ·
+Orders
+	Ordres
+Cash flows ·
+	Flux de trésorerie ·
+Cash flows
+	Flux de trésorerie
+Follow-up ·
+	Suivi ·
+Follow-up
+	Suivi
+Watchlist ·
+	Watchlist ·
+Raw data ·
+	Données brutes ·
+Raw data
+	Données brutes
+Sync ·
+	Synchronisation ·
+Sync
+	Synchronisation
+Screening ·
+	Screening ·
+
+# Cash flows and credits
+The credit type ({{ credit_type }}) mixes deposits and other credits (for example an opening bonus). IG does not say which is which: classify each credit yourself. Your choice is stored in the database and can be changed at any time.
+	Le type de crédit ({{ credit_type }}) mélange des versements et d'autres crédits (par exemple une prime d'ouverture). IG ne dit pas lesquels sont lesquels : classez chaque crédit vous-même. Votre choix est enregistré dans la base et peut être modifié à tout moment.
+{{ error }}. Go to the
+	{{ error }}. Allez à la page
+page.
+	.
+No credit yet. Import a transactions capture from the
+	Aucun crédit pour l'instant. Importez une capture des transactions depuis la page
+Date
+	Date
+Amount ({{ currency }})
+	Montant ({{ currency }})
+Role
+	Rôle
+Set role
+	Définir le rôle
+not classified
+	non classé
+Role of the credit of {{ r.date }}
+	Rôle du crédit du {{ r.date }}
+
+# Raw data
+Exploration
+	Exploration
+Records the JSON responses and which buttons you click (element type and label, never what you type).
+	Enregistre les réponses JSON et les boutons sur lesquels vous cliquez (type d'élément et libellé, jamais ce que vous saisissez).
+running
+	en cours
+{{ s.count }} capture(s) logged today. Close the Edge window or click Stop to finish.
+	{{ s.count }} capture(s) enregistrée(s) aujourd'hui. Fermez la fenêtre Edge ou cliquez sur Arrêter pour terminer.
+Stop exploration
+	Arrêter l'exploration
+stopped
+	arrêtée
+{{ s.count }} capture(s) logged today.
+	{{ s.count }} capture(s) enregistrée(s) aujourd'hui.
+error
+	erreur
+The exploration exited with an error:
+	L'exploration s'est terminée par une erreur :
+Not running.
+	À l'arrêt.
+Start exploration
+	Démarrer l'exploration
+Database
+	Base de données
+Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.
+	Transforme les captures du portefeuille ci-dessous en snapshots. Écrit dans data/investment.db, ne contacte jamais IG.
+Import captures into the database
+	Importer les captures dans la base
+Captures
+	Captures
+Day
+	Jour
+Host contains
+	L'hôte contient
+Refresh list
+	Actualiser la liste
+No capture yet. Click "Start exploration", log in to IG in the Edge window and browse the pages you want to observe.
+	Aucune capture pour l'instant. Cliquez sur « Démarrer l'exploration », connectez-vous à IG dans la fenêtre Edge et parcourez les pages à observer.
+Import failed: {{ r.error }}
+	Échec de l'import : {{ r.error }}
+{{ r.imported }} new snapshot(s) stored, {{ r.already_present }} already present; {{ r.ledger_new }} new ledger entries; {{ r.history_new }} new value-history points.
+	{{ r.imported }} nouveau(x) snapshot(s) enregistré(s), {{ r.already_present }} déjà présent(s) ; {{ r.ledger_new }} nouvelle(s) écriture(s) du journal ; {{ r.history_new }} nouveau(x) point(s) d'historique de valeur.
+View portfolio
+	Voir le portefeuille
+{{ r.problems|length }} problem(s), the affected captures were skipped:
+	{{ r.problems|length }} problème(s), les captures concernées ont été ignorées :
+Time
+	Heure
+Method
+	Méthode
+Status
+	Statut
+Host
+	Hôte
+Path
+	Chemin
+Size
+	Taille
+No capture matches these filters.
+	Aucune capture ne correspond à ces filtres.
+Request body
+	Corps de la requête
+Structure (keys and types, no values)
+	Structure (clés et types, sans valeurs)
+Raw JSON (pretty-printed; decimals shown as strings to keep full precision)
+	JSON brut (mis en forme ; les décimaux sont affichés en texte pour garder toute la précision)
+status {{ entry.status }}, {{ entry.size }} bytes, sha256 {{ entry.sha256 }}, captured {{ entry.captured_at_utc }} (UTC)
+	statut {{ entry.status }}, {{ entry.size }} octets, sha256 {{ entry.sha256 }}, capturé le {{ entry.captured_at_utc }} (UTC)
+
+# Sync
+Last snapshot:
+	Dernier snapshot :
+{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago
+	{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, il y a {{ v.age_hours }} h
+none yet
+	aucun pour l'instant
+Step: {{ v.status.step if v.status else _("starting") }}. It runs in the background.
+	Étape : {{ v.status.step if v.status else _("starting") }}. Elle s'exécute en arrière-plan.
+The collector stopped unexpectedly:
+	Le collecteur s'est arrêté de façon inattendue :
+unknown
+	inconnu
+A run was in progress when the server restarted, its state is unknown. See data/sync.log.
+	Un lancement était en cours quand le serveur a redémarré, son état est inconnu. Voir data/sync.log.
+Run details
+	Détails du lancement
+Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }} (full range: {{ _("yes") if s.full_history_seen else _("no") }}), transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }}, new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }},
+	Début {{ s.started_at_utc[:19].replace("T", " ") }} UTC, fin {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Pages du portefeuille : {{ s.assets_pages }}, historique de valeur : {{ _("yes") if s.history_seen else _("no") }} (période complète : {{ _("yes") if s.full_history_seen else _("no") }}), transactions : {{ _("yes") if s.ledger_seen else _("no") }}, pages d'instruments : {{ s.instruments_visited }}, nouveaux snapshots : {{ s.snapshots_new }}, nouvelles écritures du journal : {{ s.ledger_new }},
+executed orders: {{ s.orders_pages }} of {{ s.orders_total_pages }} pages, {{ s.orders_new }} new.
+	ordres exécutés : {{ s.orders_pages }} pages sur {{ s.orders_total_pages }}, {{ s.orders_new }} nouveau(x).
+Daily bars (reference ETFs and watchlist): {{ s.benchmark_bars_new }} new.
+	Bougies quotidiennes (ETF de référence et watchlist) : {{ s.benchmark_bars_new }} nouvelle(s).
+Watchlist searched on IG:
+	Watchlist recherchée sur IG :
+Scheduled run, attempts: {{ s.attempts }}.
+	Lancement planifié, tentatives : {{ s.attempts }}.
+No run yet.
+	Aucun lancement pour l'instant.
+One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day. An expired session is renewed with the login from .env. To watch a run or log in by hand, run
+	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un snapshot, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env. Pour suivre un lancement ou vous connecter à la main, exécutez
+
+# Portfolio
+No snapshot yet.
+	Aucun snapshot pour l'instant.
+, or import the captures from the
+	, ou importez les captures depuis la page
+Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.
+	Snapshot du {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.
+Total value
+	Valeur totale
+Positions value
+	Valeur des positions
+positions + cash, value history of {{ s.total_value_date }}
+	positions + liquidités, historique de valeur du {{ s.total_value_date }}
+no value history captured with this snapshot
+	aucun historique de valeur capturé avec ce snapshot
+Profit and loss on positions
+	Plus et moins-values sur les positions
+positions value {{ s.positions_value }} {{ s.currency }}
+	valeur des positions {{ s.positions_value }} {{ s.currency }}
+Cash
+	Liquidités
+derived from the value history
+	déduites de l'historique de valeur
+Derived: total value minus the positions value. Not an IG field.
+	Déduit : valeur totale moins valeur des positions. Ce n'est pas un champ IG.
+no value history was captured with this snapshot
+	aucun historique de valeur n'a été capturé avec ce snapshot
+Positions
+	Positions
+Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.
+	Trois sources, gardées séparées : la série quotidienne d'IG (value/history, la capture la plus récente l'emporte pour chaque jour), le total de chacun de nos snapshots, et vos versements cumulés tels que vous les avez classés. Une ligne est interrompue quand un jour n'a pas de données ; rien n'est interpolé.
+{{ chart.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
+	{{ chart.total.unclassified_credits }} crédit(s) pas encore classé(s) : la ligne des versements est incomplète.
+Classify them
+	Les classer
+Chart of the total value over time
+	Graphique de la valeur totale dans le temps
+Positions view
+	Vue des positions
+Heatmap
+	Carte thermique
+Table
+	Tableau
+Heatmap of the positions: tile size is the value, colour is the profit or loss in percent
+	Carte thermique des positions : la taille d'une tuile est la valeur, la couleur est le gain ou la perte en pourcentage
+Loss
+	Perte
+Gain
+	Gain
+Size = value · colour = P&amp;L % (full at ±{{ "%g"|format(chart.cap) if chart else "" }} %)
+	Taille = valeur · couleur = P&amp;L % (pleine à ±{{ "%g"|format(chart.cap) if chart else "" }} %)
+Filter
+	Filtrer
+Ticker, name or ISIN
+	Ticker, nom ou ISIN
+{{ data.positions|length }} rows
+	{{ data.positions|length }} lignes
+Ticker
+	Ticker
+Name
+	Nom
+ISIN
+	ISIN
+Quantity
+	Quantité
+Avg price
+	Prix moyen
+Last price
+	Dernier prix
+Value
+	Valeur
+P&amp;L
+	P&amp;L
+P&amp;L %
+	P&amp;L %
+Position updated
+	Position mise à jour
+IG field updatedAt. It does not move with the price; the price is as of the snapshot time.
+	Champ IG updatedAt. Il ne bouge pas avec le prix ; le prix est celui de l'heure du snapshot.
+Deposits, classified by you ({{ c.deposit.count }})
+	Versements, classés par vous ({{ c.deposit.count }})
+Other credits (bonus, small credits)
+	Autres crédits (prime, petits crédits)
+Dividends received ({{ ledger.dividends.count }})
+	Dividendes reçus ({{ ledger.dividends.count }})
+{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is incomplete:
+	{{ c.unclassified.count }} crédit(s) pas encore classé(s) ({{ c.unclassified.total }} {{ currency }}), le total des versements est incomplet :
+Ledger details
+	Détails du journal
+Dividends by type:
+	Dividendes par type :
+. Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }} to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.
+	. Journal de {{ ledger.entries }} écritures, la première du {{ ledger.first_entry }}, demandé du {{ ledger.window_start }} au {{ ledger.window_end }}, capturé le {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Tout ce qui suit cette capture manque.
+No transactions capture imported yet.
+	Aucune capture de transactions importée pour l'instant.
+
+# Performance
+Not enough data yet.
+	Pas encore assez de données.
+, or import the captures in
+	, ou importez les captures dans la page
+Portfolio value on {{ d.end }}
+	Valeur du portefeuille au {{ d.end }}
+{{ "%.2f"|format(d.invested) }} {{ currency }} put in since {{ d.first_flow }}
+	{{ "%.2f"|format(d.invested) }} {{ currency }} investis depuis le {{ d.first_flow }}
+{{ "%+.1f %%"|format(d.gain_ratio * 100) }} of the money in ·
+	{{ "%+.1f %%"|format(d.gain_ratio * 100) }} de l'argent investi ·
+{{ "%+.2f"|format(d.gain_after_tax) }} after estimated tax
+	{{ "%+.2f"|format(d.gain_after_tax) }} après impôt estimé
+Versus {{ best.symbol.split(":")[-1] }}, same deposits
+	Face à {{ best.symbol.split(":")[-1] }}, mêmes versements
+on {{ d.ref.end }}: portfolio {{ "%+.2f"|format(d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ "%+.2f"|format(best.gain) }}
+	au {{ d.ref.end }} : portefeuille {{ "%+.2f"|format(d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ "%+.2f"|format(best.gain) }}
+Value over time
+	Valeur dans le temps
+Chart of the portfolio value against the reference ETFs
+	Graphique de la valeur du portefeuille face aux ETF de référence
+Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF, priced up to its last closed day. The dashed step is the money you put in.
+	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point }}). Une ligne fantôme est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
+Portfolio against the shadow portfolios
+	Portefeuille face aux portefeuilles fantômes
+Portfolio <small>{{ d.ref.end }}</small>
+	Portefeuille <small>{{ d.ref.end }}</small>
+Read on {{ d.ref.end }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.
+	Lu au {{ d.ref.end }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier snapshot.
+The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ '%.2f %%'|format(d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until }}.
+	Les mêmes crédits aux mêmes dates placés dans cet ETF : chacun achète à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, coût de {{ '%.2f %%'|format(d.shadow_cost * 100) }} par achat. Valorisé à la clôture du {{ s.priced_until }}.
+Shadow {{ s.symbol.split(":")[-1] }}
+	Fantôme {{ s.symbol.split(":")[-1] }}
+Gain after estimated tax
+	Gain après impôt estimé
+Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point }}.
+	Enchaîne les valeurs quotidiennes d'IG, chaque crédit étant retiré dès le jour où il arrive. À partir du {{ d.first_point }}.
+Time-weighted return
+	Rendement pondéré par le temps
+Yearly rate that makes the money in grow to today's value, each credit counted from its own date.
+	Taux annuel qui fait croître l'argent investi jusqu'à la valeur d'aujourd'hui, chaque crédit étant compté depuis sa propre date.
+Money-weighted return (XIRR, per year)
+	Rendement pondéré par les flux (XIRR, par an)
+Portfolio minus shadow (gain)
+	Portefeuille moins fantôme (gain)
+No reference prices yet: the next sync fetches them.
+	Pas encore de prix de référence : la prochaine synchronisation les récupère.
+{{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.
+	{{ d.span_days }} jours d'historique : le chiffre annuel est extrapolé et bruité.
+Where the gain comes from
+	D'où vient le gain
+Realized (sales)
+	Réalisé (ventes)
+Unrealized (still held)
+	Latent (encore détenu)
+Dividends
+	Dividendes
+Not explained
+	Non expliqué
+Transaction tax paid, inside the gain
+	Taxe sur les transactions payée, incluse dans le gain
+Money in: deposits {{ "%.2f"|format(d.totals.deposit) }}, other credits {{ "%.2f"|format(d.totals.other) }}
+	Argent investi : versements {{ "%.2f"|format(d.totals.deposit) }}, autres crédits {{ "%.2f"|format(d.totals.other) }}
+, not classified {{ "%.2f"|format(d.totals.unclassified) }} (
+	, non classés {{ "%.2f"|format(d.totals.unclassified) }} (
+classify them
+	les classer
+. All amounts in {{ currency }}.
+	. Tous les montants sont en {{ currency }}.
+Tax on realized gains
+	Impôt sur les plus-values réalisées
+Year
+	Année
+Net gain
+	Gain net
+Tax due
+	Impôt dû
+Loss carried
+	Moins-value reportée
+A net loss is carried forward and offsets later gains.
+	Une moins-value nette est reportée et compense les gains suivants.
+Tax credit
+	Crédit d'impôt
+What the carried loss could save later.
+	Ce que la moins-value reportée pourrait économiser plus tard.
+No sale yet.
+	Aucune vente pour l'instant.
+Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends excluded.
+	Estimation à {{ "%.1f %%"|format(t.rate * 100) }}, dividendes exclus.
+IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.
+	Coût comptable d'IG utilisé pour {{ t.no_cost|length }} position(s) : {{ t.no_cost|join(", ") }}.
+
+# Positions
+What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}
+	Ce que chaque instrument a rapporté au compte, du pire au meilleur. Lu au {{ d.at[:16].replace("T", " ") }} UTC, le snapshot le plus proche du dernier jour clôturé de {{ d.etf or _("the reference ETF") }}
+Total gain
+	Gain total
+matches the account
+	correspond au compte
+{{ "%+.2f"|format(d.unexplained) }} not explained
+	{{ "%+.2f"|format(d.unexplained) }} non expliqué
+{{ d.rows|length }} instruments
+	{{ d.rows|length }} instruments
+Losing instruments
+	Instruments perdants
+of {{ d.rows|length }}
+	sur {{ d.rows|length }}
+{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} together
+	{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} au total
+Better than {{ etf }}
+	Mieux que {{ etf }}
+same purchases and sales put into {{ etf }}
+	mêmes achats et ventes placés dans {{ etf }}
+{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).
+	{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} de dividendes n'ont pas pu être rattachés à un instrument par son nom (inclus dans le total).
+Cost not rebuilt from the orders for {{ d.no_cost|length }} position(s), IG's book cost used: {{ d.no_cost|join(", ") }}.
+	Coût non reconstitué à partir des ordres pour {{ d.no_cost|length }} position(s), coût comptable d'IG utilisé : {{ d.no_cost|join(", ") }}.
+Name, held or sold
+	Nom, détenu ou vendu
+{{ d.rows|length }} rows
+	{{ d.rows|length }} lignes
+Instrument
+	Instrument
+Bought
+	Acheté
+Sold
+	Vendu
+Realized
+	Réalisé
+Unrealized
+	Latent
+Total
+	Total
+Tax paid
+	Taxe payée
+vs {{ etf }}
+	vs {{ etf }}
+All
+	Tout
+Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.
+	Taxe sur les transactions payée sur les achats. Elle est déjà dans le coût, donc dans les gains.
+Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.
+	Total moins ce qu'auraient rapporté les mêmes achats et ventes (mêmes jours, prix = moyenne de l'ouverture et de la clôture du jour, {{ '%.2f %%'|format(d.cost * 100) }} sur chaque achat, rien sur une vente) dans {{ d.etf }}. Négatif = l'instrument a fait moins bien que l'ETF. Une comparaison de flux de trésorerie, pas un portefeuille : une vente rend la position ETF négative.
+How to read this table
+	Comment lire ce tableau
+Total = realized + unrealized + dividends. Bought and sold are the cash that moved (purchases include the tax). Sold-out instruments are listed too: their realized gain is part of the result. The "vs {{ etf }}" column adds up to a cash-flow comparison, which is not the gap of the Performance page (that one puts your deposits, not your orders, into the ETF).
+	Total = réalisé + latent + dividendes. Acheté et vendu sont les liquidités échangées (les achats incluent la taxe). Les instruments entièrement vendus sont listés aussi : leur gain réalisé fait partie du résultat. La colonne « vs {{ etf }} » s'additionne en une comparaison de flux de trésorerie, qui n'est pas l'écart de la page Performance (celle-ci place vos versements, et non vos ordres, dans l'ETF).
+{{ d.vs_etf_missing }} instrument(s) show n/a: their first order is before the first stored bar.
+	{{ d.vs_etf_missing }} instrument(s) affichent n/a : leur premier ordre précède la première bougie enregistrée.
+
+# History
+Not enough data yet. The charts need at least 2 snapshots or IG's daily value history: import the captures from the
+	Pas encore assez de données. Les graphiques demandent au moins 2 snapshots ou l'historique de valeur quotidien d'IG : importez les captures depuis la page
+page, or
+	, ou
+run a sync
+	lancez une synchronisation
+Price of a position
+	Prix d'une position
+Price of the selected position with its average cost and quantity
+	Prix de la position choisie avec son coût moyen et sa quantité
+How to read this chart
+	Comment lire ce graphique
+The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot (for example a sold one) shows no price. The average cost and the quantity are rebuilt from your executed orders: a buy adds its quantity and what you paid, tax included; a sale lowers the quantity at the current average. The dashed line is IG's own average price, which leaves the transaction tax out. Triangles are the orders, at the price paid per unit, and the thin line joins them: it is the price derived from your movements, not a market price.
+	Le prix a un point par snapshot, daté de l'heure de capture (IG ne donne pas l'heure du prix) ; un instrument sans snapshot (par exemple un instrument vendu) n'a pas de prix. Le coût moyen et la quantité sont reconstitués à partir de vos ordres exécutés : un achat ajoute sa quantité et ce que vous avez payé, taxe comprise ; une vente réduit la quantité au coût moyen du moment. La ligne en pointillés est le prix moyen propre à IG, qui exclut la taxe sur les transactions. Les triangles sont les ordres, au prix payé par unité, et la ligne fine les relie : c'est le prix déduit de vos mouvements, pas un prix de marché.
+check
+	contrôle
+The rebuilt quantity equals IG's for {{ q.matching }} of {{ q.positions }} positions at the latest snapshot
+	La quantité reconstituée est égale à celle d'IG pour {{ q.matching }} positions sur {{ q.positions }} au dernier snapshot
+(differs: {{ q.wrong|join(", ") }})
+	(diffère : {{ q.wrong|join(", ") }})
+Days without a snapshot
+	Jours sans snapshot
+{{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots): {{ data.missing_days|join(", ") }}
+	{{ data.missing_days|length }} jour(s) entre le premier et le dernier snapshot ({{ data.snapshot_count }} snapshots) : {{ data.missing_days|join(", ") }}
+None between the first and the last of the {{ data.snapshot_count }} snapshots.
+	Aucun entre le premier et le dernier des {{ data.snapshot_count }} snapshots.
+
+# Orders
+No executed order stored yet.
+	Aucun ordre exécuté enregistré pour l'instant.
+Run a sync
+	Lancez une synchronisation
+(the collector opens the executed orders page), or import the captures in
+	(le collecteur ouvre la page des ordres exécutés), ou importez les captures dans la page
+Filled orders
+	Ordres exécutés
+bought {{ "%.2f"|format(c.buys) }} · sold {{ "%.2f"|format(c.sells) }} {{ currency }}
+	acheté {{ "%.2f"|format(c.buys) }} · vendu {{ "%.2f"|format(c.sells) }} {{ currency }}
+Net invested
+	Net investi
+purchases minus sales, before tax
+	achats moins ventes, avant taxe
+Transaction tax paid
+	Taxe sur les transactions payée
+found by pairing each order with the cash ledger
+	trouvée en appariant chaque ordre avec le journal de trésorerie
+Cross-check with the cash ledger
+	Recoupement avec le journal de trésorerie
+Impossible: no cash ledger imported yet.
+	Impossible : aucun journal de trésorerie importé pour l'instant.
+incomplete
+	incomplet
+The cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.
+	Le journal de trésorerie contient {{ c.ledger }} exécutions d'ordres, {{ c.stored }} ordres sont enregistrés. La prochaine synchronisation charge les pages manquantes.
+matches
+	concordant
+Same count ({{ c.ledger }}) and same net amount.
+	Même nombre ({{ c.ledger }}) et même montant net.
+explained
+	expliqué
+Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.
+	Même nombre ({{ c.ledger }}). Le journal débite {{ "%.2f"|format(gap) }} {{ currency }} de plus que les ordres ({{ "%.2f"|format(c.ledger_net_invested) }} contre {{ "%.2f"|format(c.net_invested) }}) : exactement la taxe sur les transactions trouvée ci-dessous.
+not explained
+	non expliqué
+Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.
+	Même nombre ({{ c.ledger }}). Le journal débite {{ "%.2f"|format(gap) }} {{ currency }} de plus que les ordres, la taxe trouvée ci-dessous est de {{ "%.2f"|format(k.fee_total) }} {{ currency }}.
+{{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.
+	{{ k.unpaired|length }} ordre(s) n'ont pas pu être appariés à une écriture du journal : leur taxe est inconnue et n'est pas comptée.
+Tax by instrument
+	Taxe par instrument
+Buys
+	Achats
+Bought ({{ currency }})
+	Acheté ({{ currency }})
+Tax ({{ currency }})
+	Taxe ({{ currency }})
+Rate
+	Taux
+Buys only, no tax on the sells observed. The rate differs by instrument. Instruments without any tax are left out.
+	Achats uniquement, aucune taxe observée sur les ventes. Le taux diffère selon l'instrument. Les instruments sans taxe sont omis.
+All orders
+	Tous les ordres
+Filter orders
+	Filtrer les ordres
+Part of the name
+	Une partie du nom
+Date (UTC)
+	Date (UTC)
+Side
+	Sens
+Unit price (derived)
+	Prix unitaire (déduit)
+Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.
+	Déduit : montant / quantité. IG ne donne pas de prix d'exécution et ne dit pas si les frais sont inclus dans le montant.
+Type
+	Type
+Tax
+	Taxe
+Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.
+	Montant du journal moins montant de l'ordre. La taxe sur les transactions est le seul coût de transaction d'IG (confirmé par le propriétaire) ; elle ne fait pas partie du montant de l'ordre.
+No order matches this filter.
+	Aucun ordre ne correspond à ce filtre.
+
+# Follow-up
+How the best {{ data.n if data else "" }} stocks of each followed screen did after each capture, next to the reference ETFs over the same dates. Followed screens are chosen on the Screening page.
+	Comment les {{ data.n if data else "" }} meilleures actions de chaque screen suivi ont évolué après chaque capture, à côté des ETF de référence aux mêmes dates. Les screens suivis se choisissent sur la page Screening.
+Nothing to follow yet. On
+	Rien à suivre pour l'instant. Sur la page
+Screening
+	Screening
+, capture the universe and click "Follow every day" on a screen: every later capture is then evaluated and kept.
+	, capturez l'univers et cliquez sur « Suivre chaque jour » sur un screen : chaque capture suivante est alors évaluée et conservée.
+Changes are TradingView's closes in the listing's unit (the exchange rate is ignored), equal weights, over the stocks priced in both captures. The latest capture has nothing after it yet. The ETFs are IG's closes of the last closed day on or before each date: a gap of a day or two is normal and short periods compare badly. The past performance of a screen says little about the next one.
+	Les variations sont les clôtures de TradingView dans l'unité de la cotation (le taux de change est ignoré), à poids égaux, sur les actions cotées dans les deux captures. La dernière capture n'a encore rien après elle. Les ETF sont les clôtures d'IG du dernier jour clôturé à cette date ou avant : un écart d'un jour ou deux est normal et les périodes courtes se comparent mal. La performance passée d'un screen en dit peu sur la suivante.
+Capture (UTC)
+	Capture (UTC)
+Days since
+	Jours écoulés
+Stocks
+	Actions
+Priced
+	Cotées
+Average change %
+	Variation moyenne %
+The stocks of each capture
+	Les actions de chaque capture
+{{ row.at[:16].replace("T", " ") }} UTC
+	{{ row.at[:16].replace("T", " ") }} UTC
+Rank
+	Rang
+Price then
+	Prix à l'époque
+Price now
+	Prix actuel
+Change %
+	Variation %
+
+# Watchlist
+The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.
+	Les instruments que vous suivez de près. Ils viennent du classement d'un screen (bouton Watch) ou sont saisis ci-dessous. Cette liste appartient à cette application ; ce n'est pas la watchlist de votre compte IG.
+Add by hand
+	Ajouter à la main
+ISIN (required)
+	ISIN (obligatoire)
+TradingView ticker
+	Ticker TradingView
+Add
+	Ajouter
+The ISIN is what identifies an instrument (a ticker is not unique). The next sync searches each new instrument on IG by its ISIN, then fetches its daily bars (euros). TradingView's figures come from the latest capture, in the listing's unit.
+	L'ISIN identifie un instrument (un ticker n'est pas unique). La prochaine synchronisation cherche chaque nouvel instrument sur IG par son ISIN, puis récupère ses bougies quotidiennes (euros). Les chiffres de TradingView viennent de la dernière capture, dans l'unité de la cotation.
+No database yet. Capture the universe on
+	Pas encore de base de données. Capturez d'abord l'univers sur la page
+first.
+	.
+The watchlist is empty. Use the Watch button in the ranking of
+	La watchlist est vide. Utilisez le bouton Watch dans le classement de la page
+, or add an ISIN above.
+	, ou ajoutez un ISIN ci-dessus.
+Name, ISIN, sector
+	Nom, ISIN, secteur
+Sector
+	Secteur
+Price
+	Prix
+Day %
+	Jour %
+1M %
+	1M %
+YTD %
+	YTD %
+1Y %
+	1A %
+Rank in the latest evaluation of the followed screen {{ s }}
+	Rang dans la dernière évaluation du screen suivi {{ s }}
+On IG
+	Sur IG
+IG close (EUR)
+	Clôture IG (EUR)
+IG 1M %
+	IG 1M %
+Added
+	Ajouté
+no figures
+	pas de chiffres
+Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed
+	Absent de la dernière capture : sous le plancher de capitalisation, pas une cotation principale, ou capturé avant sa cotation
+Remove
+	Retirer
+Remove {{ it.isin }} from the watchlist
+	Retirer {{ it.isin }} de la watchlist
+Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
+	Dernière capture : {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. « hors » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
+← Watchlist
+	← Watchlist
+This instrument is not in the watchlist.
+	Cet instrument n'est pas dans la watchlist.
+· chart {{ item.ig_chart_symbol }}
+	· graphique {{ item.ig_chart_symbol }}
+· added {{ item.added_at_utc[:10] }} ({{ item.source }})
+	· ajouté le {{ item.added_at_utc[:10] }} ({{ item.source }})
+searched {{ item.ig_checked_at_utc[:10] }}
+	recherché le {{ item.ig_checked_at_utc[:10] }}
+the next sync searches it by ISIN
+	la prochaine synchronisation le cherche par son ISIN
+Last close (IG, {{ currency }})
+	Dernière clôture (IG, {{ currency }})
+closed day {{ item.ig.date }}
+	jour clôturé : {{ item.ig.date }}
+no daily bars yet
+	pas encore de bougies quotidiennes
+Last month (IG)
+	Dernier mois (IG)
+close against about 30 days earlier
+	clôture comparée à environ 30 jours plus tôt
+Daily closes in euros (IG)
+	Clôtures quotidiennes en euros (IG)
+Daily close of {{ item.ig_name or item.isin }} in euros
+	Clôture quotidienne de {{ item.ig_name or item.isin }} en euros
+One point per closed trading day, from IG's chart (the day in progress is not stored). No missing day is filled in.
+	Un point par jour de bourse clôturé, d'après le graphique d'IG (le jour en cours n'est pas enregistré). Aucun jour manquant n'est comblé.
+Found on IG. The daily bars arrive with the next sync.
+	Trouvé sur IG. Les bougies quotidiennes arrivent à la prochaine synchronisation.
+No bars: the chart appears once the instrument has been found on IG (by its ISIN) and a sync has fetched its bars.
+	Pas de bougies : le graphique apparaît une fois l'instrument trouvé sur IG (par son ISIN) et ses bougies récupérées par une synchronisation.
+TradingView, latest capture
+	TradingView, dernière capture
+Price ({{ item.tv.currency or _("unit") }})
+	Prix ({{ item.tv.currency or _("unit") }})
+Not in the latest capture.
+	Absent de la dernière capture.
+
+# Screening
+Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.
+	Qualité et croissance, États-Unis d'abord. Les chiffres de TradingView (source non officielle) sont capturés une fois, puis filtrés et classés ici avec le profil ci-dessous. Un changement de profil relit la capture enregistrée : aucune nouvelle requête.
+Capture
+	Capture
+Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.
+	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} actions · {{ run.source }} {{ run.library_version }}.
+No capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.
+	Aucune capture pour l'instant. Le bouton envoie une requête à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
+A capture holds the whole world in one request: ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} US dollars (every amount of the capture is in dollars, prices are in the quote currency). That floor is in config.yaml, not in the profile; the countries are chosen by the profile.
+	Une capture contient le monde entier en une requête : actions ordinaires, cotations principales, capitalisation d'au moins {{ "{:,.0f}".format(capture.market_cap_min) }} dollars US (tous les montants de la capture sont en dollars, les prix sont dans la devise de cotation). Ce plancher est dans config.yaml, pas dans le profil ; les pays sont choisis par le profil.
+Profile: {{ name }}
+	Profil : {{ name }}
+edited, not saved
+	modifié, non enregistré
+Saved profiles
+	Profils enregistrés
+Load
+	Charger
+"default" (quality and growth), "value", "momentum" and "all-three" are the ready-made profiles of config.yaml; edit one and save it under a name of your own. Edited settings can be saved under a name; saving again under the same name adds a version, the latest one is used.
+	« default » (qualité et croissance), « value », « momentum » et « all-three » sont les profils prêts à l'emploi de config.yaml ; modifiez-en un et enregistrez-le sous un nom à vous. Les réglages modifiés peuvent être enregistrés sous un nom ; enregistrer à nouveau sous le même nom ajoute une version, la plus récente est utilisée.
+Save the edited settings under a name to follow them every day.
+	Enregistrez les réglages modifiés sous un nom pour les suivre chaque jour.
+followed every day
+	suivi chaque jour
+Stop following
+	Arrêter de suivre
+Follow every day
+	Suivre chaque jour
+Followed screens: {{ tracked|join(", ") if tracked else _("none") }}. Each capture evaluates them and keeps their ranked stocks.
+	Screens suivis : {{ tracked|join(", ") if tracked else _("none") }}. Chaque capture les évalue et conserve leurs actions classées.
+Advanced settings
+	Réglages avancés
+Market cap minimum
+	Capitalisation minimale
+Results at most (days old, 0 = off)
+	Résultats datant de (jours) au plus, 0 = désactivé
+0 = the age of the results is not checked (a profile on prices only)
+	0 = l'âge des résultats n'est pas vérifié (un profil sur les prix seulement)
+Smallest sector group
+	Plus petit groupe sectoriel
+Countries of domicile (comma-separated, empty = world)
+	Pays de domiciliation (séparés par des virgules, vide = monde)
+Add a region
+	Ajouter une région
+(none)
+	(aucune)
+Compare inside
+	Comparer à l'intérieur de
+Percentiles are computed inside the sector of the same country (a group with fewer stocks than the smallest group falls back to the sector, then to all)
+	Les percentiles sont calculés dans le secteur du même pays (un groupe de moins d'actions que le plus petit groupe se replie sur le secteur, puis sur l'ensemble)
+the sector of the same country
+	le secteur du même pays
+the sector, all countries together
+	le secteur, tous pays confondus
+Not in the capture (spelled differently by TradingView, or no such stock): {{ unknown_countries|join(", ") }}. Countries of the capture are listed below.
+	Absent de la capture (orthographe différente chez TradingView, ou aucune action concernée) : {{ unknown_countries|join(", ") }}. Les pays de la capture sont listés ci-dessous.
+Countries in the capture ({{ capture_countries|length }})
+	Pays de la capture ({{ capture_countries|length }})
+Sectors left out (comma-separated)
+	Secteurs exclus (séparés par des virgules)
+Exchanges left out (comma-separated)
+	Places exclues (séparées par des virgules)
+The capture only holds stocks of at least {{ "{:,.0f}".format(capture.market_cap_min) }}: a lower minimum changes nothing.
+	La capture ne contient que des actions d'au moins {{ "{:,.0f}".format(capture.market_cap_min) }} : un minimum plus bas ne change rien.
+Safety gates
+	Filtres de sécurité
+On
+	Actif
+Field
+	Champ
+Must be
+	Doit être
+If missing
+	Si absent
+Use gate {{ g.field }}
+	Utiliser le filtre {{ g.field }}
+Value for {{ g.field }}
+	Valeur pour {{ g.field }}
+If {{ g.field }} is missing
+	Si {{ g.field }} est absent
+Scores
+	Scores
+Each metric is ranked as a percentile inside the sector; a component is the mean of its metrics; the score is the weighted mean of the components.
+	Chaque métrique est classée en percentile dans le secteur ; une composante est la moyenne de ses métriques ; le score est la moyenne pondérée des composantes.
+Weight
+	Poids
+Direction of {{ m.field }}
+	Sens de {{ m.field }}
+higher is better
+	plus haut est mieux
+lower is better
+	plus bas est mieux
+Valuation cap and warnings
+	Plafond de valorisation et alertes
+Reject the most expensive by {{ p.valuation.field }}
+	Rejeter les plus chères selon {{ p.valuation.field }}
+Percentile of the sector (%)
+	Percentile du secteur (%)
+Warn if {{ f.field }} {{ f.op }}
+	Alerter si {{ f.field }} {{ f.op }}
+Evaluate
+	Évaluer
+Name
+	Nom
+e.g. stricter quality
+	p. ex. qualité plus stricte
+Save under this name
+	Enregistrer sous ce nom
+Back to default
+	Revenir au profil par défaut
+Captured
+	Capturées
+stocks in the capture
+	actions dans la capture
+Ranked
+	Classées
+passed every filter
+	ont passé tous les filtres
+Rejected
+	Rejetées
+each with its reasons below
+	chacune avec ses raisons ci-dessous
+Changes since the previous capture
+	Changements depuis la capture précédente
+{{ changes.old_at[:16].replace("T", " ") }} to {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.
+	Du {{ changes.old_at[:16].replace("T", " ") }} au {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} ci-dessous ; ensemble classé de {{ changes.size_old }} à {{ changes.size_new }} actions.
+The settings of this screen changed between the two captures: some of these moves come from the new settings, not from the market.
+	Les réglages de ce screen ont changé entre les deux captures : certains de ces mouvements viennent des nouveaux réglages, pas du marché.
+Entered the top {{ changes.n }}
+	Entrées dans le top {{ changes.n }}
+Left the top {{ changes.n }}
+	Sorties du top {{ changes.n }}
+Ranked set: in / out
+	Ensemble classé : entrées / sorties
+Rank before
+	Rang avant
+of {{ n_ranked }}
+	sur {{ n_ranked }}
+of {{ n_rejected }}
+	sur {{ n_rejected }}
+Now
+	Maintenant
+The whole ranked set: {{ changes.entered_set|length }} in, {{ changes.left_set|length }} out
+	L'ensemble classé : {{ changes.entered_set|length }} entrées, {{ changes.left_set|length }} sorties
+Entered the ranked set
+	Entrées dans l'ensemble classé
+Left the ranked set
+	Sorties de l'ensemble classé
+Why
+	Pourquoi
+This screen is followed. Its entries and exits appear once it has been evaluated on two captures.
+	Ce screen est suivi. Ses entrées et sorties apparaissent une fois évalué sur deux captures.
+Ranking
+	Classement
+{{ data["items"]|length }} rows
+	lignes
+{{ ranked|length }} rows
+	{{ ranked|length }} lignes
+{{ rejected|length }} rows
+	{{ rejected|length }} lignes
+Name, sector, ticker
+	Nom, secteur, ticker
+Name, sector or reason
+	Nom, secteur ou raison
+Score
+	Score
+ROIC %
+	ROIC %
+Op. margin %
+	Marge op. %
+Market cap (B)
+	Capitalisation (Md)
+Week %
+	Semaine %
+Results age (days)
+	Âge des résultats (jours)
+Warnings
+	Alertes
+Watch
+	Watch
+watching
+	suivie
+Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts and changes are in the unit TradingView gives (the exchange rate is ignored); ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.
+	Les scores vont de 0 à 100 : le percentile de l'action parmi les actions classées de son secteur (0 = pire, 100 = meilleur), jamais une note absolue. Les montants et variations sont dans l'unité donnée par TradingView (le taux de change est ignoré) ; les ratios sont des pourcentages ou des multiples. Un rang ne compare que les actions de cette capture et de ce profil.
+No stock passed every filter with these settings.
+	Aucune action n'a passé tous les filtres avec ces réglages.
+Why stocks were rejected
+	Pourquoi des actions ont été rejetées
+The tables show the first {{ display_rows }} rows (the best ranked first); the filter box searches those rows only. A real pagination comes later.
+	Les tableaux montrent les {{ display_rows }} premières lignes (les mieux classées d'abord) ; la zone de filtre ne cherche que dans ces lignes. Une vraie pagination viendra plus tard.
+Reason
+	Raison
+A stock can fail several filters, so the counts add up to more than the number of rejected stocks.
+	Une action peut échouer à plusieurs filtres : les comptes s'additionnent donc à plus que le nombre d'actions rejetées.
+Reasons
+	Raisons
+Nothing was rejected.
+	Rien n'a été rejeté.
+
+[strings]
+Overview
+	Vue d'ensemble
+Activity
+	Activité
+Research
+	Recherche
+System
+	Système
+All
+	Tout
+body redacted
+	corps masqué
+Deposit
+	Versement
+deposit
+	versement
+Other
+	Autre
+other
+	autre
+Unclassified
+	Non classé
+starting
+	démarrage
+yes
+	oui
+no
+	non
+Sync running…
+	Synchronisation en cours…
+Run sync
+	Lancer la synchronisation
+success
+	succès
+login_failed
+	connexion refusée
+login_required
+	connexion requise
+BUY
+	ACHAT
+SELL
+	VENTE
+the ETF
+	l'ETF
+the reference ETF
+	l'ETF de référence
+held
+	détenu
+sold
+	vendu
+out
+	hors
+none
+	aucun
+found
+	trouvé
+not on IG
+	absent d'IG
+ambiguous
+	ambigu
+to find
+	à chercher
+not found
+	introuvable
+not searched yet
+	pas encore recherché
+unit
+	unité
+Capture again
+	Capturer à nouveau
+Capture now
+	Capturer maintenant
+not ranked
+	non classé
+watching
+	suivie
+not added
+	non ajoutée
+Saved as '{name}'.
+	Enregistré sous « {name} ».
+Not applied: {why}
+	Non appliqué : {why}
+invalid form
+	formulaire invalide
+Capture failed: {e}
+	Échec de la capture : {e}
+The exploration is running and uses the same browser profile: stop it first.
+	L'exploration est en cours et utilise le même profil de navigateur : arrêtez-la d'abord.
+A sync is running and uses the same browser profile: wait for it to finish.
+	Une synchronisation est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
+config.yaml is not usable: {why}
+	config.yaml est inutilisable : {why}
+No screener capture for {h} h.
+	Aucune capture du screener depuis {h} h.
+ after {n} attempts
+	 après {n} tentatives
+Last sync: {outcome}{tries}. {message}
+	Dernière synchronisation : {outcome}{tries}. {message}
+No snapshot for {h} h.
+	Aucun snapshot depuis {h} h.
+Capture not found.
+	Capture introuvable.
+
+[js]
+Light mode
+	Mode clair
+Dark mode
+	Mode sombre
+Price (our snapshots)
+	Prix (nos snapshots)
+Average price (IG, tax not included)
+	Prix moyen (IG, taxe non incluse)
+Average cost (rebuilt, tax included)
+	Coût moyen (reconstitué, taxe incluse)
+Price at your orders (derived)
+	Prix de vos ordres (déduit)
+Buy (price paid)
+	Achat (prix payé)
+Sell (price received)
+	Vente (prix reçu)
+Quantity held
+	Quantité détenue
+Quantity
+	Quantité
+units
+	unités
+No snapshot and no order for this instrument.
+	Aucun snapshot ni ordre pour cet instrument.
+Money in
+	Argent investi
+In
+	Versé
+Your portfolio
+	Votre portefeuille
+You
+	Vous
+Shadow
+	Fantôme
+IG daily value
+	Valeur quotidienne IG
+Our snapshots
+	Nos snapshots
+Money in (deposits)
+	Argent investi (versements)
+No position in this snapshot.
+	Aucune position dans ce snapshot.
+Value
+	Valeur
+of positions
+	des positions
+P&L
+	P&L
+Avg price
+	Prix moyen
+Last price
+	Dernier prix

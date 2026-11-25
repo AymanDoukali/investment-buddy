@@ -8,7 +8,7 @@
   <div class="stats">
     {% for role in ["deposit", "other", "unclassified"] %}
     <div class="stat">
-      <div class="label">{{ role|capitalize }} ({{ totals[role].count }})</div>
+      <div class="label">{{ _(role|capitalize) }} ({{ totals[role].count }})</div>
       <div class="value {{ 'neg' if role == 'unclassified' and totals[role].count }}">{{ totals[role].total }} <small>{{ currency }}</small></div>
     </div>
     {% endfor %}
@@ -21,13 +21,13 @@
           {% for r in rows %}
           <tr>
             <td>{{ r.date }}</td><td>{{ r.amount }}</td>
-            <td>{% if r.role %}<span class="tag">{{ r.role }}</span>{% else %}<span class="tag bad">not classified</span>{% endif %}</td>
+            <td>{% if r.role %}<span class="tag">{{ _(r.role) }}</span>{% else %}<span class="tag bad">not classified</span>{% endif %}</td>
             <td>
               <span class="btn-group" role="group" aria-label="Role of the credit of {{ r.date }}">
               {% for role in ["deposit", "other"] %}
               <button class="{{ '' if r.role == role else 'off' }}" aria-pressed="{{ 'true' if r.role == role else 'false' }}"
                       hx-post="/cash-flows/role?reference_id={{ r.reference_id }}&role={{ role }}"
-                      hx-target="#credits" hx-swap="outerHTML">{{ role|capitalize }}</button>
+                      hx-target="#credits" hx-swap="outerHTML">{{ _(role|capitalize) }}</button>
               {% endfor %}
               </span>
             </td>

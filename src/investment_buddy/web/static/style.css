@@ -52,8 +52,9 @@ nav.side a:hover { background: var(--side-hover); color: #fff; }
 nav.side a[aria-current] { background: var(--side-hover); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 nav.side :focus-visible { outline-color: #fff; }
 .nav-foot { margin-top: auto; padding-top: var(--s4); }
-.theme-toggle { width: 100%; background: transparent; color: var(--side-ink); border-color: var(--side-line); }
-.theme-toggle:hover { background: var(--side-hover); color: #fff; }
+.theme-toggle, .lang-toggle { width: 100%; background: transparent; color: var(--side-ink); border-color: var(--side-line); }
+.lang-toggle { margin-top: var(--s2); }
+.theme-toggle:hover, .lang-toggle:hover { background: var(--side-hover); color: #fff; }
 .nav-toggle { display: none; background: transparent; color: #fff; border: 1px solid var(--side-line); }
 .nav-toggle:hover { background: var(--side-hover); }
 .content { min-width: 0; }

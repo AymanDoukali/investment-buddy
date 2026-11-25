@@ -65,11 +65,11 @@
         <tbody>
         {% for r in data.rows %}
         <tr>
-          <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ r.direction }}</span></td><td class="name">{{ r.instrument_name }}</td><td>{{ r.size }}</td>
+          <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td class="name">{{ r.instrument_name }}</td><td>{{ r.size }}</td>
           <td>{{ r.cash_amount }}</td>
           <td>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
           <td>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
-          <td>{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else "unknown" }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
+          <td>{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else _("unknown") }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
           <td>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td>
         </tr>
         {% else %}

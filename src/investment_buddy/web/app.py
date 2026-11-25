@@ -14,20 +14,29 @@ import yaml
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
+from investment_buddy.web import i18n
+from investment_buddy.web.i18n import tr
 from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(directory=HERE / "templates")
+templates = i18n.Templates(HERE / "templates")
 _cfg = config.get()
-templates.env.globals["poll_seconds"] = _cfg.web.poll_seconds  # refresh rate of the live panels
-templates.env.globals["currency"] = _cfg.general.currency
+templates.set_global("poll_seconds", _cfg.web.poll_seconds)  # refresh rate of the live panels
+templates.set_global("currency", _cfg.general.currency)
+templates.set_global("language_cookie", _cfg.web.language_cookie)
+templates.set_global("language_cookie_days", _cfg.web.language_cookie_days)
 # a changed static file gets a new address, so that the browser never keeps an old script or stylesheet
-templates.env.globals["static_v"] = lambda name: int((HERE / "static" / name).stat().st_mtime)
+templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))
+
+@app.middleware("http")
+async def set_language(request: Request, call_next):
+    i18n.lang.set(i18n.pick(request))  # read by tr() and by the template environment of the language
+    return await call_next(request)
+
 
 # shortcut: the handle lives in server memory, a server restart forgets a running exploration; upgrade with a pid file if needed.
 proc: subprocess.Popen | None = None
@@ -226,9 +235,9 @@ async def screening_apply(request: Request):
                 screening.save_profile(conn, form.get("save_as", ""), p)
             finally:
                 conn.close()
-            name, edited, notice = form["save_as"].strip(), False, f"Saved as '{form['save_as'].strip()}'."
+            name, edited, notice = form["save_as"].strip(), False, tr("Saved as '{name}'.", name=form["save_as"].strip())
     except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:  # ValidationError is a ValueError
-        p, edited, error = p or base, True, f"Not applied: {str(e).splitlines()[0] if str(e) else 'invalid form'}"
+        p, edited, error = p or base, True, tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form"))
     return templates.TemplateResponse(request, "screening.html", _screening_view(name, p, edited, notice, error))
 
 
@@ -285,7 +294,7 @@ async def watchlist_add(request: Request):
     """The Watch button of the ranking (htmx): answers with the small tag that replaces the button."""
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
-    html = '<span class="tag ok">watching</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">not added</span>'
+    html = f'<span class="tag ok">{tr("watching")}</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">{tr("not added")}</span>'
     return HTMLResponse(html)
 
 
@@ -347,7 +356,7 @@ def screening_capture(request: Request):
         finally:
             conn.close()
     except (ValueError, OSError, RuntimeError, KeyError, sqlite3.Error) as e:
-        return templates.TemplateResponse(request, "screening.html", _screening_view(error=f"Capture failed: {e}"))
+        return templates.TemplateResponse(request, "screening.html", _screening_view(error=tr("Capture failed: {e}", e=e)))
     return RedirectResponse("/screening", status_code=303)
 
 
@@ -446,7 +455,7 @@ def _screener_alert() -> str | None:
     except (RuntimeError, sqlite3.Error):
         return None
     hours = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 3600 if last else None
-    return f"No screener capture for {round(hours)} h." if hours and hours > _cfg.schedule.alert_after_hours else None
+    return tr("No screener capture for {h} h.", h=round(hours)) if hours and hours > _cfg.schedule.alert_after_hours else None
 
 
 def alert() -> str | None:
@@ -456,14 +465,14 @@ def alert() -> str | None:
         return None
     s = v["status"]
     if s and s["state"] == "finished" and s["outcome"] != "success":
-        tries = f" after {s['attempts']} attempts" if s.get("attempts", 1) > 1 else ""
-        return f"Last sync: {s['outcome']}{tries}. {s['message']}"
+        tries = tr(" after {n} attempts", n=s["attempts"]) if s.get("attempts", 1) > 1 else ""
+        return tr("Last sync: {outcome}{tries}. {message}", outcome=s["outcome"], tries=tries, message=s["message"])
     if v["age_hours"] is not None and v["age_hours"] > _cfg.schedule.alert_after_hours:
-        return f"No snapshot for {round(v['age_hours'])} h."
+        return tr("No snapshot for {h} h.", h=round(v["age_hours"]))
     return _screener_alert()
 
 
-templates.env.globals["alert"] = alert
+templates.set_global("alert", alert)
 
 
 def _sync_panel(request: Request, note: str | None = None):
@@ -484,12 +493,12 @@ def sync_status(request: Request):
 def sync_start(request: Request):
     global sync_proc
     if _running(proc):  # same browser profile: two Edge instances cannot share it
-        return _sync_panel(request, "The exploration is running and uses the same browser profile: stop it first.")
+        return _sync_panel(request, tr("The exploration is running and uses the same browser profile: stop it first."))
     if not _running(sync_proc):
         try:
             config.load()
         except (OSError, yaml.YAMLError, ValidationError) as e:
-            return _sync_panel(request, f"config.yaml is not usable: {str(e).splitlines()[0]}")
+            return _sync_panel(request, tr("config.yaml is not usable: {why}", why=str(e).splitlines()[0]))
         captures.DATA_DIR.mkdir(exist_ok=True)
         log = captures.SYNC_LOG_FILE.open("w", encoding="utf-8")
         sync_proc = subprocess.Popen(
@@ -517,7 +526,7 @@ def status(request: Request):
 def start(request: Request):
     global proc
     if _running(sync_proc):
-        return _panel(request, "A sync is running and uses the same browser profile: wait for it to finish.")
+        return _panel(request, tr("A sync is running and uses the same browser profile: wait for it to finish."))
     if proc is None or proc.poll() is not None:
         captures.DATA_DIR.mkdir(exist_ok=True)
         captures.STOP_FILE.unlink(missing_ok=True)
@@ -557,7 +566,7 @@ def raw_item(request: Request, day: str, file: str):
     ok = re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"[A-Za-z0-9._+-]+\.json", file)
     path = captures.SNAPSHOTS_DIR / day / file
     if not ok or not path.is_file():
-        return templates.TemplateResponse(request, "_capture_detail.html", {"error": "Capture not found."})
+        return templates.TemplateResponse(request, "_capture_detail.html", {"error": tr("Capture not found.")})
     text = path.read_text(encoding="utf-8")
     # Decimal keeps the full precision of numbers (exact quantities); shown as strings.
     pretty = json.dumps(json.loads(text, parse_float=Decimal), indent=2, default=str)

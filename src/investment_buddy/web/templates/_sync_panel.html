@@ -5,7 +5,7 @@
     {% else %}<span class="empty">none yet</span>{% endif %}</p>
 
   {% if v.running %}
-    <p aria-live="polite"><span class="tag">running</span> Step: {{ v.status.step if v.status else "starting" }}. It runs in the background.</p>
+    <p aria-live="polite"><span class="tag">running</span> Step: {{ v.status.step if v.status else _("starting") }}. It runs in the background.</p>
   {% elif v.died %}
     <p class="error"><span class="tag bad">stopped</span> The collector stopped unexpectedly:</p>
     <pre>{{ v.log }}</pre>
@@ -13,13 +13,13 @@
     <p class="error"><span class="tag bad">unknown</span> A run was in progress when the server restarted, its state is unknown. See data/sync.log.</p>
   {% elif v.status %}
     {% set s = v.status %}
-    <p class="{{ '' if s.outcome == 'success' else 'error' }}"><span class="tag {{ 'ok' if s.outcome == 'success' else 'bad' }}">{{ s.outcome }}</span> {{ s.message }}</p>
+    <p class="{{ '' if s.outcome == 'success' else 'error' }}"><span class="tag {{ 'ok' if s.outcome == 'success' else 'bad' }}">{{ _(s.outcome) }}</span> {{ s.message }}</p>
     <details>
       <summary>Run details</summary>
       <p class="note">Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC.
-        Portfolio pages: {{ s.assets_pages }}, value history: {{ "yes" if s.history_seen else "no" }}
-        (full range: {{ "yes" if s.full_history_seen else "no" }}),
-        transactions: {{ "yes" if s.ledger_seen else "no" }}, instrument pages: {{ s.instruments_visited }},
+        Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }}
+        (full range: {{ _("yes") if s.full_history_seen else _("no") }}),
+        transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }},
         new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }}, {% if s.orders_total_pages is defined %}executed orders: {{ s.orders_pages }} of {{ s.orders_total_pages }} pages, {{ s.orders_new }} new.{% endif %}
         {% if s.benchmark_bars_new is defined %}Daily bars (reference ETFs and watchlist): {{ s.benchmark_bars_new }} new.{% endif %}
         {% if s.watchlist_searched %}Watchlist searched on IG: {% for isin, st in s.watchlist_searched.items() %}{{ isin }} {{ st }}{{ ", " if not loop.last }}{% endfor %}.{% endif %}
@@ -30,5 +30,5 @@
     <p class="empty">No run yet.</p>
   {% endif %}
 
-  <button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" {{ "disabled" if v.running }}>{{ "Sync running…" if v.running else "Run sync" }}</button>
+  <button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" {{ "disabled" if v.running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button>
 </div>

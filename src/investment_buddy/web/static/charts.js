@@ -14,6 +14,7 @@ window.Charts = (() => {
   const pts = (arr, key = 'y') => arr.map((p) => [p.t, p[key]]); // a null value breaks the line: a day without data
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
   const fade = (hex, a = 0.22) => ({type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{offset: 0, color: rgba(hex, a)}, {offset: 1, color: rgba(hex, 0)}]});
+  const dateLocale = document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB'; // numbers keep the format of the tables (point decimals)
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Axes, legend, tooltip frame and fonts that follow the page theme.
@@ -37,8 +38,8 @@ window.Charts = (() => {
     if (!list.length) return '';
     const when = new Date(list[0].axisValue);
     const timed = String(list[0].value[0]).length > 10;
-    const head = when.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})
-      + (timed ? ' ' + when.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : '');
+    const head = when.toLocaleDateString(dateLocale, {day: 'numeric', month: 'short', year: 'numeric'})
+      + (timed ? ' ' + when.toLocaleTimeString(dateLocale, {hour: '2-digit', minute: '2-digit'}) : '');
     const rows = list.map((p) => `<div style="display:flex;justify-content:space-between;gap:20px"><span>${p.marker}${esc(p.seriesName)}</span>`
       + `<b style="font-variant-numeric:tabular-nums">${plain.includes(p.seriesName) ? plainNumber.format(p.value[1]) : money(p.value[1], cur, d)}${p.value[2] != null ? ' · ' + esc(p.value[2]) : ''}</b></div>`).join('');
     return `<div style="margin-bottom:6px;opacity:.7">${head}</div>${rows}`;

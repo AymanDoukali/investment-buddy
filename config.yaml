@@ -168,6 +168,8 @@ watchlist: # what the sync does on IG for the instruments of the watchlist (low 
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels
   log_tail_lines: 15 # lines of a log shown when a process fails
+  language_cookie: lang # name of the cookie that keeps the interface language (en or fr)
+  language_cookie_days: 365
 
 screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scanner through tradingview-screener (unofficial endpoint)
   source: tradingview-screener

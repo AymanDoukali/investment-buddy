@@ -9,11 +9,11 @@
   <p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures in <a href="/raw-data">Raw data</a>.</p>
 {% else %}
   {% set d = data %}
-  {% set etf = d.etf.split(":")[-1] if d.etf else "the ETF" %}
+  {% set etf = d.etf.split(":")[-1] if d.etf else _("the ETF") %}
   {% set losing = d.rows|selectattr('total', 'lt', 0)|list %}
   {% set beating = d.rows|rejectattr('vs_etf', 'none')|selectattr('vs_etf', 'gt', 0)|list %}
   {% set m = d.rows|map(attribute='total')|map('abs')|max %}
-  <p class="lead">What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or "the reference ETF" }}{% if d.etf_day %} ({{ d.etf_day }}){% endif %}.</p>
+  <p class="lead">What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}{% if d.etf_day %} ({{ d.etf_day }}){% endif %}.</p>
   <div class="stats">
     <div class="stat">
       <div class="label">Total gain</div>
@@ -55,7 +55,7 @@
         <tbody>
           {% for r in d.rows %}
           <tr>
-            <td class="name">{{ r.name }}</td><td><span class="tag">{{ "held" if r.held else "sold" }}</span></td>
+            <td class="name">{{ r.name }}</td><td><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
             <td>{{ "%.2f"|format(r.bought) }}</td><td>{{ "%.2f"|format(r.sold) }}</td>
             <td class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
             <td class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>

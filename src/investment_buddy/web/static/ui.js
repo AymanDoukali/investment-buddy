@@ -13,7 +13,7 @@
 
   // Light / dark: the choice is kept in this browser. The charts redraw on the `themechange` event.
   const themeButton = document.querySelector('.theme-toggle');
-  const showTheme = () => { themeButton.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
+  const showTheme = () => { themeButton.textContent = tr(document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'); };
   if (themeButton) {
     showTheme();
     themeButton.addEventListener('click', () => {
@@ -22,6 +22,16 @@
       localStorage.setItem('theme', next);
       showTheme();
       document.dispatchEvent(new CustomEvent('themechange'));
+    });
+  }
+
+  // Language: the server renders the page in the language of the cookie, so a change is a cookie and a reload.
+  const langButton = document.querySelector('.lang-toggle');
+  if (langButton) {
+    langButton.addEventListener('click', () => {
+      const d = langButton.dataset;
+      document.cookie = `${d.cookie}=${d.to}; path=/; max-age=${d.days * 86400}; SameSite=Lax`;
+      location.reload();
     });
   }
 
