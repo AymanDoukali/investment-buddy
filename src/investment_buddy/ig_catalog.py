@@ -146,8 +146,11 @@ def capture(visible: bool = False) -> list[dict]:
 
     def on_request(req):
         if req.method == "POST" and urlsplit(req.url).path.endswith("/instruments/search") and not headers:
-            headers["url"] = req.url
-            headers["h"] = {k: v for k, v in req.all_headers().items() if k.lower() in _HEADERS}
+            try:
+                h = {k: v for k, v in req.all_headers().items() if k.lower() in _HEADERS}
+            except Exception:  # noqa: BLE001 (request cancelled while the page navigates: wait for the next search request)
+                return
+            headers.update(url=req.url, h=h)  # set together, so a half-filled `headers` never ends the wait
 
     from playwright.sync_api import sync_playwright  # only a capture needs the browser, not the pages that read the catalogue
 
