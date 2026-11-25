@@ -182,14 +182,23 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     min_p_beat_benchmark: 0.55 # BUY or ADD below this probability of beating the benchmark is lowered to WATCH or HOLD (the prompt states the same rule)
     max_pack_age_days: 14 # a pack older than this is flagged: the data of the decision is stale
     price_range: [0.1, 5] # the prices of an answer must stay within these multiples of the pack's close, else the answer is refused (a typo, or another currency)
+  indicators: # the price table of a pack: computed by indicators.py from IG's daily closes (owner's decision, 2026-11-25), never taken from TradingView
+    sma: [50, 200] # simple moving averages, in daily bars
+    rsi_period: 14 # Wilder's smoothing
+    volatility_days: 21 # standard deviation of the daily log returns of the last N bars, annualised
+    trading_days_per_year: 252
+    changes_days: {1w: 7, 1m: 30, 3m: 91, 6m: 182, 1y: 365} # calendar days back; the reference close is the last bar on or before that date
+    ref_tolerance_days: 10 # a reference bar further than this from its date (a thin venue) gives no change rather than a wrong one
+    year_days: 365 # window of the 52-week high and low
+    year_slack_days: 7 # the history must reach back to this many days after the window starts, else the 52-week figures are missing
+    stale_days: 5 # a last bar older than this before the TradingView capture date is flagged in the pack
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
   deep_dive: # prompt P2: one stock, one decision
-    contract: deep_dive/2 # the active version; its text is prompts/deep_dive_2.md (a change of the text is a new version; version 1 stays for the packs already stored)
+    contract: deep_dive/3 # the active version; its text is prompts/deep_dive_3.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)
     sections: # the fields of the capture shown in the pack, in this order (a missing value is listed in the pack)
       Identity: [description, isin, exchange, currency, country, sector, industry, market_cap_basic, fundamental_currency_code]
-      Price and trend: [close, change, Perf.W, Perf.1M, Perf.3M, Perf.6M, Perf.YTD, Perf.Y, Perf.5Y, price_52_week_high, price_52_week_low,
-                        SMA50, SMA200, RSI, Volatility.M, beta_1_year, average_volume_30d_calc]
+      Risk (TradingView): [beta_1_year]
       Profitability: [gross_margin_ttm, operating_margin_ttm, net_margin_ttm, free_cash_flow_margin_ttm, return_on_invested_capital_fq,
                       return_on_equity_fq, return_on_assets_fq]
       Growth: [total_revenue_yoy_growth_ttm, gross_profit_yoy_growth_ttm, earnings_per_share_diluted_yoy_growth_ttm, total_revenue_cagr_5y,

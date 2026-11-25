@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from investment_buddy import config, research_models, screener, screening
+from investment_buddy import config, indicators, research, research_models, screener, screening
 
 FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
 CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
@@ -34,10 +34,16 @@ def pack_row(conn: sqlite3.Connection, pack_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM research_pack WHERE pack_id = ?", (pack_id,)).fetchone()
 
 
-def _stock(conn: sqlite3.Connection, run_id: int, ticker: str) -> dict | None:
-    df = screener.load_run(conn, run_id)[1]
-    hit = df[df["ticker"] == ticker]
-    return hit.iloc[0].to_dict() if len(hit) else None
+def _pack_close(conn: sqlite3.Connection, pack: sqlite3.Row) -> tuple[float | None, bool]:
+    """(the close the prices of an answer are judged against, whether it is IG's). The packs of the first prompt versions (1 and 2) have
+    no price line: their close is TradingView's, in the listing currency, read in the capture they were built from."""
+    price = research.pack_price(pack["pack_text"])
+    if price:
+        return price[0], True
+    df = screener.load_run(conn, pack["run_id"])[1]
+    hit = df[df["ticker"] == pack["ticker"]]
+    close = hit.iloc[0].get("close") if len(hit) else None
+    return (float(close) if close is not None and close == close else None), False
 
 
 def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
@@ -76,8 +82,9 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
     cited = {i for claim in r.evidence for i in claim.src} | {i for risk in r.risks for i in risk.src} | {c.src for c in ans.data_conflicts}
     if cited - set(ids):
         errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
-    stock = _stock(conn, pack["run_id"], pack["ticker"])
-    close = stock.get("close") if stock else None
+    close, from_ig = _pack_close(conn, pack)
+    if from_ig and forecast.currency != config.get().general.currency:
+        errors.append(f"forecast.currency is {forecast.currency}, expected {config.get().general.currency}: the prices are IG's, in euros")
     if close and close > 0:
         lo, hi = cfg.guardrails.price_range
         prices = {**{s.case: s.price for s in forecast.scenarios}, "fair_value.low": forecast.fair_value.low, "fair_value.high": forecast.fair_value.high}
@@ -99,7 +106,7 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
         c["kind"] = "hypothesis"
     if facts:
         out["warnings"].append(f"{len(facts)} fact(s) without a source were turned into hypotheses")
-    vocabulary = {"close", *(f for fields in cfg.deep_dive.sections.values() for f in fields)}
+    vocabulary = {*indicators.names(), *(f for fields in cfg.deep_dive.sections.values() for f in fields)}
     for key in ("entry_conditions", "kill_criteria"):
         for i, t in enumerate(data["result"]["decision"][key]):
             if "field" in t and t["field"] not in vocabulary:
@@ -165,14 +172,15 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
     g = cfg.guardrails
     now = now or datetime.now(timezone.utc)
     res, d, f = data["result"], data["result"]["decision"], data["result"]["forecast"]
-    at_pack = _stock(conn, pack["run_id"], pack["ticker"]) or {}
+    close_pack, from_ig = _pack_close(conn, pack)
     latest = screener.latest_run(conn)
-    row = None
+    tv = None
     if latest:
         hit = latest[1][latest[1]["ticker"] == pack["ticker"]]
-        row = hit.iloc[0].to_dict() if len(hit) else None
-    close_pack = at_pack.get("close")
-    close = (row or {}).get("close") or close_pack
+        tv = hit.iloc[0].to_dict() if len(hit) else None
+    live = research.ig_figures(conn, pack["isin"])  # IG's latest bars: today's close, and the figures a trigger may name
+    close = ((live or {}).get("close") if from_ig else None) or close_pack  # an old pack's prices are in another currency: IG's close would not fit them
+    row = {**(tv or {}), **(live or {})}  # what a trigger of the answer is read against
     scenarios = []
     for s in f["scenarios"]:
         scenarios.append({**s, "ret": (s["price"] / close - 1) * 100})
@@ -182,9 +190,9 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
     reward_risk = (bull - close) / (close - bear) if bear < close < bull else None
 
     ranked = None
-    if latest and row is not None:
+    if latest and tv is not None and pack["profile"]:  # a stock chosen without a screen has no screen to fail
         try:
-            p = screening.load_profile(conn, pack["profile"] or screening.DEFAULT)
+            p = screening.load_profile(conn, pack["profile"])
         except ValueError:
             p = screening.default_profile()
         ev = screener.evaluated(conn, latest[0]["run_id"], p).set_index("ticker")

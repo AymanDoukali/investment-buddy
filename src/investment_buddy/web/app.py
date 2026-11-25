@@ -468,13 +468,13 @@ def _pack(conn: sqlite3.Connection, ticker: str, isin: str, profile: str) -> dic
     ticker, isin = ticker.strip(), isin.strip().upper()
     if not isin and watchlist.ISIN.fullmatch(ticker.upper()):  # the box of the page takes a ticker or an ISIN
         ticker, isin = "", ticker.upper()
-    return research.build_pack(conn, ticker or None, isin or None, profile)
+    return research.build_pack(conn, ticker or None, isin or None, profile or None)  # no profile: the stock was chosen without a screen
 
 
 @app.get("/research")
-def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = screening.DEFAULT):
+def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = ""):
     """The pack and the prompt of one stock, built on read (nothing is stored until the prompt is copied)."""
-    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT], "stored": []}
+    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT], "stored": [], "no_ig": None}
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
@@ -485,6 +485,8 @@ def research_page(request: Request, ticker: str = "", isin: str = "", profile: s
                     ctx["pack"] = _pack(conn, ticker, isin, profile)
             finally:
                 conn.close()
+        except research.NoIgPrices as e:  # no IG price history: say why, and offer the watchlist when that is the next step
+            ctx["no_ig"] = {"why": tr(e.args[0]), "isin": e.isin, "ticker": e.ticker, "name": e.name, "addable": e.addable}
         except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
             ctx["error"] = str(e)
     return templates.TemplateResponse(request, "research.html", ctx)
@@ -497,7 +499,7 @@ async def research_store(request: Request):
     try:
         conn = db.connect(migrate=False)
         try:
-            pack = _pack(conn, form.get("ticker", ""), form.get("isin", ""), form.get("profile", screening.DEFAULT))
+            pack = _pack(conn, form.get("ticker", ""), form.get("isin", ""), form.get("profile", ""))
             if pack["pack_id"] != form.get("pack_id"):
                 raise ValueError(tr("The data changed since the page was opened: reload it and copy again."))
             research.store(conn, pack)

@@ -355,7 +355,20 @@ class Guardrails(BaseModel):
     price_range: tuple[float, float]
 
 
+class Indicators(BaseModel):
+    sma: list[int]
+    rsi_period: int = Field(ge=2)
+    volatility_days: int = Field(ge=2)
+    trading_days_per_year: int = Field(ge=1)
+    changes_days: dict[str, int]
+    ref_tolerance_days: int = Field(ge=0)
+    year_days: int = Field(ge=30)
+    year_slack_days: int = Field(ge=0)
+    stale_days: int = Field(ge=0)
+
+
 class Research(BaseModel):
+    indicators: Indicators
     guardrails: Guardrails
     language: Literal["fr", "en"]
     horizon_months: int = Field(ge=1, le=36)

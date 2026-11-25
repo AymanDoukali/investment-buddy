@@ -1,23 +1,39 @@
 import json
 import re
 import typing
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
 from pydantic import BaseModel, ValidationError
 from test_screening import stock
 
-from investment_buddy import config, db, research, research_answer, research_models, screener
+from investment_buddy import config, db, indicators, research, research_answer, research_models, screener, watchlist
 
 AT = "2026-11-25T10:00:00+00:00"
 ISIN = "US0000000001"
 
 
-def _capture(conn, quality=2.0):
+def _ig(conn, isin=ISIN, days=300, last=50.0, end=date(2026, 11, 24), instrument_id="ig-aaa"):
+    """The stock found on IG, with `days` daily bars rising to `last` (a close of 60 % of it at the start)."""
+    watchlist.add(conn, isin, "NASDAQ:AAA", "Alpha", "manual")
+    watchlist.record_search(conn, isin, "found", {"id": instrument_id, "name": "Alpha", "type": "SHARES", "chart_symbol": "TRADEGATE:AAA"})
+    fetch = conn.execute("INSERT INTO price_fetch (instrument_id, symbol, captured_at_utc, bar_count, first_bar_date, last_bar_date, source_file, source_sha256) "
+                         "VALUES (?, 'TRADEGATE:AAA', ?, ?, ?, ?, 'f', 'h')", (instrument_id, AT, days, (end - timedelta(days=days - 1)).isoformat(), end.isoformat())).lastrowid
+    for i in range(days):
+        c = last * (0.6 + 0.4 * i / (days - 1))
+        conn.execute("INSERT INTO price_bar VALUES (?, ?, ?, ?, ?, ?, '0', ?)", (instrument_id, (end - timedelta(days=days - 1 - i)).isoformat(),
+                                                                                f"{c:.2f}", f"{c * 1.01:.2f}", f"{c * 0.99:.2f}", f"{c:.2f}", fetch))
+    conn.commit()
+
+
+def _capture(conn, quality=2.0, ig=True):
     rows = [{**stock("NASDAQ:AAA", quality, close=50, market_cap_basic=5e9), "description": "Alpha Inc.", "currency": "USD", "isin": ISIN},
             {**stock("NASDAQ:BBB", market_cap_basic=6e9), "isin": "US0000000002"}, {**stock("NYSE:CCC", market_cap_basic=9e10), "isin": "US0000000003"},
             {**stock("NYSE:DDD", sector="Health"), "isin": "US0000000004"}]
     screener.store(conn, pd.DataFrame(rows), {}, AT)
+    if ig:
+        _ig(conn)
 
 
 def _hold(conn):
@@ -33,7 +49,10 @@ def test_the_pack_holds_the_capture_the_peers_and_the_position_and_its_id_is_sta
     _capture(conn)
     _hold(conn)
     pack = research.build_pack(conn, "NASDAQ:AAA")
-    assert pack["held"] and "| close | 50 |" in pack["text"] and "price_52_week_high" in pack["missing"]  # a missing value is listed
+    assert pack["held"] and "| close | 50.00 |" in pack["text"] and "- price: close 50.00 EUR on 2026-11-24 (IG, TRADEGATE:AAA)" in pack["text"]
+    assert research.pack_price(pack["text"]) == (50.0, "EUR", "2026-11-24")
+    assert "high_52w" in pack["missing"] and "change_6m" not in pack["missing"]  # 300 days of history: no 52-week figure, and it says so
+    assert "No screen was applied" in pack["text"] and "screen rank" not in pack["text"]  # a profile is optional
     position = pack["text"].split("## Position")[1].split("## Benchmark")[0]
     assert "weight 5.0 %" in position and "151" not in position  # the cost basis stays out of the judgment
     peers = pack["text"].split("## Peers")[1].split("## Position")[0]
@@ -41,6 +60,8 @@ def test_the_pack_holds_the_capture_the_peers_and_the_position_and_its_id_is_sta
     assert research.build_pack(conn, isin=ISIN)["pack_id"] == pack["pack_id"]  # the same data has the same id, by ticker or by ISIN
     assert research.store(conn, pack) and not research.store(conn, pack)  # insert-only
     assert research.build_pack(conn, "aaa")["pack_id"] == pack["pack_id"]  # the bare symbol is enough
+    screened = research.build_pack(conn, "aaa", profile="default")
+    assert "Profile: default" in screened["text"] and "screen rank" in screened["text"] and screened["pack_id"] != pack["pack_id"]
     with pytest.raises(ValueError):
         research.build_pack(conn, "NYSE:NOPE")
 
@@ -90,10 +111,10 @@ def test_migrations_from_13_add_the_research_tables(tmp_path):
 
 
 
-def _stored(tmp_path, quality=0.5):
+def _stored(tmp_path, quality=0.5, profile=None):
     conn = db.connect(tmp_path / "t.db")
     _capture(conn, quality)  # the cheapest of its peers: the screen keeps it
-    pack = research.build_pack(conn, "NASDAQ:AAA")
+    pack = research.build_pack(conn, "NASDAQ:AAA", profile=profile)
     research.store(conn, pack)
     return conn, pack, json.loads(re.search(r"```json\n(.*?)\n```", pack["prompt"], re.S).group(1))
 
@@ -190,6 +211,70 @@ def test_every_limit_the_validator_enforces_is_written_in_the_prompt(tmp_path):
                 walk(sub)
 
     walk(research_models.DeepDiveAnswer.model_json_schema())
-    exempt = ("contract", "pack_id", "scenarios")  # echoed values, and a fixed triple
+    exempt = ("contract", "pack_id", "currency", "scenarios")  # values the prompt gives exactly, and a fixed triple
     missing = sorted((n, v) for n, v in limits if n not in exempt and not re.search(rf"\b{n}\??: [^\n]*?(<=|\.\.){v}\b", contract))
     assert not missing, missing
+
+
+def test_a_stock_without_ig_prices_has_no_pack_and_says_why(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    _capture(conn, ig=False)
+    with pytest.raises(research.NoIgPrices, match="not in the watchlist") as e:
+        research.build_pack(conn, "NASDAQ:AAA")
+    assert e.value.addable and e.value.isin == ISIN and e.value.ticker == "NASDAQ:AAA"
+    watchlist.add(conn, ISIN, "NASDAQ:AAA", "Alpha", "research")
+    with pytest.raises(research.NoIgPrices, match="no Sync has searched") as e:
+        research.build_pack(conn, "NASDAQ:AAA")
+    assert not e.value.addable
+    watchlist.record_search(conn, ISIN, "not_found")
+    with pytest.raises(research.NoIgPrices, match="does not offer"):
+        research.build_pack(conn, "NASDAQ:AAA")
+    watchlist.record_search(conn, ISIN, "found", {"id": "ig-aaa", "name": "Alpha", "type": "SHARES", "chart_symbol": "TRADEGATE:AAA"})
+    with pytest.raises(research.NoIgPrices, match="prices were not fetched"):
+        research.build_pack(conn, "NASDAQ:AAA")
+
+
+def test_the_price_figures_come_from_the_bars_and_are_missing_where_the_history_is_too_short():
+    bars = [{"day": date(2026, 1, 1) + timedelta(days=i), "high": 10.0 + i + 1, "low": 10.0 + i - 1, "close": 10.0 + i} for i in range(100)]
+    f = indicators.figures(bars)
+    assert f["close"] == 109.0 and f["change_1d"] == pytest.approx((109 / 108 - 1) * 100) and f["change_1m"] == pytest.approx((109 / 79 - 1) * 100)
+    assert f["sma50"] == pytest.approx(sum(10.0 + i for i in range(50, 100)) / 50)
+    assert f["sma200"] is None and f["high_52w"] is None and f["change_1y"] is None and f["change_6m"] is None  # nothing is extrapolated
+    assert f["change_ytd"] is None  # no bar before 1 January
+    assert f["rsi14"] == 100.0 and f["volatility_21d"] > 0  # only rises: no loss at all
+    assert indicators.figures([])["close"] is None
+    thin = bars[:20] + bars[90:]  # a venue that did not trade for 70 days: the closest bar before the one-month date is 50 days away
+    assert indicators.figures(thin)["change_1m"] is None and indicators.figures(thin)["change_1w"] is not None
+
+
+def test_the_guardrail_of_the_screen_applies_only_when_a_screen_was_chosen(tmp_path):
+    conn, pack, obj = _stored(tmp_path, quality=2.0, profile="default")  # the dearest of its peers: the default screen rejects it
+    obj["result"]["decision"].update(action="BUY", max_buy_price=60.0)
+    for s, price in zip(obj["result"]["forecast"]["scenarios"], (40, 55, 70)):
+        s["price"] = price
+    obj["result"]["forecast"].update(p_beat_benchmark=0.7)
+    assert _answer(conn, pack, obj)["card"]["reasons"] == ["the stock no longer passes the screen"]
+    conn2, pack2, obj2 = _stored(tmp_path / "other", quality=2.0)  # same stock, chosen without a screen
+    obj2["result"]["decision"].update(action="BUY", max_buy_price=60.0)
+    for s, price in zip(obj2["result"]["forecast"]["scenarios"], (40, 55, 70)):
+        s["price"] = price
+    obj2["result"]["forecast"].update(p_beat_benchmark=0.7)
+    assert _answer(conn2, pack2, obj2)["card"]["reasons"] == []
+
+
+def test_the_prices_of_an_answer_must_be_in_euros(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    obj["result"]["forecast"]["currency"] = "USD"
+    a = _answer(conn, pack, obj)
+    assert not a["valid"] and "forecast.currency is USD" in a["errors"][0]
+
+
+def test_a_pack_of_the_first_prompt_versions_is_still_judged_against_its_own_close(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    old = research.pack_price(pack["text"])
+    legacy = pack["text"].replace(f"- price: close {old[0]:.2f} EUR on {old[2]} (IG, TRADEGATE:AAA)" + chr(10), "")  # no price line: the text of a version 1 or 2 pack
+    conn.execute("UPDATE research_pack SET pack_text = ?, contract = 'deep_dive/2' WHERE pack_id = ?", (legacy, pack["pack_id"]))
+    obj["contract"] = "deep_dive/2"
+    obj["result"]["forecast"]["currency"] = "USD"  # the listing currency, as the old prompt asked
+    a = _answer(conn, pack, obj)
+    assert a["valid"] and a["card"]["close"] == 50  # the close of the capture the pack was built from

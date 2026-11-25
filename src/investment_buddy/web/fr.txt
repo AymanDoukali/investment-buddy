@@ -931,8 +931,16 @@ Screen profile
 	Profil de screen
 Build the pack
 	Préparer le dossier
-Stocks of the latest stock capture only. The Research links of the Screening, Watchlist and Portfolio pages fill this form.
-	Uniquement les actions de la dernière capture d'actions. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
+A stock of the latest stock capture that IG offers and whose IG prices were fetched. A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.
+	Une action de la dernière capture d'actions qu'IG propose et dont les cours IG ont été récupérés. Le profil de screen est facultatif : sans lui, le dossier n'a pas de bloc Screen. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
+No pack:
+	Pas de dossier :
+The prices of a pack are IG's. Without them the stock cannot be analysed.
+	Les cours d'un dossier sont ceux d'IG. Sans eux, l'action ne peut pas être analysée.
+Add to the watchlist
+	Ajouter à la watchlist
+The next Sync searches the stock on IG and fetches its prices. Then build the pack again.
+	La prochaine Sync cherche l'action chez IG et récupère ses cours. Préparez ensuite le dossier à nouveau.
 AAPL, NASDAQ:AAPL or an ISIN
 	AAPL, NASDAQ:AAPL ou un ISIN
 Copy the prompt
@@ -1309,6 +1317,23 @@ Not done
 	Pas fait
 I disagree
 	Pas d'accord
+
+No screen
+	Aucun screen
+no screen
+	aucun screen
+the capture has no ISIN for this stock, so IG cannot be searched
+	la capture n'a pas d'ISIN pour cette action : IG ne peut pas être interrogé
+not in the watchlist: IG was never asked about this stock
+	absente de la watchlist : IG n'a jamais été interrogé sur cette action
+in the watchlist, but no Sync has searched it on IG yet
+	dans la watchlist, mais aucune Sync ne l'a encore cherchée chez IG
+IG does not offer it: the search by ISIN found nothing
+	IG ne la propose pas : la recherche par ISIN n'a rien trouvé
+IG's search by ISIN was ambiguous: it cannot be matched
+	la recherche d'IG par ISIN est ambiguë : l'action ne peut pas être identifiée
+found on IG, but its prices were not fetched yet: run a Sync
+	trouvée chez IG, mais ses cours n'ont pas encore été récupérés : lancez une Sync
 
 [js]
 Light mode

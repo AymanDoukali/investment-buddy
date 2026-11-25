@@ -3,17 +3,37 @@
 A pack is the data of one decision, dated and sourced, rendered as compact Markdown tables; the prompt wraps it with the
 rules, the task and the output contract of its version (prompts/<name>_<version>.md). Nothing is sent anywhere from here:
 the owner copies the prompt. A pack is stored when it is copied (insert-only, keyed by the hash of its content), so that an
-answer pasted back later can be tied to the exact data it came from."""
+answer pasted back later can be tied to the exact data it came from.
+
+Sources (owner's decision, 2026-11-25): the prices are IG's (daily closes of the instrument the owner would buy, in euros) and
+every price figure is computed by indicators.py from them; the accounts, ratios and market capitalisation are TradingView's.
+A stock IG does not offer, or whose prices were not fetched yet, gets no pack (NoIgPrices says why)."""
 
 import hashlib
 import math
+import re
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pandas as pd
 
-from investment_buddy import config, db, follow, screener, screening, watchlist
+from investment_buddy import config, db, follow, indicators, screener, screening, watchlist
+
+PRICE_LINE = re.compile(r"^- price: close (\S+) (\S+) on (\d{4}-\d{2}-\d{2})", re.M)
+
+
+def _name(row: dict) -> str:
+    """The name of a stock row (a field missing from the capture is NaN, which `or` would take for a name)."""
+    return next((v for v in (row.get("description"), row.get("name")) if isinstance(v, str) and v), row["ticker"])
+
+
+class NoIgPrices(ValueError):
+    """The stock has no IG price history. `args[0]` says what is missing; `addable` = adding it to the watchlist is the next step."""
+
+    def __init__(self, why: str, row: dict, addable: bool):
+        super().__init__(why)
+        self.isin, self.ticker, self.name, self.addable = row.get("isin"), row["ticker"], _name(row), addable
 
 
 def _fmt(field: str, v) -> str | None:
@@ -49,7 +69,60 @@ def _row(df: pd.DataFrame, ticker: str | None, isin: str | None) -> dict | None:
     return watchlist._tv_row(df, isin, ticker) if isin else None
 
 
-def _screen_block(res: pd.DataFrame, ticker: str, name: str, p: config.Profile) -> str:
+# --- IG's prices -------------------------------------------------------------------------------------------------------
+
+def _bars(conn: sqlite3.Connection, instrument_id: str) -> list[dict]:
+    rows = conn.execute("SELECT bar_date, high, low, close FROM price_bar WHERE instrument_id = ? ORDER BY bar_date", (instrument_id,)).fetchall()
+    return [{"day": date.fromisoformat(r["bar_date"]), "high": float(r["high"]), "low": float(r["low"]), "close": float(r["close"]),
+             "close_text": r["close"]} for r in rows]
+
+
+def ig_prices(conn: sqlite3.Connection, isin: str | None) -> tuple[sqlite3.Row, list[dict]] | tuple[None, str]:
+    """(the watchlist item of the stock, its IG daily bars), or (None, why) when there is nothing to compute from."""
+    if not isin:
+        return None, "the capture has no ISIN for this stock, so IG cannot be searched"
+    item = conn.execute("SELECT * FROM watchlist_item WHERE isin = ?", (isin,)).fetchone()
+    if item is None:
+        return None, "not in the watchlist: IG was never asked about this stock"
+    why = {"to_find": "in the watchlist, but no Sync has searched it on IG yet",
+           "not_found": "IG does not offer it: the search by ISIN found nothing",
+           "ambiguous": "IG's search by ISIN was ambiguous: it cannot be matched"}.get(item["ig_status"])
+    if why:
+        return None, why
+    bars = _bars(conn, item["ig_instrument_id"])
+    return (item, bars) if bars else (None, "found on IG, but its prices were not fetched yet: run a Sync")
+
+
+def ig_figures(conn: sqlite3.Connection, isin: str | None) -> dict | None:
+    """The price figures of the latest stored IG bars of a stock; None without them."""
+    item, bars = ig_prices(conn, isin)
+    return indicators.figures(bars) if item is not None else None
+
+
+def pack_price(pack_text: str) -> tuple[float, str, str] | None:
+    """(close, currency, day) of the price line of a stored pack: what the prices of an answer are judged against."""
+    m = PRICE_LINE.search(pack_text)
+    return (float(m.group(1)), m.group(2), m.group(3)) if m else None
+
+
+# --- blocks of the pack --------------------------------------------------------------------------------------------------
+
+def _price_block(item: sqlite3.Row, bars: list[dict], fig: dict, as_of: date) -> str:
+    cur = config.get().general.currency
+    cfg = config.get().research.indicators
+    show = lambda k, v: "n/a" if v is None else (f"{v:+.1f}" if k.startswith("change_") else f"{v:.1f}" if k.startswith("volatility_") else f"{v:.0f}" if k.startswith("rsi") else f"{v:.2f}")  # noqa: E731
+    rows = [(k, show(k, v)) for k, v in fig.items()]
+    rows[0] = ("close", bars[-1]["close_text"])  # as IG gave it, not rounded
+    lines = [f"## Prices (IG, daily closes of {item['ig_chart_symbol']}, in {cur})",
+             _table(("field", "value"), [*rows, ("last_bar", bars[-1]["day"].isoformat()), ("days_of_history", len(bars))])]
+    if (as_of - bars[-1]["day"]).days > cfg.stale_days:
+        lines.append(f"Warning: the last IG bar is {(as_of - bars[-1]['day']).days} days older than the TradingView capture of this pack.")
+    return "\n".join(lines)
+
+
+def _screen_block(res: pd.DataFrame | None, ticker: str, name: str | None, p: config.Profile | None) -> str:
+    if res is None:
+        return "No screen was applied: the investor chose this stock himself."
     scope = "sector and country" if p.peer_scope == "sector_country" else "sector"
     lines = [f"Profile: {name} (percentiles inside the {scope} of the stock; components: {', '.join(p.components)})."]
     if ticker not in res.index:
@@ -65,7 +138,7 @@ def _screen_block(res: pd.DataFrame, ticker: str, name: str, p: config.Profile) 
     return "\n".join(lines)
 
 
-def _peers(df: pd.DataFrame, res: pd.DataFrame, row: dict, n: int, fields: list[str]) -> str:
+def _peers(df: pd.DataFrame, res: pd.DataFrame | None, row: dict, n: int, fields: list[str]) -> str:
     """The n stocks of the same sector and country whose market cap is the closest (same capture)."""
     same = df[(df["sector"] == row.get("sector")) & (df["country"] == row.get("country")) & (df["ticker"] != row["ticker"])]
     caps = pd.to_numeric(same.get("market_cap_basic"), errors="coerce")
@@ -81,8 +154,9 @@ def _peers(df: pd.DataFrame, res: pd.DataFrame, row: dict, n: int, fields: list[
         if t not in res.index:
             return "n/a"
         return f"{int(res.loc[t, 'rank'])}" if res.loc[t, "status"] == "ranked" else "rejected"
-    return _table(("ticker", *fields, "screen rank"), [(r["ticker"], *(_fmt(f, r.get(f)) or "n/a" for f in fields), rank(r["ticker"]))
-                                                       for r in same.to_dict("records")])
+    header = ("ticker", *fields, *(("screen rank",) if res is not None else ()))
+    return _table(header, [(r["ticker"], *(_fmt(f, r.get(f)) or "n/a" for f in fields), *((rank(r["ticker"]),) if res is not None else ()))
+                           for r in same.to_dict("records")])
 
 
 def _position_block(conn: sqlite3.Connection, isin: str | None) -> tuple[str, bool]:
@@ -116,8 +190,9 @@ def _benchmark(conn: sqlite3.Connection) -> str:
 
 
 def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | None = None,
-               profile: str = screening.DEFAULT, contract: str | None = None) -> dict:
-    """The pack and the prompt of one stock of the latest stock capture. Raises ValueError if the stock is not there."""
+               profile: str | None = None, contract: str | None = None) -> dict:
+    """The pack and the prompt of one stock of the latest stock capture. `profile` (a screen) is optional.
+    Raises ValueError if the stock is not in the capture, NoIgPrices if IG has no price history of it."""
     cfg = config.get().research
     contract = contract or cfg.deep_dive.contract
     latest = screener.latest_run(conn)
@@ -128,9 +203,16 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
     if row is None:
         raise ValueError(f"{ticker or isin} is not in the latest stock capture of {run['captured_at_utc'][:10]} "
                          "(an ETF, a stock below the capture floor, or a secondary listing)")
-    p = screening.load_profile(conn, profile)
-    res = screener.evaluated(conn, run["run_id"], p).set_index("ticker")
-    missing, parts = [], []
+    item, bars = ig_prices(conn, row.get("isin"))
+    if item is None:
+        raise NoIgPrices(bars, row, addable=bars.startswith("not in the watchlist"))
+    as_of = run["captured_at_utc"]
+    fig = indicators.figures(bars)
+    p = res = None
+    if profile:
+        p = screening.load_profile(conn, profile)
+        res = screener.evaluated(conn, run["run_id"], p).set_index("ticker")
+    missing, parts = [k for k, v in fig.items() if v is None], [_price_block(item, bars, fig, date.fromisoformat(as_of[:10]))]
     for title, fields in cfg.deep_dive.sections.items():
         values = [(f, _fmt(f, row.get(f))) for f in fields]
         missing += [f for f, v in values if v is None]
@@ -142,15 +224,18 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
               f"## Position in the investor's account\n{position}",
               f"## Benchmark\n{bench}",
               f"## Missing values\n{', '.join(missing) if missing else 'none'}"]
-    name = row.get("description") or row.get("name") or row["ticker"]
-    as_of = run["captured_at_utc"]
+    name = _name(row)
     body = "\n\n".join(parts)
     pack_id = hashlib.sha256(f"{contract}\n{body}".encode()).hexdigest()[:16]
+    cur = config.get().general.currency
     text = (f"# Research pack\n- pack_id: {pack_id}\n- contract: {contract}\n- as_of: {as_of[:10]} (TradingView capture of "
-            f"{as_of[:16].replace('T', ' ')} UTC)\n- instrument: {name} ({row['ticker']}, {row.get('isin') or 'no ISIN'})\n\n{body}")
+            f"{as_of[:16].replace('T', ' ')} UTC)\n- instrument: {name} ({row['ticker']}, {row.get('isin') or 'no ISIN'})\n"
+            f"- sources: the price table is IG's, every other table is TradingView's capture\n"
+            f"- price: close {bars[-1]['close_text']} {cur} on {bars[-1]['day'].isoformat()} (IG, {item['ig_chart_symbol']})\n\n{body}")
     pack = {"pack_id": pack_id, "contract": contract, "run_id": run["run_id"], "ticker": row["ticker"], "isin": row.get("isin"),
-            "name": name, "as_of": as_of, "held": held, "profile": profile, "missing": missing, "text": text, "model_hint": cfg.deep_dive.model_hint}
-    pack["prompt"] = build_prompt(pack, row.get("currency") or "n/a", bench)
+            "name": name, "as_of": as_of, "held": held, "profile": profile or None, "missing": missing, "text": text,
+            "model_hint": cfg.deep_dive.model_hint, "close": bars[-1]["close"], "price_day": bars[-1]["day"].isoformat()}
+    pack["prompt"] = build_prompt(pack, cur, bench)
     pack["tokens"] = len(pack["prompt"]) // 4  # rough estimate: about 4 characters per token in English
     return pack
 

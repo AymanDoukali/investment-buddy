@@ -12,7 +12,7 @@
     <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
     <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
   </div>
-  <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or "default" }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>
+  <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>
   <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
   <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
 </div>
