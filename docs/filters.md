@@ -1,0 +1,302 @@
+# Screening filters, in plain words
+
+The Screening page reads this file: each entry below is shown next to the matching control, column or rejection reason.
+The French version is `filters.fr.md`, with the same keys. Format of an entry: a `###` heading with the key in backticks and a
+title, a short explanation, then an `Example:` line. Edit a text here and reload the page: no code change.
+
+How a stock goes through the screening: the first steps (1 to 6) remove stocks, the next ones rank those that remain, the last
+one only adds warnings. Every rejection is listed, with its reason, at the bottom of the Screening page.
+
+## 1. Filters, in the order they are applied
+
+### `countries` — Countries
+Keeps only the companies based in these countries (where the company is based, not the stock exchange where it trades). Empty means the whole world.
+Example: `United States, Canada` keeps North American companies. Stellantis trades in Milan but is based in the Netherlands, so it counts as Dutch.
+
+### `region` — Region shortcut
+Adds the countries of a region to the list, so you do not have to type them. The regions are defined in config.yaml.
+Example: choosing `Europe` adds the European countries.
+
+### `excluded_sectors` — Sectors left out
+Removes whole sectors whose accounts cannot be compared with the others. Banks and insurers, for instance, have debts and margins that mean something different from an industrial company.
+Example: `Finance` removes banks, insurers and brokers.
+
+### `excluded_exchanges` — Exchanges left out
+Removes the stocks traded on these exchanges. Over-the-counter (OTC) markets have little trading and light reporting.
+Example: `OTC` removes stocks that only trade over the counter.
+
+### `market_cap_min` — Minimum market cap
+Removes small companies: the market cap is the value of all the shares, in US dollars. Very small companies have noisy data and are easy to move, and many published "anomalies" come from them.
+Example: `1000000000` is 1 billion dollars: a company worth 400 million is removed.
+
+### `max_fundamentals_age_days` — Age of the results
+Removes the stocks whose last published results are too old, because their ratios then describe a past situation. 0 turns the check off (for a strategy that only uses prices).
+Example: `120` rejects a company whose last results came out more than four months ago.
+
+### `gates` — Safety gates
+Pass or fail rules applied before any ranking. They remove companies that lose money or look fragile. You can switch each rule on or off and change its value.
+Example: "operating margin > 0" removes the companies that lose money on their core business.
+
+### `on_missing` — If the figure is missing
+What to do when a stock has no value for the figure of a gate. `reject` counts it as a failure, `ignore` skips the rule for that stock.
+Example: the Altman score is not computed for some sectors, so its gate is set to `ignore` instead of removing all of them.
+
+### `min_peer_group` — Smallest group
+A stock is ranked against comparable stocks (see "Compare inside"). A group with fewer stocks than this number is too small to rank against, so the next larger group is used.
+Example: `15`: if only 9 eligible stocks of a sector remain in a country, they are ranked against that whole sector in the capture.
+
+### `peer_scope` — Compare inside
+Which stocks a stock is compared with. "The sector of the same country" compares a Japanese software company with the Japanese software companies; "the sector, all countries together" compares it with the software companies of every country.
+Example: a P/E of 20 can be usual in one country and high in another, so comparing inside the same country avoids mixing them.
+
+### `components` — Score themes
+The score is built from themes (profitability, growth, safety...). A theme averages a few metrics, each metric being a rank among comparable stocks. Tick or untick a metric to use it or not.
+Example: the "profitability" theme averages gross profit / assets, ROIC and operating margin.
+
+### `weight` — Weight
+How much a theme counts in the final score. 0 switches the theme off.
+Example: weights `2` and `1` make the first theme count twice as much as the second.
+
+### `higher_is_better` — Direction
+Whether a high or a low value of a metric is good.
+Example: for the operating margin higher is better, for debt / equity lower is better.
+
+### `valuation_cap` — Valuation cap
+Rejects the most expensive stocks of their group, so that quality is not bought at any price. A stock whose valuation is unknown is not rejected, it only gets a note.
+Example: `80` keeps the 80 % cheapest by EV/EBIT and removes the 20 % most expensive of each group.
+
+### `flags` — Warnings
+Notes shown next to a stock, never a rejection: something to look at before trusting its score.
+Example: "assets grew by more than 30 % in a year" can mean a large acquisition or heavy spending.
+
+## 2. Reading the results
+
+### `score` — Score
+From 0 to 100: the average of the stock's ranks on each theme, compared with the comparable stocks that passed the filters. It is a rank, not a grade.
+Example: 90 means the stock is, on average, better than 90 % of the stocks it is compared with.
+
+### `rank` — Rank
+Position in the ranking of this capture with this profile: 1 is the best score.
+Example: rank 20 is the twentieth best of the ranked stocks.
+
+### `watch` — Watch
+Adds the stock to your watchlist. The next sync looks it up on IG by its ISIN and fetches its prices in euros.
+Example: after "Watch" on a stock, the Watchlist page shows whether IG offers it.
+
+### `results_age` — Age of the results (days)
+Days since the company last published results.
+Example: 45 means the last report came out about six weeks ago.
+
+### `market_cap_basic` — Market cap
+The value of all the shares, in billions of US dollars.
+Example: 12.5 is 12.5 billion dollars.
+
+### `change` — Day %
+Change of the price over the last trading day, in %, in the currency of the stock.
+Example: +1.2 means the price rose by 1.2 % since yesterday's close.
+
+### `Perf.W` — Week %
+Change of the price over one week, in %.
+Example: -3.5 means the price fell by 3.5 % in a week.
+
+### `Perf.1M` — 1M %
+Change of the price over one month, in %.
+Example: +8 means the price rose by 8 % in a month.
+
+### `Perf.3M` — 3M %
+Change of the price over three months, in %.
+Example: +15 means the price rose by 15 % in three months.
+
+### `Perf.6M` — 6M %
+Change of the price over six months, in %. It is also the second metric of the momentum theme.
+Example: -10 means the price fell by 10 % in six months.
+
+### `Perf.YTD` — YTD %
+Change of the price since 1 January, in %.
+Example: +20 means the price is 20 % above its level at the start of the year.
+
+### `Perf.Y` — 1Y %
+Change of the price over one year, in %.
+Example: +30 means the price rose by 30 % in a year.
+
+### `Perf.5Y` — 5Y %
+Change of the price over five years, in %.
+Example: +100 means the price doubled in five years.
+
+## 3. Score themes
+
+### `theme_profitability` — Profitability
+How much the company earns from what it owns and sells. Metrics: gross profit / assets, ROIC, operating margin.
+Example: a company that earns a lot on its capital scores high.
+
+### `theme_growth` — Growth
+How fast sales and profits grow. Metrics: gross profit growth, sales growth, sales growth over five years.
+Example: sales growing 20 % a year score higher than sales growing 2 %.
+
+### `theme_safety` — Safety
+How solid the balance sheet is. Metrics: debt / equity (lower is better), Altman score, Piotroski score.
+Example: a company with little debt and a high Piotroski score is safer.
+
+### `theme_earnings_quality` — Earnings quality
+Whether the reported profit is backed by cash. Metric: accruals (lower is better).
+Example: a company whose cash exceeds its profit scores high.
+
+### `theme_valuation` — Valuation
+How cheap the stock is: yields (profit per unit of price), higher means cheaper. Metrics: EBIT yield, free cash flow yield, earnings yield.
+Example: a company that earns 12 per 100 of its value is cheaper than one that earns 3.
+
+### `theme_shareholder_yield` — Shareholder yield
+What the company gives back to its shareholders each year, through dividends and buybacks.
+Example: 3 % of dividend plus 2 % of buybacks make 5 %.
+
+### `theme_quality` — Quality
+Checks that a cheap stock is not cheap for a bad reason (a "value trap"). Metrics: Piotroski score, gross profit / assets.
+Example: a cheap company with a high Piotroski score is more trustworthy than one with a low score.
+
+### `theme_momentum` — Momentum
+Stocks that have been rising tend to keep rising for a while. Metrics: change over a year without the last month, change over six months.
+Example: a stock up 60 % over the year scores higher than one down 20 %.
+
+### `theme_high_proximity` — Closeness to the yearly high
+Stocks close to their 52-week high tend to keep doing well. Metric: price / 52-week high.
+Example: a stock at 0.98 of its high scores higher than one at 0.60.
+
+## 4. Metrics
+
+### `ttm` — TTM and FQ
+Names ending in `_ttm` cover the last twelve months, names ending in `_fq` the last reported quarter.
+Example: `operating_margin_ttm` is the operating margin over the last twelve months.
+
+### `operating_margin_ttm` — Operating margin
+Share of sales left as operating profit once the costs of running the business are paid, in %.
+Example: 15 means 15 of profit for every 100 of sales; below 0 the company loses money on its core business.
+
+### `free_cash_flow_margin_ttm` — Free cash flow margin
+Cash left after paying for operations and investments, as a share of sales, in %.
+Example: 10 means 10 of free cash for every 100 of sales.
+
+### `return_on_invested_capital_fq` — ROIC
+Profit made for each unit of money invested in the business, in %.
+Example: 15 means that 100 invested produce about 15 of profit a year.
+
+### `altman_z_score_ttm` — Altman Z score
+A bankruptcy-risk score computed from the balance sheet and the profits. Above about 3 is considered safe, below 1.8 is the distress zone (Altman's classic thresholds, made for industrial companies). It is not computed for every sector.
+Example: 5 is comfortable, 1.2 is a warning.
+
+### `piotroski_f_score_ttm` — Piotroski score
+Counts nine good signs in the accounts (profits, debt, efficiency), from 0 to 9.
+Example: 8 or 9 is strong, 0 to 2 is weak.
+
+### `gross_profit_to_assets` — Gross profit / assets
+Gross profit (sales minus the direct cost of what is sold) divided by total assets: what the company earns from what it owns, before overheads and the cost of debt.
+Example: 0.40 means 40 of gross profit for every 100 of assets.
+
+### `accruals` — Accruals
+The gap between the profit the company reports and the cash it really earned, relative to its assets: (net income - operating cash flow) / total assets. Lower is better.
+Example: 0.10 means the reported profit exceeds the cash by 10 % of the assets, a warning sign; -0.02 means cash is ahead of profit.
+
+### `gross_profit_yoy_growth_ttm` — Gross profit growth
+Change of the gross profit compared with a year earlier, in %.
+Example: 12 means 12 % more gross profit than a year ago.
+
+### `total_revenue_yoy_growth_ttm` — Sales growth (1 year)
+Change of the sales compared with a year earlier, in %.
+Example: 8 means sales 8 % higher than a year ago.
+
+### `total_revenue_cagr_5y` — Sales growth (5 years)
+Average yearly growth of the sales over five years, in %.
+Example: 10 means sales grew about 10 % a year on average.
+
+### `debt_to_equity_fq` — Debt / equity
+Debt compared with the money of the shareholders. Lower means less indebted.
+Example: 0.5 means 50 of debt for every 100 of shareholders' money; 3 is heavily indebted.
+
+### `ebit_yield` — EBIT yield
+Operating profit (EBIT) as a share of the whole value of the company (shares plus net debt), in %. The inverse of EV/EBIT: higher means cheaper.
+Example: 12 means the company earns 12 per 100 of its value; a loss gives a negative yield and ranks last.
+
+### `fcf_yield` — Free cash flow yield
+Free cash flow as a share of the price, in %. Higher means cheaper.
+Example: 8 means 8 of free cash per 100 of market value.
+
+### `earnings_yield` — Earnings yield
+Profit as a share of the price, in %: the inverse of the P/E. Higher means cheaper.
+Example: a P/E of 10 is a yield of 10 %; a P/E of 50 is 2 %; a loss gives a negative yield.
+
+### `shareholder_yield` — Shareholder yield (metric)
+Dividend yield plus buyback yield, in %. A negative value means the company issued more shares than it bought back.
+Example: 3 % of dividends and 2 % of buybacks give 5 %.
+
+### `enterprise_value_to_ebit_ttm` — EV / EBIT
+The whole value of the company (shares plus net debt) divided by its operating profit: how many years of profit the price represents. Lower is cheaper.
+Example: 10 means that the price is 10 years of operating profit.
+
+### `momentum_12_1` — 12-1 momentum
+Change of the price over the past year without the last month, in %. The last month is left out because prices often partly reverse after a month.
+Example: +40 means the stock rose by about 40 % between a year ago and a month ago.
+
+### `high_proximity` — Price / 52-week high
+Where the price stands compared with its highest level of the last year; 1.00 is at the high.
+Example: 0.80 means the price is 20 % below its yearly high.
+
+### `total_assets_yoy_growth_fq` — Asset growth
+Growth of everything the company owns over one year, in %. Research found that companies growing their assets very fast tend to do worse afterwards.
+Example: 40 means the assets grew by 40 % in a year, more than the 30 % warning.
+
+## 5. Why a stock was rejected
+
+### `reason_country` — Country
+The company is not based in one of the countries of the list.
+Example: a Dutch company when the list is `United States`.
+
+### `reason_sector` — Sector
+Its sector is one of the sectors left out.
+Example: a bank when `Finance` is left out.
+
+### `reason_exchange` — Exchange
+It trades on one of the exchanges left out.
+Example: a stock traded over the counter (OTC).
+
+### `reason_missing_cap` — Market cap unknown
+The data has no market cap for this stock, so the size filter cannot be applied.
+Example: a very recent listing.
+
+### `reason_missing_date` — Results date unknown
+The data does not say when the company last published results, so their age is unknown.
+Example: a company that has not published results yet.
+
+### `reason_not_enough_data` — Not enough data
+Passed the filters but a whole theme of the score has no usable figure for this stock, so it cannot be ranked fairly.
+Example: no figure at all for the growth metrics.
+
+### `reason_missing_field` — Figure missing
+The figure needed by a safety gate is unknown for this stock and the gate is set to reject in that case.
+Example: no operating margin published.
+
+### `reason_gate` — Safety gate failed
+The stock does not pass a safety gate.
+Example: an operating margin of -4 against the rule "> 0".
+
+## 6. Ready-made profiles
+
+### `profile_default` — default: quality and growth
+Looks for profitable, growing, solid companies bought at a reasonable price. Themes: profitability, growth, safety, earnings quality, and a cap on the most expensive. United States by default.
+Example: a company with high ROIC, growing sales, little debt and cash-backed profits ranks high.
+
+### `profile_value` — value
+Looks for cheap companies that are not cheap for a bad reason. Themes: valuation (yields), shareholder yield, quality. United States by default.
+Example: a company earning 12 per 100 of its value, paying dividends and with a high Piotroski score ranks high.
+
+### `profile_momentum` — momentum
+Looks for stocks that have been rising and are close to their yearly high. Prices only: the age of the results is not checked. United States by default.
+Example: a stock up 50 % over the year and near its high ranks high.
+
+### `profile_all-three` — all three
+Mixes quality, value and momentum with equal weight for each family. Gates are those of quality and value. United States by default.
+Example: a good, reasonably priced company whose price has also been rising ranks high.
+
+## 7. The capture
+
+### `capture` — The capture
+One request to TradingView returns the whole world: ordinary shares with a primary listing and a market cap of at least the floor of config.yaml, amounts in US dollars. The filters above are then applied here, on the stored capture, so changing a setting needs no new request.
+Example: the same capture can be ranked for the United States today and for Europe tomorrow.

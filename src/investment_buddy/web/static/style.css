@@ -166,3 +166,9 @@ th[aria-sort="descending"] .th-btn::after { content: "\25BC"; font-size: .65em; 
 pre { background: var(--code-bg); padding: var(--s3); overflow: auto; max-height: 480px; font-size: .8125rem; border-radius: var(--radius-sm); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.hint { display: block; max-width: 34ch; margin-top: var(--s1); font-size: .75rem; line-height: 1.35; font-weight: 400; color: var(--muted); }
+.hint em { display: block; font-style: italic; }
+td .hint { max-width: 48ch; }
+ol.steps { margin: var(--s3) 0 0; padding-left: 1.4em; max-width: 90ch; }
+ol.steps li { margin-bottom: var(--s3); }
+ol.steps .hint { max-width: none; font-size: .8125rem; }

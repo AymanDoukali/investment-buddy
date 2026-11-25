@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from investment_buddy.web import i18n
+from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
 from investment_buddy import captures, config, costs, db, follow, history, performance, positions_pnl, screener, screening, watchlist
 
@@ -30,6 +30,8 @@ templates.set_global("currency", _cfg.general.currency)
 templates.set_global("language_cookie", _cfg.web.language_cookie)
 templates.set_global("language_cookie_days", _cfg.web.language_cookie_days)
 # a changed static file gets a new address, so that the browser never keeps an old script or stylesheet
+templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
+templates.set_global("explain_reason", explain.reason)
 templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))
 
 @app.middleware("http")

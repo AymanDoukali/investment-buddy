@@ -1,0 +1,303 @@
+# Les filtres du screening, en mots simples
+
+La page Screening lit ce fichier : chaque entrée ci-dessous s'affiche à côté du réglage, de la colonne ou du motif de rejet
+correspondant. C'est la version française de `filters.md` (mêmes clés). Format d'une entrée : un titre `###` avec la clé entre
+accents graves et un intitulé, une explication courte, puis une ligne `Exemple :`. Modifiez un texte ici et rechargez la page :
+aucun changement de code.
+
+Le parcours d'une action : les premières étapes (1 à 6) écartent des actions, les suivantes classent celles qui restent, la
+dernière ajoute seulement des alertes. Chaque rejet est listé, avec son motif, en bas de la page Screening.
+
+## 1. Les filtres, dans l'ordre où ils s'appliquent
+
+### `countries` — Pays
+Garde seulement les entreprises basées dans ces pays (là où l'entreprise est établie, pas la bourse où elle se négocie). Vide = le monde entier.
+Exemple : `United States, Canada` garde les entreprises nord-américaines. Stellantis est cotée à Milan mais établie aux Pays-Bas : elle compte comme néerlandaise.
+
+### `region` — Raccourci de région
+Ajoute à la liste les pays d'une région, pour ne pas les saisir un par un. Les régions sont définies dans config.yaml.
+Exemple : choisir `Europe` ajoute les pays européens.
+
+### `excluded_sectors` — Secteurs écartés
+Écarte des secteurs entiers dont les comptes ne se comparent pas aux autres. Les banques et les assurances, par exemple, ont des dettes et des marges qui ne veulent pas dire la même chose que pour une entreprise industrielle.
+Exemple : `Finance` écarte banques, assurances et courtiers.
+
+### `excluded_exchanges` — Places écartées
+Écarte les actions négociées sur ces places. Les marchés de gré à gré (OTC) ont peu d'échanges et peu de transparence.
+Exemple : `OTC` écarte les actions qui ne se négocient que de gré à gré.
+
+### `market_cap_min` — Capitalisation minimale
+Écarte les petites entreprises : la capitalisation est la valeur de toutes les actions, en dollars américains. Les très petites entreprises ont des données bruitées et sont faciles à faire bouger, et beaucoup d'« anomalies » publiées viennent d'elles.
+Exemple : `1000000000` = 1 milliard de dollars : une entreprise qui vaut 400 millions est écartée.
+
+### `max_fundamentals_age_days` — Âge des résultats
+Écarte les actions dont les derniers résultats publiés sont trop anciens, car leurs ratios décrivent alors une situation passée. 0 désactive le contrôle (pour une stratégie qui n'utilise que les prix).
+Exemple : `120` rejette une entreprise dont les derniers résultats datent de plus de quatre mois.
+
+### `gates` — Filtres de sécurité
+Règles réussi / échoué appliquées avant tout classement. Elles écartent les entreprises qui perdent de l'argent ou paraissent fragiles. Vous pouvez activer ou désactiver chaque règle et changer sa valeur.
+Exemple : « marge opérationnelle > 0 » écarte les entreprises qui perdent de l'argent sur leur activité principale.
+
+### `on_missing` — Si le chiffre manque
+Que faire quand une action n'a pas de valeur pour le chiffre d'un filtre. `reject` compte cela comme un échec, `ignore` saute la règle pour cette action.
+Exemple : le score d'Altman n'est pas calculé pour certains secteurs : son filtre est en `ignore` plutôt que d'écarter tous ces titres.
+
+### `min_peer_group` — Plus petit groupe
+Une action est classée par rapport à des actions comparables (voir « Comparer à l'intérieur de »). Un groupe qui compte moins d'actions que ce nombre est trop petit pour servir de référence : on utilise alors le groupe plus large suivant.
+Exemple : `15` : s'il ne reste que 9 actions éligibles d'un secteur dans un pays, elles sont classées par rapport à tout ce secteur dans la capture.
+
+### `peer_scope` — Comparer à l'intérieur de
+Avec quelles actions une action est comparée. « Le secteur du même pays » compare une société japonaise de logiciels aux sociétés japonaises de logiciels ; « le secteur, tous pays confondus » la compare aux sociétés de logiciels de tous les pays.
+Exemple : un P/E de 20 peut être habituel dans un pays et élevé dans un autre : comparer dans le même pays évite de les mélanger.
+
+### `components` — Thèmes du score
+Le score est construit à partir de thèmes (rentabilité, croissance, solidité...). Un thème fait la moyenne de quelques indicateurs, chacun étant un rang parmi des actions comparables. Cochez ou décochez un indicateur pour l'utiliser ou non.
+Exemple : le thème « rentabilité » moyenne profit brut / actifs, ROIC et marge opérationnelle.
+
+### `weight` — Poids
+L'importance d'un thème dans le score final. 0 désactive le thème.
+Exemple : des poids `2` et `1` font compter le premier thème deux fois plus que le second.
+
+### `higher_is_better` — Sens
+Si une valeur haute ou basse d'un indicateur est une bonne chose.
+Exemple : pour la marge opérationnelle, plus haut est mieux ; pour la dette / fonds propres, plus bas est mieux.
+
+### `valuation_cap` — Plafond de valorisation
+Rejette les actions les plus chères de leur groupe, pour ne pas payer la qualité à n'importe quel prix. Une action dont la valorisation est inconnue n'est pas rejetée, elle reçoit seulement une note.
+Exemple : `80` garde les 80 % les moins chères selon EV/EBIT et écarte les 20 % les plus chères de chaque groupe.
+
+### `flags` — Alertes
+Notes affichées à côté d'une action, jamais un rejet : quelque chose à regarder avant de se fier à son score.
+Exemple : « actifs en hausse de plus de 30 % en un an » peut signaler une grosse acquisition ou de fortes dépenses.
+
+## 2. Lire les résultats
+
+### `score` — Score
+De 0 à 100 : la moyenne des rangs de l'action sur chaque thème, comparée aux actions comparables qui ont passé les filtres. C'est un rang, pas une note.
+Exemple : 90 signifie que l'action est, en moyenne, meilleure que 90 % des actions auxquelles elle est comparée.
+
+### `rank` — Rang
+Position dans le classement de cette capture avec ce profil : 1 est le meilleur score.
+Exemple : le rang 20 est la vingtième meilleure des actions classées.
+
+### `watch` — Suivre
+Ajoute l'action à votre liste de suivi. La prochaine synchro la cherche chez IG par son ISIN et récupère ses cours en euros.
+Exemple : après « Watch » sur une action, la page Watchlist indique si IG la propose.
+
+### `results_age` — Âge des résultats (jours)
+Nombre de jours depuis la dernière publication de résultats de l'entreprise.
+Exemple : 45 signifie que le dernier rapport date d'environ six semaines.
+
+### `market_cap_basic` — Capitalisation
+La valeur de toutes les actions, en milliards de dollars américains.
+Exemple : 12,5 correspond à 12,5 milliards de dollars.
+
+### `change` — Jour %
+Variation du cours sur la dernière séance, en %, dans la devise de l'action.
+Exemple : +1,2 signifie que le cours a gagné 1,2 % depuis la clôture d'hier.
+
+### `Perf.W` — Semaine %
+Variation du cours sur une semaine, en %.
+Exemple : -3,5 signifie que le cours a perdu 3,5 % en une semaine.
+
+### `Perf.1M` — 1M %
+Variation du cours sur un mois, en %.
+Exemple : +8 signifie que le cours a gagné 8 % en un mois.
+
+### `Perf.3M` — 3M %
+Variation du cours sur trois mois, en %.
+Exemple : +15 signifie que le cours a gagné 15 % en trois mois.
+
+### `Perf.6M` — 6M %
+Variation du cours sur six mois, en %. C'est aussi le second indicateur du thème momentum.
+Exemple : -10 signifie que le cours a perdu 10 % en six mois.
+
+### `Perf.YTD` — Depuis janvier %
+Variation du cours depuis le 1er janvier, en %.
+Exemple : +20 signifie que le cours est 20 % au-dessus de son niveau du début d'année.
+
+### `Perf.Y` — 1 an %
+Variation du cours sur un an, en %.
+Exemple : +30 signifie que le cours a gagné 30 % en un an.
+
+### `Perf.5Y` — 5 ans %
+Variation du cours sur cinq ans, en %.
+Exemple : +100 signifie que le cours a doublé en cinq ans.
+
+## 3. Thèmes du score
+
+### `theme_profitability` — Rentabilité
+Ce que l'entreprise gagne avec ce qu'elle possède et vend. Indicateurs : profit brut / actifs, ROIC, marge opérationnelle.
+Exemple : une entreprise qui gagne beaucoup sur son capital obtient un score élevé.
+
+### `theme_growth` — Croissance
+La vitesse à laquelle les ventes et les profits progressent. Indicateurs : croissance du profit brut, croissance des ventes, croissance des ventes sur cinq ans.
+Exemple : des ventes qui croissent de 20 % par an obtiennent mieux que des ventes à +2 %.
+
+### `theme_safety` — Solidité
+La solidité du bilan. Indicateurs : dette / fonds propres (plus bas est mieux), score d'Altman, score de Piotroski.
+Exemple : une entreprise peu endettée avec un score de Piotroski élevé est plus solide.
+
+### `theme_earnings_quality` — Qualité des résultats
+Si le profit déclaré est appuyé par de la trésorerie. Indicateur : accruals (plus bas est mieux).
+Exemple : une entreprise dont la trésorerie dépasse le profit obtient un score élevé.
+
+### `theme_valuation` — Valorisation
+À quel point l'action est bon marché : des rendements (profit par unité de prix), plus haut = moins cher. Indicateurs : rendement EBIT, rendement du flux de trésorerie libre, rendement des bénéfices.
+Exemple : une entreprise qui gagne 12 pour 100 de sa valeur est moins chère qu'une qui gagne 3.
+
+### `theme_shareholder_yield` — Rendement actionnaire
+Ce que l'entreprise rend chaque année à ses actionnaires, par dividendes et rachats d'actions.
+Exemple : 3 % de dividende plus 2 % de rachats font 5 %.
+
+### `theme_quality` — Qualité
+Vérifie qu'une action bon marché ne l'est pas pour une mauvaise raison (un « piège à valeur »). Indicateurs : score de Piotroski, profit brut / actifs.
+Exemple : une entreprise bon marché avec un score de Piotroski élevé est plus fiable qu'une avec un score bas.
+
+### `theme_momentum` — Momentum
+Les actions qui montent ont tendance à continuer un temps. Indicateurs : variation sur un an sans le dernier mois, variation sur six mois.
+Exemple : une action en hausse de 60 % sur l'année obtient mieux qu'une en baisse de 20 %.
+
+### `theme_high_proximity` — Proximité du plus haut annuel
+Les actions proches de leur plus haut sur 52 semaines ont tendance à continuer de bien faire. Indicateur : cours / plus haut 52 semaines.
+Exemple : une action à 0,98 de son plus haut obtient mieux qu'une à 0,60.
+
+## 4. Les indicateurs
+
+### `ttm` — TTM et FQ
+Les noms qui finissent par `_ttm` couvrent les douze derniers mois, ceux qui finissent par `_fq` le dernier trimestre publié.
+Exemple : `operating_margin_ttm` est la marge opérationnelle sur les douze derniers mois.
+
+### `operating_margin_ttm` — Marge opérationnelle
+Part des ventes qui reste en profit d'exploitation une fois payés les coûts de fonctionnement de l'entreprise, en %.
+Exemple : 15 signifie 15 de profit pour 100 de ventes ; sous 0, l'entreprise perd de l'argent sur son activité principale.
+
+### `free_cash_flow_margin_ttm` — Marge de flux de trésorerie libre
+Trésorerie restante après avoir payé l'exploitation et les investissements, en part des ventes, en %.
+Exemple : 10 signifie 10 de trésorerie libre pour 100 de ventes.
+
+### `return_on_invested_capital_fq` — ROIC
+Profit réalisé pour chaque unité d'argent investie dans l'entreprise, en %.
+Exemple : 15 signifie que 100 investis rapportent environ 15 de profit par an.
+
+### `altman_z_score_ttm` — Score Z d'Altman
+Un score de risque de faillite calculé à partir du bilan et des profits. Au-dessus d'environ 3, on le juge sûr ; sous 1,8, c'est la zone de détresse (seuils classiques d'Altman, conçus pour des entreprises industrielles). Il n'est pas calculé pour tous les secteurs.
+Exemple : 5 est confortable, 1,2 est un signal d'alerte.
+
+### `piotroski_f_score_ttm` — Score de Piotroski
+Compte neuf bons signes dans les comptes (profits, dette, efficacité), de 0 à 9.
+Exemple : 8 ou 9 est solide, 0 à 2 est faible.
+
+### `gross_profit_to_assets` — Profit brut / actifs
+Le profit brut (ventes moins le coût direct de ce qui est vendu) divisé par le total des actifs : ce que l'entreprise gagne avec ce qu'elle possède, avant les frais généraux et le coût de la dette.
+Exemple : 0,40 signifie 40 de profit brut pour 100 d'actifs.
+
+### `accruals` — Accruals (écart profit / trésorerie)
+L'écart entre le profit déclaré et la trésorerie réellement gagnée, rapporté aux actifs : (résultat net - flux de trésorerie d'exploitation) / total des actifs. Plus bas est mieux.
+Exemple : 0,10 signifie que le profit déclaré dépasse la trésorerie de 10 % des actifs, un signe d'alerte ; -0,02 signifie que la trésorerie devance le profit.
+
+### `gross_profit_yoy_growth_ttm` — Croissance du profit brut
+Variation du profit brut par rapport à un an plus tôt, en %.
+Exemple : 12 signifie 12 % de profit brut en plus qu'il y a un an.
+
+### `total_revenue_yoy_growth_ttm` — Croissance des ventes (1 an)
+Variation des ventes par rapport à un an plus tôt, en %.
+Exemple : 8 signifie des ventes 8 % plus élevées qu'il y a un an.
+
+### `total_revenue_cagr_5y` — Croissance des ventes (5 ans)
+Croissance annuelle moyenne des ventes sur cinq ans, en %.
+Exemple : 10 signifie que les ventes ont progressé d'environ 10 % par an en moyenne.
+
+### `debt_to_equity_fq` — Dette / fonds propres
+La dette comparée à l'argent des actionnaires. Plus bas = moins endettée.
+Exemple : 0,5 signifie 50 de dette pour 100 d'argent des actionnaires ; 3 est très endetté.
+
+### `ebit_yield` — Rendement EBIT
+Le profit d'exploitation (EBIT) en part de la valeur totale de l'entreprise (actions plus dette nette), en %. L'inverse de EV/EBIT : plus haut = moins cher.
+Exemple : 12 signifie que l'entreprise gagne 12 pour 100 de sa valeur ; une perte donne un rendement négatif et se classe dernière.
+
+### `fcf_yield` — Rendement du flux de trésorerie libre
+Le flux de trésorerie libre en part du prix, en %. Plus haut = moins cher.
+Exemple : 8 signifie 8 de trésorerie libre pour 100 de capitalisation.
+
+### `earnings_yield` — Rendement des bénéfices
+Le profit en part du prix, en % : l'inverse du P/E. Plus haut = moins cher.
+Exemple : un P/E de 10 donne un rendement de 10 % ; un P/E de 50 donne 2 % ; une perte donne un rendement négatif.
+
+### `shareholder_yield` — Rendement actionnaire (indicateur)
+Rendement du dividende plus rendement des rachats d'actions, en %. Une valeur négative signifie que l'entreprise a émis plus d'actions qu'elle n'en a rachetées.
+Exemple : 3 % de dividendes et 2 % de rachats donnent 5 %.
+
+### `enterprise_value_to_ebit_ttm` — EV / EBIT
+La valeur totale de l'entreprise (actions plus dette nette) divisée par son profit d'exploitation : combien d'années de profit représente le prix. Plus bas = moins cher.
+Exemple : 10 signifie que le prix vaut 10 ans de profit d'exploitation.
+
+### `momentum_12_1` — Momentum 12-1
+Variation du cours sur l'année écoulée sans le dernier mois, en %. Le dernier mois est écarté car les cours s'inversent souvent en partie après un mois.
+Exemple : +40 signifie que l'action a gagné environ 40 % entre il y a un an et il y a un mois.
+
+### `high_proximity` — Cours / plus haut 52 semaines
+Où se situe le cours par rapport à son niveau le plus haut de l'année ; 1,00 signifie au plus haut.
+Exemple : 0,80 signifie que le cours est 20 % sous son plus haut annuel.
+
+### `total_assets_yoy_growth_fq` — Croissance des actifs
+Croissance de tout ce que possède l'entreprise sur un an, en %. Des recherches ont trouvé que les entreprises dont les actifs croissent très vite font ensuite plutôt moins bien.
+Exemple : 40 signifie que les actifs ont grandi de 40 % en un an, au-dessus de l'alerte à 30 %.
+
+## 5. Pourquoi une action a été rejetée
+
+### `reason_country` — Pays
+L'entreprise n'est pas basée dans l'un des pays de la liste.
+Exemple : une entreprise néerlandaise quand la liste est `United States`.
+
+### `reason_sector` — Secteur
+Son secteur fait partie des secteurs écartés.
+Exemple : une banque quand `Finance` est écarté.
+
+### `reason_exchange` — Place
+Elle se négocie sur l'une des places écartées.
+Exemple : une action négociée de gré à gré (OTC).
+
+### `reason_missing_cap` — Capitalisation inconnue
+Les données n'ont pas de capitalisation pour cette action : le filtre de taille ne peut pas s'appliquer.
+Exemple : une introduction en bourse très récente.
+
+### `reason_missing_date` — Date des résultats inconnue
+Les données ne disent pas quand l'entreprise a publié ses derniers résultats : leur âge est inconnu.
+Exemple : une entreprise qui n'a pas encore publié de résultats.
+
+### `reason_not_enough_data` — Données insuffisantes
+A passé les filtres, mais tout un thème du score n'a aucun chiffre exploitable pour cette action : elle ne peut pas être classée équitablement.
+Exemple : aucun chiffre pour les indicateurs de croissance.
+
+### `reason_missing_field` — Chiffre manquant
+Le chiffre nécessaire à un filtre de sécurité est inconnu pour cette action, et le filtre est réglé pour rejeter dans ce cas.
+Exemple : aucune marge opérationnelle publiée.
+
+### `reason_gate` — Filtre de sécurité non réussi
+L'action ne passe pas un filtre de sécurité.
+Exemple : une marge opérationnelle de -4 face à la règle « > 0 ».
+
+## 6. Profils prêts à l'emploi
+
+### `profile_default` — default : qualité et croissance
+Cherche des entreprises rentables, en croissance et solides, achetées à un prix raisonnable. Thèmes : rentabilité, croissance, solidité, qualité des résultats, et un plafond sur les plus chères. États-Unis par défaut.
+Exemple : une entreprise à ROIC élevé, aux ventes en croissance, peu endettée et dont les profits sont appuyés par la trésorerie se classe haut.
+
+### `profile_value` — value : valeur
+Cherche des entreprises bon marché qui ne le sont pas pour une mauvaise raison. Thèmes : valorisation (rendements), rendement actionnaire, qualité. États-Unis par défaut.
+Exemple : une entreprise qui gagne 12 pour 100 de sa valeur, verse des dividendes et a un score de Piotroski élevé se classe haut.
+
+### `profile_momentum` — momentum
+Cherche des actions qui montent et sont proches de leur plus haut annuel. Prix seulement : l'âge des résultats n'est pas contrôlé. États-Unis par défaut.
+Exemple : une action en hausse de 50 % sur l'année et près de son plus haut se classe haut.
+
+### `profile_all-three` — all-three : les trois
+Mélange qualité, valeur et momentum, avec le même poids pour chaque famille. Les filtres de sécurité sont ceux de la qualité et de la valeur. États-Unis par défaut.
+Exemple : une bonne entreprise, à prix raisonnable, dont le cours a aussi monté se classe haut.
+
+## 7. La capture
+
+### `capture` — La capture
+Une requête à TradingView renvoie le monde entier : actions ordinaires à cotation primaire, de capitalisation au moins égale au plancher de config.yaml, montants en dollars américains. Les filtres ci-dessus sont ensuite appliqués ici, sur la capture enregistrée : changer un réglage ne demande donc aucune nouvelle requête.
+Exemple : la même capture peut être classée pour les États-Unis aujourd'hui et pour l'Europe demain.

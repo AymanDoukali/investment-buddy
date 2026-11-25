@@ -4,3 +4,7 @@
 </div>{% endmacro %}
 {# CSS class of a gain (pos), a loss (neg) or nothing, from a number or from the text of one. #}
 {% macro sign(x) %}{% if x is not none %}{% if x is string %}{{ 'neg' if x.startswith('-') else ('pos' if x not in ('', '0', '0.0', '0.00') else '') }}{% else %}{{ 'pos' if x > 0 else ('neg' if x < 0 else '') }}{% endif %}{% endif %}{% endmacro %}
+{# A short plain-language hint (and an example) under a control or a name, from docs/filters.md and filters.fr.md; nothing if the key has no entry. #}
+{% macro hint(key) %}{% set e = explain(key) %}{% if e %}<span class="hint">{{ e.short }}{% if e.example %} <em>{{ _("Example:") }} {{ e.example }}</em>{% endif %}</span>{% endif %}{% endmacro %}
+{# The same text as a tooltip, to put inside a tag: <th{{ tip("score") }}>. #}
+{% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}

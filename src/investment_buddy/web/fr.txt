@@ -855,6 +855,12 @@ Reasons
 	Raisons
 Nothing was rejected.
 	Rien n'a été rejeté.
+How a stock is selected, step by step
+	Comment une action est sélectionnée, étape par étape
+Every stock of the capture goes through the same steps, in this order. The first steps remove stocks, the next ones rank those that remain, the last one only adds warnings. Each rejection is explained at the bottom of the page.
+	Chaque action de la capture passe par les mêmes étapes, dans cet ordre. Les premières écartent des actions, les suivantes classent celles qui restent, la dernière ajoute seulement des alertes. Chaque rejet est expliqué en bas de la page.
+What it means
+	Ce que cela signifie
 
 [strings]
 Overview
@@ -959,6 +965,10 @@ No snapshot for {h} h.
 	Aucun snapshot depuis {h} h.
 Capture not found.
 	Capture introuvable.
+Example:
+	Exemple :
+{field} must be {op} {value}.
+	{field} doit être {op} {value}.
 
 [js]
 Light mode

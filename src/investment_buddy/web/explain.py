@@ -1,0 +1,77 @@
+"""Plain-language explanations of the screening filters, shown next to the controls of the Screening page.
+
+They are written once, in docs/filters.md (English) and docs/filters.fr.md (French, same keys), and re-read when a file
+changes: editing a text needs no code change. A key without an entry shows nothing (the page never fails on a missing text)."""
+
+import re
+from functools import lru_cache
+
+from investment_buddy import config
+from investment_buddy.web.i18n import lang, tr
+
+DOCS = config.ROOT / "docs"
+_ENTRY = re.compile(r"^### `([^`]+)` — (.+)$")
+_EXAMPLE = re.compile(r"^(?:Example|Exemple) ?: ?(.*)$")
+# the labels `screening.evaluate` gives to a rejection (those with a figure are matched by a pattern below)
+_REASONS = {"country not included": "reason_country", "sector excluded": "reason_sector", "exchange excluded": "reason_exchange",
+            "missing market cap": "reason_missing_cap", "market cap below the minimum": "market_cap_min",
+            "missing results date": "reason_missing_date", "results too old": "max_fundamentals_age_days",
+            "valuation above the sector cap": "valuation_cap"}
+_GATE = re.compile(r"^(\S+) not (>=|<=|>|<) (\S+)$")
+_MISSING = re.compile(r"^missing (\S+)$")
+
+
+def parse(text: str) -> dict[str, dict]:
+    """{key: {title, short, example}} from the `### `key` — Title` entries of a filters file."""
+    out, key = {}, None
+    for line in text.splitlines():
+        if m := _ENTRY.match(line):
+            key = m[1]
+            out[key] = {"title": m[2].strip(), "short": [], "example": ""}
+        elif line.startswith("#"):
+            key = None
+        elif key and line.strip():
+            if m := _EXAMPLE.match(line.strip()):
+                out[key]["example"] = m[1]
+            else:
+                out[key]["short"].append(line.strip())
+    return {k: {**v, "short": " ".join(v["short"])} for k, v in out.items()}
+
+
+@lru_cache(maxsize=4)
+def _read(name: str, mtime: float) -> dict[str, dict]:
+    return parse((DOCS / name).read_text(encoding="utf-8"))
+
+
+def entries(code: str) -> dict[str, dict]:
+    path = DOCS / ("filters.fr.md" if code == "fr" else "filters.md")
+    return _read(path.name, path.stat().st_mtime)
+
+
+def explain(key: str) -> dict | None:
+    """The entry of a key in the language of the request (English when the French file lacks it), or None."""
+    try:
+        return entries(lang.get()).get(key) or entries("en").get(key)
+    except OSError:
+        return None
+
+
+def _short(key: str) -> str:
+    e = explain(key)
+    return e["short"] if e else ""
+
+
+def reason(label: str) -> str:
+    """What a rejection label of the Screening page means, in a sentence ('' when unknown)."""
+    if key := _REASONS.get(label):
+        return _short(key)
+    if label.startswith("not enough data for "):
+        return _short("reason_not_enough_data")
+    if m := _GATE.match(label):
+        f = explain(m[1])
+        rule = tr("{field} must be {op} {value}.", field=f["title"] if f else m[1], op=m[2], value=m[3])
+        return f"{rule} {f['short'] if f else ''}".strip()
+    if m := _MISSING.match(label):
+        f = explain(m[1])
+        return f"{_short('reason_missing_field')} ({f['title'] if f else m[1]})"
+    return ""
