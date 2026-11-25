@@ -943,12 +943,149 @@ Suggested model: {{ pack.model_hint }}.
 	Modèle conseillé : {{ pack.model_hint }}.
 Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.
 	Valeurs manquantes ({{ pack.missing|length }}) : {{ pack.missing|join(", ") }}.
-The answer must end with one JSON block. Keep it: importing it into the platform is the next increment.
-	La réponse doit se terminer par un bloc JSON. Gardez-la : son import dans la plateforme est l'incrément suivant.
 The pack
 	Le dossier
 The whole prompt (rules, task, output contract, pack)
 	Le prompt complet (règles, tâche, contrat de sortie, dossier)
+
+Answer
+	Réponse
+The answer was not accepted. Problems found:
+	La réponse n'a pas été acceptée. Problèmes trouvés :
+Paste this in the same conversation to get a corrected answer, then paste the new reply above.
+	Collez ceci dans la même conversation pour obtenir une réponse corrigée, puis collez la nouvelle réponse plus haut.
+Copy the repair prompt
+	Copier le prompt de correction
+Decision of the model
+	Décision du modèle
+Conviction:
+	Conviction :
+After the rules of Python
+	Après les règles de Python
+No rule lowers the action.
+	Aucune règle n'abaisse l'action.
+Expected return
+	Rendement attendu
+Worst case
+	Pire cas
+, best case
+	, meilleur cas
+Probability of beating the benchmark
+	Probabilité de battre la référence
+Reward / risk:
+	Gain / risque :
+Close now
+	Cours actuel
+· maximum buy price
+	· prix d'achat maximum
+· fair value
+	· valeur juste
+· review by
+	· à revoir avant le
+The prices of the scenarios were set when the close was
+	Les prix des scénarios ont été fixés quand le cours était de
+; the returns above use today's close.
+	; les rendements ci-dessus utilisent le cours d'aujourd'hui.
+Scenario
+	Scénario
+Probability %
+	Probabilité %
+Return %
+	Rendement %
+What drives it
+	Ce qui le provoque
+Base rate:
+	Taux de base :
+Your note
+	Votre note
+Done
+	Fait
+Not done
+	Pas fait
+I disagree
+	Pas d'accord
+Conditions that change the decision
+	Conditions qui changent la décision
+It is wrong if
+	Elle est fausse si
+To buy it, wait for
+	Pour l'acheter, attendre
+met
+	atteinte
+not met
+	non atteinte
+Thesis, evidence and risks
+	Thèse, éléments et risques
+What the market misses:
+	Ce que le marché ne voit pas :
+Why now:
+	Pourquoi maintenant :
+What the price already assumes:
+	Ce que le cours suppose déjà :
+Evidence
+	Éléments
+Risks
+	Risques
+Pre-mortem:
+	Pré-mortem :
+To watch:
+	À surveiller :
+Sources and what is missing
+	Sources et ce qui manque
+no source
+	aucune source
+The model says it did not search the web.
+	Le modèle dit n'avoir pas cherché sur le web.
+Differences with the pack
+	Écarts avec le dossier
+: pack
+	: dossier
+, found
+	, trouvé
+Not found by the model
+	Non trouvé par le modèle
+LLM answer
+	Réponse LLM
+LLM answer ·
+	Réponse LLM ·
+This pack is not stored. Build it on the
+	Ce dossier n'est pas enregistré. Préparez-le sur la page
+page and copy its prompt first.
+	et copiez d'abord son prompt.
+Copy the prompt again
+	Copier à nouveau le prompt
+Data of
+	Données du
+, prompt
+	, prompt
+, screen profile
+	, profil de screen
+Back to the LLM analysis
+	Retour à l'analyse LLM
+Paste the answer
+	Coller la réponse
+Model used
+	Modèle utilisé
+Reply of the model
+	Réponse du modèle
+Paste the whole reply: Python takes its last JSON block.
+	Collez toute la réponse : Python prend son dernier bloc JSON.
+Check the answer
+	Vérifier la réponse
+The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.
+	La réponse est conservée telle que reçue, même refusée. Une réponse refusée vient avec les problèmes trouvés et un prompt pour la faire corriger.
+Stored packs
+	Dossiers enregistrés
+Stock
+	Action
+Answers
+	Réponses
+Accepted
+	Acceptées
+Open
+	Ouvrir
+The answer must end with one JSON block. After the copy, open the pack to paste the answer here.
+	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le dossier pour y coller la réponse.
 
 [strings]
 Capture the ETFs
@@ -1127,6 +1264,51 @@ pack {id} stored
 	dossier {id} enregistré
 The data changed since the page was opened: reload it and copy again.
 	Les données ont changé depuis l'ouverture de la page : rechargez-la et copiez à nouveau.
+
+the expected return is not positive
+	le rendement attendu n'est pas positif
+the probability of beating the benchmark is below the minimum
+	la probabilité de battre la référence est sous le minimum
+the close is above the maximum buy price
+	le cours est au-dessus du prix d'achat maximum
+the stock no longer passes the screen
+	l'action ne passe plus le screen
+a kill criterion is met: review the thesis
+	un critère d'invalidation est atteint : revoyez la thèse
+an entry condition is met
+	une condition d'entrée est atteinte
+the pack is older than the maximum age: build a new one
+	le dossier est plus ancien que l'âge maximal : préparez-en un nouveau
+the answer disagrees with the pack on some figures: check them
+	la réponse contredit le dossier sur certains chiffres : vérifiez-les
+fact
+	fait
+interpretation
+	interprétation
+hypothesis
+	hypothèse
+bear
+	pessimiste
+base
+	central
+bull
+	optimiste
+low
+	faible
+medium
+	moyenne
+high
+	forte
+probability
+	probabilité
+impact
+	impact
+Done
+	Fait
+Not done
+	Pas fait
+I disagree
+	Pas d'accord
 
 [js]
 Light mode

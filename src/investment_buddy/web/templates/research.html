@@ -25,10 +25,20 @@
   <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
-  <p class="note">The answer must end with one JSON block. Keep it: importing it into the platform is the next increment.</p>
+  <p class="note">The answer must end with one JSON block. After the copy, open the pack to paste the answer here.</p>
   <h3>The pack</h3>
   <pre>{{ pack.text }}</pre>
   <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+</div>
+{% endif %}
+
+{% if stored %}
+<div class="card">
+  <h2 class="card-title">Stored packs</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Stock</th><th>Data of</th><th>Prompt</th><th>Answers</th><th>Accepted</th><th></th></tr></thead>
+    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }}</td><td>{{ s.as_of_utc[:10] }}</td><td>{{ s.contract }}</td><td>{{ s.answers }}</td><td>{{ s.valid }}</td><td><a href="/research/pack/{{ s.pack_id }}">Open</a></td></tr>{% endfor %}</tbody>
+  </table></div>
 </div>
 {% endif %}
 {% endblock %}

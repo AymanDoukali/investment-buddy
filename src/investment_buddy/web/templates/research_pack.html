@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}LLM answer · {% endblock %}
+{% block content %}
+<h1>LLM answer</h1>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if not data %}
+  <p class="empty">This pack is not stored. Build it on the <a href="/research">LLM analysis</a> page and copy its prompt first.</p>
+{% else %}
+{% set p = data.pack %}
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
+    <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
+  </div>
+  <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or "default" }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>
+  <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
+  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Paste the answer</h2>
+  <form method="post" action="/research/answer">
+    <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
+    <div class="toolbar"><label>Model used <input name="model_label" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label></div>
+    <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
+    <button>Check the answer</button>
+  </form>
+  <p class="note">The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.</p>
+</div>
+
+{% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}
+{% endif %}
+{% endblock %}

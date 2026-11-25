@@ -178,6 +178,10 @@ catalog: # IG's list of instruments (instruments/search), captured by the button
 research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt for an LLM used through its web interface (copied by the owner, nothing is sent from here)
   language: fr # the language of the free texts of the answers (fr or en); the keys stay in English
   horizon_months: 12 # owner's choice: every forecast is at this horizon, so that forecasts can be compared and scored
+  guardrails: # what Python checks in an answer before it shows the decision card (docs/decisions.md, 2026-11-25)
+    min_p_beat_benchmark: 0.55 # BUY or ADD below this probability of beating the benchmark is lowered to WATCH or HOLD (the prompt states the same rule)
+    max_pack_age_days: 14 # a pack older than this is flagged: the data of the decision is stale
+    price_range: [0.1, 5] # the prices of an answer must stay within these multiples of the pack's close, else the answer is refused (a typo, or another currency)
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/1 # the active version; its text is prompts/deep_dive_1.md (a change of the text is a new version)

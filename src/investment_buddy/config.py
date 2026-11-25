@@ -349,7 +349,14 @@ class DeepDive(BaseModel):
     peer_fields: list[str]
 
 
+class Guardrails(BaseModel):
+    min_p_beat_benchmark: float = Field(ge=0, le=1)
+    max_pack_age_days: int = Field(ge=1)
+    price_range: tuple[float, float]
+
+
 class Research(BaseModel):
+    guardrails: Guardrails
     language: Literal["fr", "en"]
     horizon_months: int = Field(ge=1, le=36)
     peers: int = Field(ge=0)

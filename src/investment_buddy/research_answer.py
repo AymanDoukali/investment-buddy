@@ -1,0 +1,242 @@
+"""What the owner pastes back from the LLM (phase 3, docs/decisions.md 2026-11-25): extraction, validation, the decision card.
+
+An answer is stored as received, valid or not, with its problems (insert-only). A valid one is checked against the pack it
+answers, its small inconsistencies are repaired and reported (a fact without a source becomes a hypothesis, a trigger on a
+field the pack does not have becomes a manual reminder). The card is derived on read: Python's own figures (expected
+return, downside, reward/risk), the guardrails that can lower the action, and the owner's journal. Python never takes the
+LLM's figures for granted and never lets it size a position."""
+
+import json
+import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+from pydantic import ValidationError
+
+from investment_buddy import config, research_models, screener, screening
+
+FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
+CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
+LOWERED = {"BUY": "WATCH", "ADD": "HOLD"}  # what an action becomes when a guardrail stops it
+MAX_TEXT = 200_000
+
+
+def extract_json(text: str) -> str | None:
+    """The last fenced block of the reply (the model may think before it), else what lies between the first { and the last }."""
+    blocks = FENCE.findall(text)
+    if blocks:
+        return blocks[-1].strip()
+    i, j = text.find("{"), text.rfind("}")
+    return text[i:j + 1] if 0 <= i < j else None
+
+
+def pack_row(conn: sqlite3.Connection, pack_id: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM research_pack WHERE pack_id = ?", (pack_id,)).fetchone()
+
+
+def _stock(conn: sqlite3.Connection, run_id: int, ticker: str) -> dict | None:
+    df = screener.load_run(conn, run_id)[1]
+    hit = df[df["ticker"] == ticker]
+    return hit.iloc[0].to_dict() if len(hit) else None
+
+
+def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
+    """Validate a reply against its pack: {json_text, errors, warnings, parsed}. `parsed` is the repaired answer, None if there is any error."""
+    cfg = config.get().research
+    out = {"json_text": None, "errors": [], "warnings": [], "parsed": None}
+    errors = out["errors"]
+    body = extract_json(text)
+    if body is None:
+        errors.append("no JSON block found in the reply")
+        return out
+    out["json_text"] = body
+    try:
+        obj = json.loads(body)
+    except json.JSONDecodeError as e:
+        errors.append(f"the JSON does not parse: {e.msg} (line {e.lineno}, column {e.colno})")
+        return out
+    try:
+        ans = research_models.CONTRACTS[pack["contract"].split("/")[0]].model_validate(obj)
+    except ValidationError as e:
+        errors += [f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:15]]
+        return out
+
+    if ans.pack_id != pack["pack_id"]:
+        errors.append(f"pack_id is {ans.pack_id}, the pack of this page is {pack['pack_id']}: the reply answers another pack")
+    if ans.contract != pack["contract"]:
+        errors.append(f"contract is {ans.contract}, expected {pack['contract']}")
+    if ans.as_of.isoformat() != pack["as_of_utc"][:10]:
+        errors.append(f"as_of is {ans.as_of}, expected {pack['as_of_utc'][:10]}")
+    r, forecast, decision = ans.result, ans.result.forecast, ans.result.decision
+    if forecast.horizon_months != cfg.horizon_months:
+        errors.append(f"horizon_months is {forecast.horizon_months}, expected {cfg.horizon_months}")
+    ids = [s.id for s in ans.sources]
+    if len(set(ids)) != len(ids):
+        errors.append("two sources share the same id")
+    cited = {i for claim in r.evidence for i in claim.src} | {i for risk in r.risks for i in risk.src} | {c.src for c in ans.data_conflicts}
+    if cited - set(ids):
+        errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
+    stock = _stock(conn, pack["run_id"], pack["ticker"])
+    close = stock.get("close") if stock else None
+    if close and close > 0:
+        lo, hi = cfg.guardrails.price_range
+        prices = {**{s.case: s.price for s in forecast.scenarios}, "fair_value.low": forecast.fair_value.low, "fair_value.high": forecast.fair_value.high}
+        off = [k for k, v in prices.items() if not lo * close <= v <= hi * close]
+        if off:
+            errors.append(f"prices out of range ({lo:g} to {hi:g} times the pack's close of {close:g}): {', '.join(off)}")
+    if not ans.as_of < decision.review_by <= ans.as_of + timedelta(days=cfg.horizon_months * 31):
+        errors.append(f"review_by {decision.review_by} is not within {cfg.horizon_months} months after {ans.as_of}")
+    held = "\nHeld: yes" in pack["pack_text"]
+    allowed = ("HOLD", "ADD", "TRIM", "EXIT") if held else ("BUY", "WATCH", "AVOID")
+    if decision.action not in allowed:
+        errors.append(f"action {decision.action} does not fit a stock that is {'held' if held else 'not held'}: expected one of {', '.join(allowed)}")
+    if errors:
+        return out
+
+    data = ans.model_dump(mode="json")
+    facts = [c for c in data["result"]["evidence"] if c["kind"] == "fact" and not c["src"]]
+    for c in facts:
+        c["kind"] = "hypothesis"
+    if facts:
+        out["warnings"].append(f"{len(facts)} fact(s) without a source were turned into hypotheses")
+    vocabulary = {"close", *(f for fields in cfg.deep_dive.sections.values() for f in fields)}
+    for key in ("entry_conditions", "kill_criteria"):
+        for i, t in enumerate(data["result"]["decision"][key]):
+            if "field" in t and t["field"] not in vocabulary:
+                out["warnings"].append(f"{key}: {t['field']} is not a field of the pack, kept as a manual reminder")
+                data["result"]["decision"][key][i] = {"manual": f"{t['field']} {t['op']} {t['value']:g}: {t['why']}"[:200]}
+    out["parsed"] = data
+    return out
+
+
+def store_answer(conn: sqlite3.Connection, pack_id: str, raw_text: str, model_label: str) -> int:
+    """Keep a pasted reply (valid or not) and return its id. Raises ValueError if the pack is not stored or the text is unusable."""
+    pack = pack_row(conn, pack_id)
+    if pack is None:
+        raise ValueError("this pack is not stored: copy its prompt first")
+    if not raw_text.strip() or len(raw_text) > MAX_TEXT:
+        raise ValueError(f"paste the reply of the model (at most {MAX_TEXT:,} characters)")
+    res = check(conn, pack, raw_text)
+    with conn:
+        return conn.execute(
+            "INSERT INTO research_response (pack_id, received_at_utc, model_label, raw_text, json_text, valid, errors_json, warnings_json, parsed_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (pack_id, datetime.now(timezone.utc).isoformat(), model_label.strip()[:40] or "n/a", raw_text, res["json_text"], int(not res["errors"]),
+             json.dumps(res["errors"]), json.dumps(res["warnings"]), json.dumps(res["parsed"]) if res["parsed"] else None)).lastrowid
+
+
+def repair_prompt(errors: list[str]) -> str:
+    """What to paste in the same conversation to get a corrected answer."""
+    return ("Your last JSON answer was not accepted by the investor's software. Problems:\n" + "\n".join(f"- {e}" for e in errors) +
+            "\n\nReturn the complete corrected answer, same contract (same pack_id, same fields), as exactly one fenced json block holding the "
+            "whole object, and nothing after it. Change only what is needed to fix these problems: do not change your analysis.")
+
+
+def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note: str) -> None:
+    """The owner's reply to a valid answer. Insert-only: a later reply does not erase the earlier one."""
+    row = conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (answer_id,)).fetchone()
+    if choice not in CHOICES or row is None or not row["valid"]:
+        raise ValueError("a decision answers a valid answer, with one of: " + ", ".join(CHOICES))
+    with conn:
+        conn.execute("INSERT INTO decision (answer_id, choice, note, decided_at_utc) VALUES (?, ?, ?, ?)",
+                     (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat()))
+
+
+def packs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "
+        "(SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id AND r.valid = 1) AS valid FROM research_pack p "
+        "ORDER BY p.stored_at_utc DESC LIMIT ?", (limit,))]
+
+
+def _met(trigger: dict, row: dict | None) -> bool | None:
+    """True or False if a measurable trigger can be read in the latest capture, None for a manual one or a missing value."""
+    if "field" not in trigger or row is None:
+        return None
+    v = row.get(trigger["field"])
+    if not isinstance(v, (int, float)) or v != v:
+        return None
+    return bool(screening.OPS[trigger["op"]](v, trigger["value"]))
+
+
+def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime | None = None) -> dict:
+    """The decision card of a valid answer: the LLM's action next to Python's figures, with the guardrails applied."""
+    cfg = config.get().research
+    g = cfg.guardrails
+    now = now or datetime.now(timezone.utc)
+    res, d, f = data["result"], data["result"]["decision"], data["result"]["forecast"]
+    at_pack = _stock(conn, pack["run_id"], pack["ticker"]) or {}
+    latest = screener.latest_run(conn)
+    row = None
+    if latest:
+        hit = latest[1][latest[1]["ticker"] == pack["ticker"]]
+        row = hit.iloc[0].to_dict() if len(hit) else None
+    close_pack = at_pack.get("close")
+    close = (row or {}).get("close") or close_pack
+    scenarios = []
+    for s in f["scenarios"]:
+        scenarios.append({**s, "ret": (s["price"] / close - 1) * 100})
+    by = {s["case"]: s for s in scenarios}
+    expected = sum(s["p"] * s["price"] for s in scenarios)
+    bear, bull = by["bear"]["price"], by["bull"]["price"]
+    reward_risk = (bull - close) / (close - bear) if bear < close < bull else None
+
+    ranked = None
+    if latest and row is not None:
+        try:
+            p = screening.load_profile(conn, pack["profile"] or screening.DEFAULT)
+        except ValueError:
+            p = screening.default_profile()
+        ev = screener.evaluated(conn, latest[0]["run_id"], p).set_index("ticker")
+        ranked = pack["ticker"] in ev.index and ev.loc[pack["ticker"], "status"] == "ranked"
+
+    reasons = []
+    if d["action"] in LOWERED:
+        if expected <= close:
+            reasons.append("the expected return is not positive")
+        if f["p_beat_benchmark"] < g.min_p_beat_benchmark:
+            reasons.append("the probability of beating the benchmark is below the minimum")
+        if d["max_buy_price"] is not None and close > d["max_buy_price"]:
+            reasons.append("the close is above the maximum buy price")
+        if ranked is False:
+            reasons.append("the stock no longer passes the screen")
+    kill = [{**t, "met": _met(t, row)} for t in d["kill_criteria"]]
+    entry = [{**t, "met": _met(t, row)} for t in d["entry_conditions"]]
+    age = (now - datetime.fromisoformat(pack["as_of_utc"])).days
+    flags = []
+    if any(t["met"] for t in kill):
+        flags.append("a kill criterion is met: review the thesis")
+    if any(t["met"] for t in entry):
+        flags.append("an entry condition is met")
+    if age > g.max_pack_age_days:
+        flags.append("the pack is older than the maximum age: build a new one")
+    if data["data_conflicts"]:
+        flags.append("the answer disagrees with the pack on some figures: check them")
+    return {
+        "action": d["action"], "conviction": d["conviction"], "python_action": LOWERED[d["action"]] if reasons else d["action"], "reasons": reasons,
+        "flags": flags, "age_days": age, "currency": f["currency"], "close": close, "close_pack": close_pack, "max_buy_price": d["max_buy_price"],
+        "expected_price": expected, "expected_return": (expected / close - 1) * 100, "reward_risk": reward_risk, "scenarios": scenarios,
+        "p_beat": f["p_beat_benchmark"], "fair_value": f["fair_value"], "base_rate": f["base_rate"], "horizon": f["horizon_months"],
+        "why": d["why"], "review_by": d["review_by"], "kill": kill, "entry": entry, "thesis": res["thesis"], "evidence": res["evidence"],
+        "risks": res["risks"], "pre_mortem": res["pre_mortem"], "kpis": res["kpis_to_watch"], "sources": data["sources"],
+        "conflicts": data["data_conflicts"], "missing": data["missing"], "web_search_used": data["web_search_used"],
+    }
+
+
+def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
+    """A stored pack and its answers, newest first, each with its card (valid) or its problems and repair prompt (invalid)."""
+    pack = pack_row(conn, pack_id)
+    if pack is None:
+        return None
+    answers = []
+    for r in conn.execute("SELECT * FROM research_response WHERE pack_id = ? ORDER BY answer_id DESC", (pack_id,)).fetchall():
+        a = {k: r[k] for k in ("answer_id", "model_label", "received_at_utc", "valid")}
+        a["errors"], a["warnings"] = json.loads(r["errors_json"]), json.loads(r["warnings_json"])
+        if r["valid"]:
+            a["card"] = card(conn, pack, json.loads(r["parsed_json"]))
+            a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
+                "SELECT choice, note, decided_at_utc FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
+        else:
+            a["repair"] = repair_prompt(a["errors"])
+        answers.append(a)
+    return {"pack": dict(pack), "answers": answers, "held": "\nHeld: yes" in pack["pack_text"]}

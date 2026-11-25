@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from html import escape as html_escape
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 import pandas as pd
 import yaml
@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, research, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, research, research_answer, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 
@@ -474,12 +474,13 @@ def _pack(conn: sqlite3.Connection, ticker: str, isin: str, profile: str) -> dic
 @app.get("/research")
 def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = screening.DEFAULT):
     """The pack and the prompt of one stock, built on read (nothing is stored until the prompt is copied)."""
-    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT]}
+    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT], "stored": []}
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 ctx["profiles"] = screening.list_profiles(conn)
+                ctx["stored"] = research_answer.packs(conn)
                 if ticker.strip() or isin.strip():
                     ctx["pack"] = _pack(conn, ticker, isin, profile)
             finally:
@@ -504,7 +505,56 @@ async def research_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])}')
+    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
+                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+
+
+@app.get("/research/pack/{pack_id}")
+def research_pack_page(request: Request, pack_id: str, error: str = ""):
+    """A stored pack with the box to paste the model's reply, and every reply received for it."""
+    data = None
+    if db.DB_PATH.exists() and re.fullmatch(r"[0-9a-f]{16}", pack_id):  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = research_answer.view(conn, pack_id)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            error = error or str(e)
+    return templates.TemplateResponse(request, "research_pack.html", {"page": "research", "data": data, "error": error or None})
+
+
+@app.post("/research/answer")
+async def research_answer_post(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    pack_id, error, answer_id = form.get("pack_id", ""), "", None
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            answer_id = research_answer.store_answer(conn, pack_id, form.get("text", ""), form.get("model_label", ""))
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    query = f"?{urlencode({'error': error})}" if error else ""
+    return RedirectResponse(f"/research/pack/{pack_id}{query}" + (f"#answer-{answer_id}" if answer_id else ""), status_code=303)
+
+
+@app.post("/research/decision")
+async def research_decision(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    pack_id, error = form.get("pack_id", ""), ""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            research_answer.record_decision(conn, int(form.get("answer_id", "0") or 0), form.get("choice", ""), form.get("note", ""))
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    query = f"?{urlencode({'error': error})}" if error else ""
+    return RedirectResponse(f"/research/pack/{pack_id}{query}#answer-{form.get('answer_id', '')}", status_code=303)
 
 
 @app.get("/follow")

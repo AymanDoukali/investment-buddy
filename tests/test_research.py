@@ -7,14 +7,14 @@ import pytest
 from pydantic import BaseModel, ValidationError
 from test_screening import stock
 
-from investment_buddy import config, db, research, research_models, screener
+from investment_buddy import config, db, research, research_answer, research_models, screener
 
 AT = "2026-11-25T10:00:00+00:00"
 ISIN = "US0000000001"
 
 
-def _capture(conn):
-    rows = [{**stock("NASDAQ:AAA", 2.0, close=50, market_cap_basic=5e9), "description": "Alpha Inc.", "currency": "USD", "isin": ISIN},
+def _capture(conn, quality=2.0):
+    rows = [{**stock("NASDAQ:AAA", quality, close=50, market_cap_basic=5e9), "description": "Alpha Inc.", "currency": "USD", "isin": ISIN},
             {**stock("NASDAQ:BBB", market_cap_basic=6e9), "isin": "US0000000002"}, {**stock("NYSE:CCC", market_cap_basic=9e10), "isin": "US0000000003"},
             {**stock("NYSE:DDD", sector="Health"), "isin": "US0000000004"}]
     screener.store(conn, pd.DataFrame(rows), {}, AT)
@@ -80,10 +80,89 @@ def test_the_example_of_the_prompt_follows_the_contract_and_the_contract_names_e
         research_models.DeepDiveAnswer.model_validate(bad)
 
 
-def test_migration_13_to_14_adds_the_research_packs(tmp_path):
+def test_migrations_from_13_add_the_research_tables(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     conn.execute("DROP TABLE research_pack")
     conn.execute("PRAGMA user_version = 13")
     conn.close()
     conn = db.connect(tmp_path / "t.db")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14 and conn.execute("SELECT COUNT(*) FROM research_pack").fetchone()[0] == 0
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION and conn.execute("SELECT COUNT(*) FROM research_pack").fetchone()[0] == 0
+
+
+
+def _stored(tmp_path, quality=0.5):
+    conn = db.connect(tmp_path / "t.db")
+    _capture(conn, quality)  # the cheapest of its peers: the screen keeps it
+    pack = research.build_pack(conn, "NASDAQ:AAA")
+    research.store(conn, pack)
+    return conn, pack, json.loads(re.search(r"```json\n(.*?)\n```", pack["prompt"], re.S).group(1))
+
+
+def _reply(obj, before="Let me think first.\n"):
+    return f"{before}```json\n{json.dumps(obj)}\n```\nHope this helps."
+
+
+def _answer(conn, pack, obj, text=None):
+    answer_id = research_answer.store_answer(conn, pack["pack_id"], text or _reply(obj), "Test model")
+    return next(a for a in research_answer.view(conn, pack["pack_id"])["answers"] if a["answer_id"] == answer_id)
+
+
+def test_a_reply_is_read_from_its_last_json_block_and_repaired_where_it_can_be(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    obj["result"]["evidence"][0]["src"] = []  # a fact nobody sourced
+    obj["result"]["decision"]["kill_criteria"][1] = {"field": "mystery_ratio", "op": ">", "value": 3, "why": "x"}  # not a field of the pack
+    noise = _reply({"not": "the answer"}, "An earlier block:\n") + "\n"
+    a = _answer(conn, pack, obj, noise + _reply(obj))
+    assert a["valid"] and len(a["warnings"]) == 2
+    assert a["card"]["evidence"][0]["kind"] == "hypothesis"  # a fact without a source is not a fact
+    assert a["card"]["kill"][1]["manual"].startswith("mystery_ratio > 3") and a["card"]["kill"][1]["met"] is None
+
+
+def test_a_wrong_reply_is_kept_with_its_problems_and_a_repair_prompt(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    assert not _answer(conn, pack, obj, "no json here")["valid"]
+    assert not _answer(conn, pack, obj, '```json\n{"a": \n```')["valid"]
+    bad = json.loads(json.dumps(obj))
+    bad["pack_id"] = "0" * 16
+    bad["result"]["forecast"]["scenarios"][2]["price"] = 5000  # 100 times the close: another currency or a typo
+    bad["result"]["evidence"][1]["src"] = ["s9"]
+    a = _answer(conn, pack, bad)
+    assert not a["valid"] and len(a["errors"]) == 3 and a["repair"].count("\n- ") == 3
+    assert "pack_id" in a["errors"][0] and "s9" in a["errors"][1] and "out of range" in a["errors"][2]
+    assert conn.execute("SELECT COUNT(*) FROM research_response").fetchone()[0] == 3  # nothing is lost, valid or not
+    with pytest.raises(ValueError):
+        research_answer.record_decision(conn, a["answer_id"], "done", "")  # a decision answers a valid answer only
+
+
+def test_the_card_uses_pythons_figures_and_the_guardrails_lower_a_buy(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    r = obj["result"]
+    r["decision"].update(action="BUY", max_buy_price=60.0, conviction="high")
+    r["decision"]["kill_criteria"][0] = {"field": "close", "op": "<", "value": 60, "why": "x"}
+    r["forecast"].update(p_beat_benchmark=0.7)
+    for s, price in zip(r["forecast"]["scenarios"], (40, 55, 70)):
+        s["price"] = price
+    c = _answer(conn, pack, obj)["card"]
+    assert c["expected_price"] == pytest.approx(55) and c["expected_return"] == pytest.approx(10) and c["reward_risk"] == pytest.approx(2)
+    assert c["python_action"] == "BUY" and not c["reasons"]  # nothing stops it
+    assert any("kill criterion" in f for f in c["flags"])  # the close of 50 is already below 60
+    r["decision"]["max_buy_price"] = 45.0
+    r["forecast"].update(p_beat_benchmark=0.4)
+    for s, price in zip(r["forecast"]["scenarios"], (30, 40, 60)):
+        s["price"] = price  # expected 42.5 against a close of 50
+    c = _answer(conn, pack, obj)["card"]
+    assert c["action"] == "BUY" and c["python_action"] == "WATCH" and len(c["reasons"]) == 3
+    r["decision"]["action"] = "WATCH"
+    assert _answer(conn, pack, obj)["card"]["python_action"] == "WATCH"  # only BUY and ADD are lowered
+
+
+def test_the_owner_answers_with_a_journal_that_keeps_every_reply(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    a = _answer(conn, pack, obj)
+    research_answer.record_decision(conn, a["answer_id"], "not_done", "too expensive today")
+    research_answer.record_decision(conn, a["answer_id"], "done", "")
+    with pytest.raises(ValueError):
+        research_answer.record_decision(conn, a["answer_id"], "maybe", "")
+    shown = research_answer.view(conn, pack["pack_id"])["answers"][0]["decisions"]
+    assert [d["choice"] for d in shown] == ["done", "not_done"]  # newest first, none erased
+    assert research_answer.packs(conn)[0]["answers"] == 1

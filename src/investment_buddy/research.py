@@ -149,7 +149,7 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
     text = (f"# Research pack\n- pack_id: {pack_id}\n- contract: {contract}\n- as_of: {as_of[:10]} (TradingView capture of "
             f"{as_of[:16].replace('T', ' ')} UTC)\n- instrument: {name} ({row['ticker']}, {row.get('isin') or 'no ISIN'})\n\n{body}")
     pack = {"pack_id": pack_id, "contract": contract, "run_id": run["run_id"], "ticker": row["ticker"], "isin": row.get("isin"),
-            "name": name, "as_of": as_of, "held": held, "missing": missing, "text": text, "model_hint": cfg.deep_dive.model_hint}
+            "name": name, "as_of": as_of, "held": held, "profile": profile, "missing": missing, "text": text, "model_hint": cfg.deep_dive.model_hint}
     pack["prompt"] = build_prompt(pack, row.get("currency") or "n/a", bench)
     pack["tokens"] = len(pack["prompt"]) // 4  # rough estimate: about 4 characters per token in English
     return pack
@@ -178,8 +178,8 @@ def store(conn: sqlite3.Connection, pack: dict) -> bool:
     """Keep a pack and its exact prompt (the one copied). True if it was new; a pack is never changed after it is stored."""
     with conn:
         cur = conn.execute(
-            "INSERT OR IGNORE INTO research_pack (pack_id, contract, run_id, ticker, isin, as_of_utc, stored_at_utc, pack_text, prompt_text, prompt_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO research_pack (pack_id, contract, run_id, ticker, isin, as_of_utc, stored_at_utc, pack_text, prompt_text, prompt_sha256, profile) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (pack["pack_id"], pack["contract"], pack["run_id"], pack["ticker"], pack["isin"], pack["as_of"],
-             datetime.now(timezone.utc).isoformat(), pack["text"], pack["prompt"], hashlib.sha256(pack["prompt"].encode()).hexdigest()))
+             datetime.now(timezone.utc).isoformat(), pack["text"], pack["prompt"], hashlib.sha256(pack["prompt"].encode()).hexdigest(), pack["profile"]))
     return cur.rowcount == 1

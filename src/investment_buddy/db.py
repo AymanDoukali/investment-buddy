@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -219,7 +219,32 @@ CREATE TABLE IF NOT EXISTS research_pack (
   stored_at_utc TEXT NOT NULL,
   pack_text TEXT NOT NULL,
   prompt_text TEXT NOT NULL,
-  prompt_sha256 TEXT NOT NULL
+  prompt_sha256 TEXT NOT NULL,
+  profile TEXT
+);
+"""
+
+# v15: what the owner pastes back (research_answer.py). An answer is kept as received, valid or not (insert-only, with its
+# problems), and its parsed form only when it is valid. A decision is the owner's own reply to a valid answer: a journal.
+ANSWER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS research_response (
+  answer_id INTEGER PRIMARY KEY,
+  pack_id TEXT NOT NULL REFERENCES research_pack,
+  received_at_utc TEXT NOT NULL,
+  model_label TEXT NOT NULL,
+  raw_text TEXT NOT NULL,
+  json_text TEXT,
+  valid INTEGER NOT NULL CHECK (valid IN (0, 1)),
+  errors_json TEXT NOT NULL,
+  warnings_json TEXT NOT NULL,
+  parsed_json TEXT
+);
+CREATE TABLE IF NOT EXISTS decision (
+  decision_id INTEGER PRIMARY KEY,
+  answer_id INTEGER NOT NULL REFERENCES research_response,
+  choice TEXT NOT NULL CHECK (choice IN ('done', 'not_done', 'disagree')),
+  note TEXT NOT NULL,
+  decided_at_utc TEXT NOT NULL
 );
 """
 
@@ -255,6 +280,13 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
 
 
+def _migrate_14_to_15(conn: sqlite3.Connection) -> None:
+    """The pack remembers the screen profile it was built with; the answers and the decisions get their tables."""
+    if "profile" not in {r[1] for r in conn.execute("PRAGMA table_info(research_pack)")}:  # a v13 database got it with the table
+        conn.execute("ALTER TABLE research_pack ADD COLUMN profile TEXT")
+    conn.executescript(ANSWER_SCHEMA)
+
+
 def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
     """A capture belongs to one universe (stocks or ETFs); the captures already stored are stock captures."""
     if "universe" not in {r[1] for r in conn.execute("PRAGMA table_info(screener_run)")}:  # a database built from the current schema has it
@@ -263,7 +295,7 @@ def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
               7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13,
-              13: RESEARCH_SCHEMA}
+              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -299,7 +331,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA + ANSWER_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:
