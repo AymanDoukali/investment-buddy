@@ -543,6 +543,35 @@ async def research_answer_post(request: Request):
     return RedirectResponse(f"/research/pack/{pack_id}{query}" + (f"#answer-{answer_id}" if answer_id else ""), status_code=303)
 
 
+@app.post("/research/answer/delete")
+async def research_answer_delete(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    pack_id, error = form.get("pack_id", ""), ""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            research_answer.delete_answer(conn, int(form.get("answer_id", "0") or 0))
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    return RedirectResponse(f"/research/pack/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
+
+
+@app.post("/research/pack/delete")
+async def research_pack_delete(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            research_answer.delete_pack(conn, form.get("pack_id", ""))
+        finally:
+            conn.close()
+    except (RuntimeError, sqlite3.Error) as e:
+        return RedirectResponse(f"/research/pack/{form.get('pack_id', '')}?{urlencode({'error': str(e)})}", status_code=303)
+    return RedirectResponse("/research", status_code=303)
+
+
 @app.post("/research/decision")
 async def research_decision(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}

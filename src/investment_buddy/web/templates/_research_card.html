@@ -2,6 +2,10 @@
 <div class="card" id="answer-{{ a.answer_id }}">
   <div class="card-head">
     <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small></h2>
+    <form method="post" action="/research/answer/delete" data-confirm="{{ _('Delete this answer and your decisions on it?') }}">
+      <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
+      <button class="secondary">Delete the answer</button>
+    </form>
   </div>
   {% if not a.valid %}
     <p class="error" role="alert">The answer was not accepted. Problems found:</p>

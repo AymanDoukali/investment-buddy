@@ -149,6 +149,26 @@ def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note:
                      (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat()))
 
 
+def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
+    """Remove an answer and the owner's decisions on it. Returns the id of its pack, None if there was no such answer.
+    The one place where research data is erased, on the owner's explicit click: these are working notes, not records of IG."""
+    row = conn.execute("SELECT pack_id FROM research_response WHERE answer_id = ?", (answer_id,)).fetchone()
+    if row is None:
+        return None
+    with conn:
+        conn.execute("DELETE FROM decision WHERE answer_id = ?", (answer_id,))
+        conn.execute("DELETE FROM research_response WHERE answer_id = ?", (answer_id,))
+    return row["pack_id"]
+
+
+def delete_pack(conn: sqlite3.Connection, pack_id: str) -> bool:
+    """Remove a pack with all its answers and decisions. True if the pack existed."""
+    with conn:
+        conn.execute("DELETE FROM decision WHERE answer_id IN (SELECT answer_id FROM research_response WHERE pack_id = ?)", (pack_id,))
+        conn.execute("DELETE FROM research_response WHERE pack_id = ?", (pack_id,))
+        return conn.execute("DELETE FROM research_pack WHERE pack_id = ?", (pack_id,)).rowcount == 1
+
+
 def packs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     return [dict(r) for r in conn.execute(
         "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "

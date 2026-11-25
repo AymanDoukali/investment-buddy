@@ -49,8 +49,9 @@
 <div class="card">
   <h2 class="card-title">Stored packs</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Stock</th><th>Data of</th><th>Prompt</th><th>Answers</th><th>Accepted</th><th></th></tr></thead>
-    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }}</td><td>{{ s.as_of_utc[:10] }}</td><td>{{ s.contract }}</td><td>{{ s.answers }}</td><td>{{ s.valid }}</td><td><a href="/research/pack/{{ s.pack_id }}">Open</a></td></tr>{% endfor %}</tbody>
+    <thead><tr><th>Stock</th><th>Data of</th><th>Prompt</th><th>Answers</th><th>Accepted</th><th></th><th></th></tr></thead>
+    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }}</td><td>{{ s.as_of_utc[:10] }}</td><td>{{ s.contract }}</td><td>{{ s.answers }}</td><td>{{ s.valid }}</td><td><a href="/research/pack/{{ s.pack_id }}">Open</a></td>
+      <td><form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ s.pack_id }}"><button class="secondary" aria-label="{{ _('Delete the pack') }} {{ s.pack_id }}">Delete</button></form></td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endif %}

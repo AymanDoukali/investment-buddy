@@ -278,3 +278,17 @@ def test_a_pack_of_the_first_prompt_versions_is_still_judged_against_its_own_clo
     obj["result"]["forecast"]["currency"] = "USD"  # the listing currency, as the old prompt asked
     a = _answer(conn, pack, obj)
     assert a["valid"] and a["card"]["close"] == 50  # the close of the capture the pack was built from
+
+
+def test_the_owner_can_delete_an_answer_or_a_whole_pack_and_nothing_else_goes(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    keep = _answer(conn, pack, obj)["answer_id"]
+    drop = _answer(conn, pack, obj)["answer_id"]
+    research_answer.record_decision(conn, drop, "done", "x")
+    research_answer.record_decision(conn, keep, "not_done", "y")
+    assert research_answer.delete_answer(conn, drop) == pack["pack_id"] and research_answer.delete_answer(conn, drop) is None
+    assert [a["answer_id"] for a in research_answer.view(conn, pack["pack_id"])["answers"]] == [keep]
+    assert conn.execute("SELECT COUNT(*) FROM decision").fetchone()[0] == 1  # only the decision on the deleted answer went with it
+    assert research_answer.delete_pack(conn, pack["pack_id"]) and not research_answer.delete_pack(conn, pack["pack_id"])
+    assert [conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("research_pack", "research_response", "decision")] == [0, 0, 0]
+    assert conn.execute("SELECT COUNT(*) FROM price_bar").fetchone()[0] > 0 and watchlist.isins(conn)  # IG's prices and the watchlist are untouched

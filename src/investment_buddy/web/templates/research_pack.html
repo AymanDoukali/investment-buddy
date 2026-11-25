@@ -10,7 +10,10 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
-    <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
+    <div class="toolbar">
+      <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
+      <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
+    </div>
   </div>
   <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>
   <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>

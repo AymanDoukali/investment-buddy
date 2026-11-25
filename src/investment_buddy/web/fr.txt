@@ -1095,6 +1095,13 @@ Open
 The answer must end with one JSON block. After the copy, open the pack to paste the answer here.
 	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le dossier pour y coller la réponse.
 
+Delete the answer
+	Supprimer la réponse
+Delete the pack
+	Supprimer le dossier
+Delete
+	Supprimer
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1334,6 +1341,11 @@ IG's search by ISIN was ambiguous: it cannot be matched
 	la recherche d'IG par ISIN est ambiguë : l'action ne peut pas être identifiée
 found on IG, but its prices were not fetched yet: run a Sync
 	trouvée chez IG, mais ses cours n'ont pas encore été récupérés : lancez une Sync
+
+Delete this answer and your decisions on it?
+	Supprimer cette réponse et vos décisions sur elle ?
+Delete this pack and all its answers?
+	Supprimer ce dossier et toutes ses réponses ?
 
 [js]
 Light mode

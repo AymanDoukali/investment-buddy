@@ -95,6 +95,12 @@
     if (count) count.textContent = q ? shown + ' of ' + rows.length : rows.length + ' rows';
   });
 
+  // A form with data-confirm="text" asks for confirmation before it is sent (the delete buttons).
+  document.addEventListener('submit', (e) => {
+    const message = e.target.dataset && e.target.dataset.confirm;
+    if (message && !window.confirm(message)) e.preventDefault();
+  });
+
   // A button with data-copy="#id" puts the text of that element in the clipboard (the click itself is the user gesture it needs).
   document.addEventListener('click', (e) => {
     const button = e.target.closest('[data-copy]');
