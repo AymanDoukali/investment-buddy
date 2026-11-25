@@ -2,7 +2,7 @@ import pandas as pd
 from test_ig_catalog import item
 from test_screening import stock
 
-from investment_buddy import config, db, etf, ig_catalog, paging, screener, screening
+from investment_buddy import config, db, etf, ig_catalog, paging, screener, screening, watchlist
 from investment_buddy.web import explain
 
 EQUITY = config.get().screening.etf.filters.equity_asset_class
@@ -67,3 +67,16 @@ def test_the_score_compares_the_rows_that_the_search_leaves():
     sp = paging.page_of(d, 10, q="SP", search=("name",), prepare=etf.add_score, sort="rank")
     assert [r["code"] for r in sp["rows"]] == ["a", "c", "b"] and sp["rows"][0]["score"] == 1.0 and sp["rows"][2]["score"] < 0.5  # recomputed among the 3 funds
     assert etf.add_score(d.head(1))["score"].isna().all()  # one row has nothing to be compared with
+
+
+def test_an_etf_of_the_watchlist_takes_its_figures_from_the_listing_chosen_at_the_add(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    screener.store(conn, pd.DataFrame([{**listing("VWRA", "Vanguard FTSE All-World", "IE00BK5BQT80"), "close": 130.5, "currency": "USD", "Perf.1M": 2.0},
+                                       {**listing("VWCE", "Vanguard FTSE All-World", "IE00BK5BQT80", exchange="XETR"), "close": 120.2, "currency": "EUR", "Perf.1M": 1.5}]),
+                   {}, "2026-11-25T11:00:00+00:00", "etf")
+    watchlist.add(conn, "IE00BK5BQT80", "XETR:VWCE", "Vanguard FTSE All-World", "etfs")
+    item = watchlist.view(conn)["items"][0]
+    assert item["is_etf"] and item["in_capture"] and item["tv"]["close"] == 120.2 and item["tv"]["currency"] == "EUR"  # the XETR listing, not the first row
+    assert item["ranks"] == []  # the followed screens only hold stocks
+    watchlist.add(conn, "US0000000001", "NYSE:ZZZ", "Not captured", "manual")
+    assert not [i for i in watchlist.view(conn)["items"] if i["isin"] == "US0000000001"][0]["in_capture"]  # unchanged: no figures

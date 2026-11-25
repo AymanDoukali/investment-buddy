@@ -36,11 +36,11 @@
         <tbody>
           {% for it in data["items"] %}
           <tr>
-            <td class="name"><a href="/watchlist/{{ it.isin }}">{{ it.ig_name or it.tv.name or it.name or it.ticker or "n/a" }}</a>{% if not it.in_capture %} <span class="tag" title="Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed">no figures</span>{% endif %}</td>
+            <td class="name"><a href="/watchlist/{{ it.isin }}">{{ it.ig_name or it.name or it.tv.name or it.ticker or "n/a" }}</a>{% if not it.in_capture %} <span class="tag" title="Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed">no figures</span>{% endif %}</td>
             <td>{{ it.isin }}</td><td>{{ it.tv.sector or "n/a" }}</td>
             <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
             {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
-            {% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}
+            {% if it.is_etf %}{% for s in data.screens %}<td>n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}
             <td><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
             <td>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
             <td class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>

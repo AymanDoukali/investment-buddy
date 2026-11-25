@@ -16,7 +16,7 @@
         {% for n in components %}<td>{{ pct(r["score_" ~ n]) }}</td>{% endfor %}
         <td>{{ num(r.return_on_invested_capital_fq) }}</td><td>{{ num(r.operating_margin_ttm) }}</td><td>{{ num(r[p.valuation.field]) }}</td>
         <td>{{ num(r.market_cap_basic / 1e9 if r.market_cap_basic is not none else none) }}</td>{% for k in ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r.age_days, "%.0f") }}</td><td>{{ r.flags }}</td>
-        <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
+        <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table>
   {% else %}

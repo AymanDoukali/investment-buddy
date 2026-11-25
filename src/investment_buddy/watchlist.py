@@ -88,10 +88,13 @@ def _ig_figures(conn: sqlite3.Connection, instrument_id: str | None) -> dict | N
     return {"date": last["bar_date"], "close": float(last["close"]), "month": float(last["close"]) / float(before["close"]) * 100 - 100 if before else None}
 
 
-def _tv_row(df: pd.DataFrame, isin: str) -> dict | None:
-    if "isin" not in df:
+def _tv_row(df: pd.DataFrame | None, isin: str, ticker: str | None = None) -> dict | None:
+    """The row of an ISIN in a capture. A fund has one row per listing: the one of `ticker` (the listing chosen when it was added) wins."""
+    if df is None or "isin" not in df:
         return None
     rows = df[df["isin"] == isin]
+    if ticker and len(rows) > 1 and (rows["ticker"] == ticker).any():
+        rows = rows[rows["ticker"] == ticker]
     return rows.iloc[0].to_dict() if len(rows) else None
 
 
@@ -100,16 +103,20 @@ def view(conn: sqlite3.Connection) -> dict:
     items = [dict(r) for r in conn.execute("SELECT * FROM watchlist_item ORDER BY added_at_utc DESC, isin")]
     latest = screener.latest_run(conn)
     df = latest[1] if latest else pd.DataFrame()
+    etf_run = screener.latest_run(conn, "etf")  # an ETF is not in the stock capture: its figures come from the ETF capture
+    etf_df = etf_run[1] if etf_run else None
     names = screening.tracked(conn)
     evals = {n: follow.latest_eval(conn, n) for n in names}
     for it in items:
-        row = _tv_row(df, it["isin"])
+        row = _tv_row(df, it["isin"], it["ticker"])
+        it["is_etf"] = row is None and _tv_row(etf_df, it["isin"], it["ticker"]) is not None
+        row = _tv_row(etf_df, it["isin"], it["ticker"]) if it["is_etf"] else row
         it["in_capture"] = row is not None
         it["tv"] = {k: (None if row is None or pd.isna(row.get(k)) else row.get(k)) for k in ("name", "sector", "currency", *FIGURES)}
         it["ig"] = _ig_figures(conn, it["ig_instrument_id"])
         ticker = row["ticker"] if row else it["ticker"]
         it["ranks"] = []
-        for n in names:
+        for n in names if not it["is_etf"] else ():  # the followed screens only hold stocks
             ev = evals[n]
             r = conn.execute("SELECT rank FROM screen_member WHERE eval_id = ? AND ticker = ?", (ev["eval_id"], ticker)).fetchone() if ev and ticker else None
             it["ranks"].append((n, r["rank"] if r else None))

@@ -310,13 +310,14 @@ def _etf_table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascen
 
 
 def _etf_view(error: str | None = None) -> dict:
-    ctx = {"page": "etfs", "error": error, "run": None, "catalogue": False, "tables": None, "filters": _cfg.screening.etf.filters}
+    ctx = {"page": "etfs", "error": error, "run": None, "catalogue": False, "tables": None, "filters": _cfg.screening.etf.filters, "watched": set()}
     if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
         return ctx
     try:
         conn = db.connect(migrate=False)
         try:
             data = etf.latest(conn)
+            ctx["watched"] = watchlist.isins(conn)
         finally:
             conn.close()
         res = data["res"]
@@ -361,6 +362,7 @@ async def etfs_table(request: Request):
         conn = db.connect(migrate=False)
         try:
             data = etf.latest(conn)
+            ctx["watched"] = watchlist.isins(conn)
         finally:
             conn.close()
         if data["res"] is None or str(data["run"]["run_id"]) != form.get("run_id"):

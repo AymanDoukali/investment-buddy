@@ -9,7 +9,7 @@
 {% elif not item %}
   <p class="card empty">This instrument is not in the watchlist.</p>
 {% else %}
-  <h1>{{ item.ig_name or item.tv.name or item.name or item.isin }}</h1>
+  <h1>{{ item.ig_name or item.name or item.tv.name or item.isin }}</h1>
   <p class="lead">{{ item.isin }}{% if item.ig_chart_symbol %} · chart {{ item.ig_chart_symbol }}{% endif %}{% if item.ig_type %} · {{ item.ig_type }}{% endif %} · added {{ item.added_at_utc[:10] }} ({{ item.source }})</p>
   <div class="stats">
     <div class="stat"><div class="label">On IG</div>

@@ -31,7 +31,8 @@ def evaluate(items: list, tv: pd.DataFrame) -> pd.DataFrame:
         hit = next((i for i, k in listings.get(it["ticker_code"].strip().upper(), ()) if ig_catalog._compatible(key, k)), None)
         countries = json.loads(it["countries_json"])
         row = {"ig_id": it["ig_id"], "code": it["ticker_code"], "name": it["name"], "dividend": it["dividend_treatment"],
-               "first_country": countries[0] if countries else None, "countries": ", ".join(countries), "matched": hit is not None}
+               "first_country": countries[0] if countries else None, "countries": ", ".join(countries), "matched": hit is not None,
+               "tv_ticker": tv.at[hit, "ticker"] if hit is not None else None}  # the TradingView listing that carries IG's code
         row |= {c: (tv.at[hit, c] if hit is not None and c in tv else None) for c in _TV}
         out.append(row)
     d = pd.DataFrame(out)
