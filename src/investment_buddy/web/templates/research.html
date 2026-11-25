@@ -6,24 +6,30 @@
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 
 <div class="card">
-  <form method="get" action="/research" class="toolbar">
+  <form method="post" action="/research/prepare" class="toolbar">
     <label>Ticker or ISIN <input name="ticker" value="{{ ticker }}" placeholder="AAPL, NASDAQ:AAPL or an ISIN" required></label>
     <label>Screen profile <select name="profile"><option value=""{% if not profile %} selected{% endif %}>{{ _("No screen") }}</option>{% for n in profiles %}<option value="{{ n }}"{% if n == profile %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
-    <button>Build the pack</button>
+    <button>Prepare the pack</button>
   </form>
-  <p class="note">A stock of the latest stock capture that IG offers and whose IG prices were fetched. A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.</p>
+  <p class="note">The stock is checked against the latest TradingView capture and IG's latest catalogue. If IG's prices of today are not stored yet, the button fetches them from IG (about a minute, on the same browser session as the Sync). A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.</p>
 </div>
+
+{% if capture %}{% set c = capture %}{% include "_research_capture.html" %}{% endif %}
+
+{% if prepare and not capture %}
+<div class="card">
+  <h2 class="card-title">{{ prepare.name }} <small>{{ prepare.row.ticker }} · {{ prepare.row.isin or "n/a" }}</small></h2>
+  <p>IG lists it as <strong>{{ prepare.presence.name or prepare.row.ticker }}</strong>{% if prepare.presence.at %} <small>({{ prepare.presence.at[:10] }})</small>{% endif %}.</p>
+  <p>IG's prices: {% if prepare.last %}last fetched on <strong>{{ prepare.last }}</strong>{% else %}never fetched{% endif %}. Press Prepare the pack to fetch today's.</p>
+  <form method="post" action="/research/prepare"><input type="hidden" name="ticker" value="{{ prepare.row.ticker }}"><input type="hidden" name="profile" value="{{ profile }}"><button>Prepare the pack</button></form>
+</div>
+{% endif %}
 
 {% if no_ig %}
 <div class="card">
   <h2 class="card-title">{{ no_ig.name or no_ig.ticker }} <small>{{ no_ig.ticker }} · {{ no_ig.isin or "n/a" }}</small></h2>
   <p class="error" role="alert">No pack: <span>{{ no_ig.why }}</span></p>
   <p>The prices of a pack are IG's. Without them the stock cannot be analysed.</p>
-  {% if no_ig.addable %}
-    <button type="button" class="secondary" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML"
-            hx-vals='{{ {"isin": no_ig.isin, "ticker": no_ig.ticker, "name": no_ig.name or "", "source": "research"}|tojson }}'>Add to the watchlist</button>
-    <p class="note">The next Sync searches the stock on IG and fetches its prices. Then build the pack again.</p>
-  {% endif %}
 </div>
 {% endif %}
 

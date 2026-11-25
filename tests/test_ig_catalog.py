@@ -100,3 +100,10 @@ def test_a_capture_is_refused_when_the_count_of_ig_is_not_reached(monkeypatch):
         ctx500 = Ctx([None], status=500)
         ig_catalog.capture_type(ctx500, "u", {}, "ETF")
     assert ctx500.asked == [0]
+
+
+def test_a_stock_without_a_description_is_not_in_ig_and_does_not_break_the_marking(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    ig_catalog.store(conn, "STOCK", [item(1, "NVIDIA Corp", "NVDA")], "2026-11-25T10:00:00+00:00", 200)
+    df = pd.DataFrame([tv("NVDA", "NVIDIA Corporation"), tv("NVDA", None)])  # a description missing from a capture is NaN
+    assert list(ig_catalog.mark(conn, df)["in_ig"]) == [True, False]

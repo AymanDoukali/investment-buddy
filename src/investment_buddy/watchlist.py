@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 
-from investment_buddy import config, follow, screener, screening
+from investment_buddy import config, follow, ig_catalog, screener, screening
 
 ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 FIGURES = ("close", "change", "Perf.1M", "Perf.YTD", "Perf.Y")  # shown from the latest capture
@@ -28,6 +28,31 @@ def add(conn: sqlite3.Connection, isin: str, ticker: str | None = None, name: st
         cur = conn.execute("INSERT OR IGNORE INTO watchlist_item (isin, ticker, name, source, added_at_utc) VALUES (?, ?, ?, ?, ?)",
                            (isin, (ticker or "").strip() or None, (name or "").strip() or None, source, datetime.now(timezone.utc).isoformat()))
     return cur.rowcount == 1
+
+
+def at_ig(conn: sqlite3.Connection, isin: str, ticker: str | None = None) -> dict:
+    """Is the stock or ETF of this ISIN in IG's latest catalogue? The code and the name come from the latest TradingView capture that
+    holds the ISIN (stocks, then ETFs); same answer as ig_catalog.presence (yes, no, unknown), with `why` when nothing can be checked."""
+    for universe, types in (("stock", ("STOCK",)), ("etf", ("ETF",))):
+        run = screener.latest_run(conn, universe)
+        row = _tv_row(run[1], isin, ticker) if run else None
+        if row is not None:
+            return ig_catalog.presence(conn, str(row["name"]), row.get("description"), types)
+    return {"status": "unknown", "at": None, "why": "not in the latest TradingView captures"}
+
+
+class NotAtIg(ValueError):
+    """IG's latest catalogue does not list the instrument: it cannot be bought, so it is not added."""
+
+
+def add_checked(conn: sqlite3.Connection, isin: str, ticker: str | None = None, name: str | None = None, source: str = "manual") -> bool:
+    """`add` for the owner's clicks: refused when IG's latest catalogue lists no stock or ETF of this ISIN (owner's decision, 2026-11-26).
+    Not refused when it cannot be checked: no catalogue captured yet, or the ISIN is in no TradingView capture."""
+    isin = (isin or "").strip().upper()
+    found = at_ig(conn, isin, ticker) if ISIN.fullmatch(isin) else {"status": "unknown"}
+    if found["status"] == "no":
+        raise NotAtIg(f"{isin} is not in IG's catalogue of {found['at'][:10]}: IG does not offer it, so it is not added")
+    return add(conn, isin, ticker, name, source)
 
 
 def remove(conn: sqlite3.Connection, isin: str) -> None:
@@ -114,6 +139,7 @@ def view(conn: sqlite3.Connection) -> dict:
         it["in_capture"] = row is not None
         it["tv"] = {k: (None if row is None or pd.isna(row.get(k)) else row.get(k)) for k in ("name", "sector", "currency", *FIGURES)}
         it["ig"] = _ig_figures(conn, it["ig_instrument_id"])
+        it["catalogue"] = at_ig(conn, it["isin"], it["ticker"])  # checked on read against the latest IG catalogue
         ticker = row["ticker"] if row else it["ticker"]
         it["ranks"] = []
         for n in names if not it["is_etf"] else ():  # the followed screens only hold stocks

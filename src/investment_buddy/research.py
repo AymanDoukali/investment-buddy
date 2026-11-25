@@ -18,7 +18,7 @@ from decimal import Decimal
 
 import pandas as pd
 
-from investment_buddy import config, db, follow, indicators, screener, screening, watchlist
+from investment_buddy import benchmark, config, db, follow, ig_catalog, indicators, screener, screening, watchlist
 
 PRICE_LINE = re.compile(r"^- price: close (\S+) (\S+) on (\d{4}-\d{2}-\d{2})", re.M)
 
@@ -34,6 +34,10 @@ class NoIgPrices(ValueError):
     def __init__(self, why: str, row: dict, addable: bool):
         super().__init__(why)
         self.isin, self.ticker, self.name, self.addable = row.get("isin"), row["ticker"], _name(row), addable
+
+
+class NotAtIg(ValueError):
+    """IG's latest catalogue does not list this stock: no run on IG is worth making."""
 
 
 def _fmt(field: str, v) -> str | None:
@@ -159,6 +163,50 @@ def _peers(df: pd.DataFrame, res: pd.DataFrame | None, row: dict, n: int, fields
                            for r in same.to_dict("records")])
 
 
+def _stock_row(conn: sqlite3.Connection, ticker: str | None, isin: str | None) -> tuple[dict, pd.DataFrame, dict]:
+    """(the latest stock capture, its rows, the row of the stock). ValueError if there is no capture or the stock is not in it."""
+    latest = screener.latest_run(conn)
+    if latest is None:
+        raise ValueError("no stock capture yet: capture one on the Screening page")
+    run, df = latest
+    row = _row(df, ticker, isin)
+    if row is None:
+        raise ValueError(f"{ticker or isin} is not in the latest stock capture of {run['captured_at_utc'][:10]} "
+                         "(an ETF, a stock below the capture floor, or a secondary listing)")
+    return run, df, row
+
+
+def plan(conn: sqlite3.Connection, ticker: str | None, isin: str | None) -> dict:
+    """What preparing the pack of a stock needs, without contacting anyone: the stock must be in the latest TradingView capture and in
+    IG's latest catalogue (NotAtIg if that lists it nowhere). {row, presence, instrument_id (IG's), last (day of the last IG fetch),
+    fresh}. `fresh`: IG's prices of today are stored, so the pack can be built at once; otherwise the owner's click fetches them."""
+    run, df, row = _stock_row(conn, ticker, isin)
+    description = row.get("description") if isinstance(row.get("description"), str) else None
+    pres = ig_catalog.presence(conn, str(row["name"]), description, ("STOCK",))
+    if pres["status"] == "no":
+        raise NotAtIg(f"{row['ticker']} is not in IG's catalogue of {pres['at'][:10]}: IG does not offer it, so there is nothing to analyse")
+    item = conn.execute("SELECT * FROM watchlist_item WHERE isin = ?", (row.get("isin"),)).fetchone() if row.get("isin") else None
+    known = item["ig_instrument_id"] if item and item["ig_status"] == "found" else None
+    instrument_id = known or pres.get("ig_id")
+    if not instrument_id:
+        raise ValueError("IG's catalogue was never captured, so the IG id of this stock is unknown: capture it on the Sync page first")
+    last = conn.execute("SELECT MAX(captured_at_utc) FROM price_fetch WHERE instrument_id = ?", (instrument_id,)).fetchone()[0]
+    return {"row": row, "name": _name(row), "presence": pres, "instrument_id": instrument_id, "last": last[:10] if last else None,
+            "fresh": bool(known) and benchmark.fetched_today(conn, instrument_id)}
+
+
+ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+def capture_argv(plan_: dict) -> list[str]:
+    """The command of the short IG run for this stock (a subprocess: Playwright never runs inside the web server)."""
+    isin = plan_["row"].get("isin")
+    if not ID.fullmatch(plan_["instrument_id"]) or not isin or not watchlist.ISIN.fullmatch(isin):
+        raise ValueError("the IG id or the ISIN of this stock is not usable")
+    return ["-m", "investment_buddy.collect", "--instrument", plan_["instrument_id"], "--isin", isin,
+            "--ticker", plan_["row"]["ticker"], "--name", plan_["name"]]
+
+
 def _position_block(conn: sqlite3.Connection, isin: str | None) -> tuple[str, bool]:
     snap = db.latest_snapshot(conn)
     if snap is None:
@@ -195,14 +243,7 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
     Raises ValueError if the stock is not in the capture, NoIgPrices if IG has no price history of it."""
     cfg = config.get().research
     contract = contract or cfg.deep_dive.contract
-    latest = screener.latest_run(conn)
-    if latest is None:
-        raise ValueError("no stock capture yet: capture one on the Screening page")
-    run, df = latest
-    row = _row(df, ticker, isin)
-    if row is None:
-        raise ValueError(f"{ticker or isin} is not in the latest stock capture of {run['captured_at_utc'][:10]} "
-                         "(an ETF, a stock below the capture floor, or a secondary listing)")
+    run, df, row = _stock_row(conn, ticker, isin)
     item, bars = ig_prices(conn, row.get("isin"))
     if item is None:
         raise NoIgPrices(bars, row, addable=bars.startswith("not in the watchlist"))

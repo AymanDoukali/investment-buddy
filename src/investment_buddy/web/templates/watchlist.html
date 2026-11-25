@@ -32,7 +32,7 @@
       <table id="watch" class="sortable sticky-first">
         <thead><tr><th>Name</th><th>ISIN</th><th>Sector</th><th>Price</th><th>Day %</th><th>1M %</th><th>YTD %</th><th>1Y %</th>
           {% for s in data.screens %}<th title="Rank in the latest evaluation of the followed screen {{ s }}">{{ s }}</th>{% endfor %}
-          <th>On IG</th><th>IG close (EUR)</th><th>IG 1M %</th><th>Added</th><th></th></tr></thead>
+          <th>IG catalogue</th><th>On IG</th><th>IG close (EUR)</th><th>IG 1M %</th><th>Added</th><th></th></tr></thead>
         <tbody>
           {% for it in data["items"] %}
           <tr>
@@ -41,6 +41,7 @@
             <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
             {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
             {% if it.is_etf %}{% for s in data.screens %}<td>n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}
+            <td>{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at[:10] }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at[:10] }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
             <td><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
             <td>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
             <td class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>

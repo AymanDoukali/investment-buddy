@@ -1,0 +1,13 @@
+<div id="research-capture" class="card" role="status"{% if c and c.state == "running" %} hx-get="/research/capture/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %}>
+  <h2 class="card-title">Capture of IG's prices</h2>
+  {% if not c %}
+    <p class="empty">No capture is running.</p>
+  {% elif c.state == "running" %}
+    <p>Fetching the prices from IG: <strong>{{ _(c.step) }}</strong>. It takes about a minute: keep this page open, the pack appears when it is done.</p>
+  {% elif c.ok %}
+    <p><span class="tag ok">done</span> {{ c.message }}</p>
+  {% else %}
+    <p class="error" role="alert">The capture failed: <span>{{ c.message }}</span></p>
+    <p class="note">Nothing was recorded for this stock. You can press Prepare the pack again.</p>
+  {% endif %}
+</div>

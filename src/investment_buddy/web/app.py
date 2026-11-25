@@ -426,7 +426,7 @@ def watchlist_page(request: Request):
 async def watchlist_add(request: Request):
     """The Watch button of the ranking (htmx): answers with the small tag that replaces the button."""
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
-    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
+    error = _watchlist_change(request, form, lambda c, f: watchlist.add_checked(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
     html = f'<span class="tag ok">{tr("watching")}</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">{tr("not added")}</span>'
     return HTMLResponse(html)
 
@@ -434,7 +434,7 @@ async def watchlist_add(request: Request):
 @app.post("/watchlist/manual")
 async def watchlist_manual(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
-    error = _watchlist_change(request, form, lambda c, f: watchlist.add(c, f["isin"], f.get("ticker"), f.get("name"), "manual"))
+    error = _watchlist_change(request, form, lambda c, f: watchlist.add_checked(c, f["isin"], f.get("ticker"), f.get("name"), "manual"))
     return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
 
 
@@ -464,17 +464,49 @@ def watchlist_item_page(request: Request, isin: str):
     return templates.TemplateResponse(request, "watchlist_item.html", {"page": "watchlist", "item": item, "error": error, "chart": chart})
 
 
-def _pack(conn: sqlite3.Connection, ticker: str, isin: str, profile: str) -> dict:
+def _normalize(ticker: str, isin: str) -> tuple[str | None, str | None]:
     ticker, isin = ticker.strip(), isin.strip().upper()
     if not isin and watchlist.ISIN.fullmatch(ticker.upper()):  # the box of the page takes a ticker or an ISIN
         ticker, isin = "", ticker.upper()
-    return research.build_pack(conn, ticker or None, isin or None, profile or None)  # no profile: the stock was chosen without a screen
+    return ticker or None, isin or None
+
+
+def _pack(conn: sqlite3.Connection, ticker: str, isin: str, profile: str) -> dict:
+    return research.build_pack(conn, *_normalize(ticker, isin), profile or None)  # no profile: the stock was chosen without a screen
+
+
+# The short run of one instrument (the Prepare button): a subprocess on the same browser profile as the sync, so never together with it.
+instrument_proc: subprocess.Popen | None = None
+instrument_job: dict | None = None  # {"id", "ticker", "profile", "started"}: what the status file must be about to be this run's (same shortcut as above)
+
+
+def instrument_state() -> dict | None:
+    """The short run in progress or just finished, from its own status file: {state: running | done, step, ok, message}; None if none was started."""
+    if instrument_job is None:
+        return None
+    try:
+        status = json.loads(captures.INSTRUMENT_STATUS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        status = {}
+    mine = (status.get("instrument_id") == instrument_job["id"]
+            and datetime.fromisoformat(status.get("started_at_utc", "1970-01-01T00:00:00+00:00")) >= datetime.fromisoformat(instrument_job["started"]))
+    if _running(instrument_proc):
+        return {"state": "running", "step": status["step"] if mine else "starting", "ok": False, "message": ""}
+    if mine and status.get("state") == "finished":
+        return {"state": "done", "step": "done", "ok": status["outcome"] == "ok", "message": status["message"]}
+    log = captures.INSTRUMENT_LOG_FILE.read_text(encoding="utf-8", errors="replace") if captures.INSTRUMENT_LOG_FILE.exists() else ""
+    return {"state": "done", "step": "done", "ok": False, "message": _tail(log) or tr("The run ended without a result.")}
+
+
+def _research_ctx(ticker: str = "", isin: str = "", profile: str = "") -> dict:
+    return {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT],
+            "stored": [], "no_ig": None, "prepare": None, "capture": None}
 
 
 @app.get("/research")
 def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = ""):
-    """The pack and the prompt of one stock, built on read (nothing is stored until the prompt is copied)."""
-    ctx = {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT], "stored": [], "no_ig": None}
+    """The pack of one stock, built on read when IG's prices of today are stored; otherwise the Prepare button, which fetches them."""
+    ctx = _research_ctx(ticker, isin, profile)
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
@@ -482,14 +514,65 @@ def research_page(request: Request, ticker: str = "", isin: str = "", profile: s
                 ctx["profiles"] = screening.list_profiles(conn)
                 ctx["stored"] = research_answer.packs(conn)
                 if ticker.strip() or isin.strip():
-                    ctx["pack"] = _pack(conn, ticker, isin, profile)
+                    plan = research.plan(conn, *_normalize(ticker, isin))
+                    if plan["fresh"]:
+                        ctx["pack"] = _pack(conn, ticker, isin, profile)
+                    else:
+                        ctx["prepare"] = plan
+                        ctx["capture"] = instrument_state() if _running(instrument_proc) and instrument_job["id"] == plan["instrument_id"] else None
             finally:
                 conn.close()
-        except research.NoIgPrices as e:  # no IG price history: say why, and offer the watchlist when that is the next step
-            ctx["no_ig"] = {"why": tr(e.args[0]), "isin": e.isin, "ticker": e.ticker, "name": e.name, "addable": e.addable}
+        except research.NoIgPrices as e:  # the prices are not usable although a run was made: say why
+            ctx["no_ig"] = {"why": tr(e.args[0]), "isin": e.isin, "ticker": e.ticker, "name": e.name}
         except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
             ctx["error"] = str(e)
     return templates.TemplateResponse(request, "research.html", ctx)
+
+
+@app.post("/research/prepare")
+async def research_prepare(request: Request):
+    """The Prepare button: checks the stock against the latest captures (no contact), then builds the pack at once if IG's prices of
+    today are stored, else starts the short IG run (a click of the owner, never a page load) and shows its progress."""
+    global instrument_proc, instrument_job
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    ticker, isin, profile = form.get("ticker", ""), form.get("isin", ""), form.get("profile", "")
+    ctx = _research_ctx(ticker, isin, profile)
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            ctx["profiles"] = screening.list_profiles(conn)
+            ctx["stored"] = research_answer.packs(conn)
+            plan = research.plan(conn, *_normalize(ticker, isin))
+        finally:
+            conn.close()
+        if plan["fresh"]:
+            return RedirectResponse("/research?" + urlencode({"ticker": plan["row"]["ticker"], "profile": profile}), status_code=303)
+        ctx["prepare"] = plan
+        if _running(instrument_proc):
+            if instrument_job["id"] != plan["instrument_id"]:
+                raise ValueError(tr("Another capture of IG's prices is running: wait for it to finish."))
+        elif _running(proc) or _running(sync_proc) or _running(catalog_proc):
+            raise ValueError(tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish."))
+        else:
+            captures.DATA_DIR.mkdir(exist_ok=True)
+            log = captures.INSTRUMENT_LOG_FILE.open("w", encoding="utf-8")
+            instrument_job = {"id": plan["instrument_id"], "ticker": plan["row"]["ticker"], "profile": profile,
+                              "started": datetime.now(timezone.utc).isoformat()}
+            instrument_proc = subprocess.Popen([sys.executable, *research.capture_argv(plan)], cwd=captures.ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        ctx["capture"] = instrument_state()
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        ctx["error"] = str(e)
+    return templates.TemplateResponse(request, "research.html", ctx)
+
+
+@app.get("/research/capture/status")
+def research_capture_status(request: Request):
+    """The progress panel of the short IG run; when it succeeded the browser is sent to the page of the stock, which builds the pack."""
+    c = instrument_state()
+    if c and c["state"] == "done" and c["ok"]:
+        return HTMLResponse("", headers={"HX-Redirect": "/research?" + urlencode({"ticker": instrument_job["ticker"], "profile": instrument_job["profile"]})})
+    return templates.TemplateResponse(request, "_research_capture.html", {"c": c})
 
 
 @app.post("/research/pack")
@@ -761,6 +844,8 @@ def sync_start(request: Request):
     global sync_proc
     if _running(proc):  # same browser profile: two Edge instances cannot share it
         return _sync_panel(request, tr("The exploration is running and uses the same browser profile: stop it first."))
+    if _running(instrument_proc):
+        return _sync_panel(request, tr("A capture of IG's prices is running and uses the same browser profile: wait for it to finish."))
     if _running(catalog_proc):
         return _sync_panel(request, tr("The IG catalogue capture is running and uses the same browser profile: wait for it to finish."))
     if not _running(sync_proc):
@@ -784,7 +869,7 @@ def sync_start(request: Request):
 def catalog_start(request: Request):
     """The IG catalogue capture (a few dozen requests, by hand only): a subprocess like the sync, on the same browser profile."""
     global catalog_proc
-    if _running(proc) or _running(sync_proc):
+    if _running(proc) or _running(sync_proc) or _running(instrument_proc):
         return _sync_panel(request, tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish."))
     if not _running(catalog_proc):
         captures.DATA_DIR.mkdir(exist_ok=True)
@@ -813,7 +898,7 @@ def status(request: Request):
 @app.post("/explore/start")
 def start(request: Request):
     global proc
-    if _running(sync_proc) or _running(catalog_proc):
+    if _running(sync_proc) or _running(catalog_proc) or _running(instrument_proc):
         return _panel(request, tr("A sync is running and uses the same browser profile: wait for it to finish."))
     if proc is None or proc.poll() is not None:
         captures.DATA_DIR.mkdir(exist_ok=True)

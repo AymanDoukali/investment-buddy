@@ -2,6 +2,7 @@
 imports them into the database. Subprocess entry (never run inside the web server):
 
     python -m investment_buddy.collect [--visible]
+    python -m investment_buddy.collect --instrument <IG id> --isin <ISIN> [--ticker T --name N]   (the short run of one instrument)
 
 Every setting comes from config.yaml; the credentials come from .env (names set in config.yaml).
 Login is automatic when the credentials are set, otherwise manual in the visible browser.
@@ -19,7 +20,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from investment_buddy import benchmark, config, db, watchlist
-from investment_buddy.captures import COLLECT_DEBUG_FILE, DATA_DIR, FRAMES_DIR, PROFILE_DIR, SYNC_STATUS_FILE
+from investment_buddy.captures import COLLECT_DEBUG_FILE, DATA_DIR, FRAMES_DIR, INSTRUMENT_STATUS_FILE, PROFILE_DIR, SYNC_STATUS_FILE
 from investment_buddy.parsing import API_HOST, _ASSETS, _DETAILS, _HISTORY, _ORDERS, _TRANSACTIONS
 from investment_buddy.recorder import Recorder
 
@@ -91,11 +92,11 @@ def _clean(message: str, lines: int = 1) -> str:
     return re.sub(r"\?[^\s'\"]*", "?...", text)[:400]
 
 
-def _write_status(status: dict) -> None:
+def _write_status(status: dict, path=SYNC_STATUS_FILE) -> None:
     DATA_DIR.mkdir(exist_ok=True)
-    tmp = SYNC_STATUS_FILE.with_suffix(".tmp")
+    tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(status, indent=1), encoding="utf-8")
-    tmp.replace(SYNC_STATUS_FILE)  # readers never see a half-written file
+    tmp.replace(path)  # readers never see a half-written file
 
 
 def _wait_until(page, condition, timeout: int, nudge=None) -> bool:
@@ -492,6 +493,157 @@ def browse(args, t: dict, report) -> None:
             context.close()
 
 
+# --- the short run of one instrument (the Prepare button of the LLM analysis page) ----------------------------------------------
+
+def instrument_outcome(t: dict, fetched: bool, isin: str) -> tuple[str, str]:
+    """(status, message) of the short run, from what happened."""
+    if t["login_failed"]:
+        return "login_failed", f"IG did not accept the login. No retry was made (one attempt per run): check {_SECRETS.email_var} and {_SECRETS.password_var} in .env."
+    if t["login_required"]:
+        return "login_required", "The session has expired and the login was not completed. Run a Sync once, or set the login in .env."
+    if t["error"]:
+        return "error", t["error"]
+    if t["isin_mismatch"] is not None:
+        return "isin_mismatch", (f"IG's page of this instrument carries the ISIN {t['isin_mismatch']}, not {isin}: the catalogue match was wrong, "
+                                 "nothing was recorded for the watchlist.")
+    if t["session_dropped"] and not fetched:
+        return "error", "IG ended the session during the run."
+    if not fetched:
+        return "no_bars", "The chart did not deliver daily bars" + (f": {t['range_error']}" if t["range_error"] else " (see the instrument log).")
+    return "ok", f"{t['benchmark_bars_new']} new daily bar(s) stored."
+
+
+def _ensure_login(args, page, t: dict, report) -> bool:
+    """After a visit that did not reach the platform: log in (automatic from .env, or by hand in a visible window). One attempt, never a
+    retry. False: the run must stop, `t` says why."""
+    if _off_platform(page):
+        report("opening the login page")
+        _visit(page, _cfg.ig.pages.login)
+    if not _at_login(page):
+        t["error"] = f"The browser is on {urlsplit(page.url).netloc}{urlsplit(page.url).path}, not on the platform."
+        return False
+    secrets = config.load_env()
+    email, password = secrets.get(_SECRETS.email_var), secrets.get(_SECRETS.password_var)
+    if email and password:
+        report("logging in")
+        if not _login(page, email, password):
+            t["login_failed"] = True
+            return False
+    elif args.headless:
+        t["login_required"] = True
+        return False
+    else:
+        report("waiting for you to log in")
+        if not _wait_until(page, lambda: not _at_login(page), _cfg.collector.manual_login_timeout_seconds):
+            t["login_required"] = True
+            return False
+    return True
+
+
+def browse_instrument(args, t: dict, report) -> None:
+    """One instrument: its page by IG id, the ISIN of its details checked, then its daily bars (same chart technique as the sync)."""
+    col, instrument_id = _cfg.collector, args.instrument
+
+    def track(entry: dict, body: bytes | None) -> None:
+        if body is not None and entry["status"] == 200 and entry["host"] == API_HOST and _DETAILS.match(entry["path"]):
+            key = entry["path"].rstrip("/").split("/")[-2]
+            t["details"].add(key)
+            data = json.loads(body)
+            t["detail_info"][key] = {k: data.get(k) for k in ("isin", "name", "tickerCode", "instrumentType", "tradingViewSymbol")}
+
+    with sync_playwright() as p:
+        size = _cfg.browser.headless_viewport
+        window = ({"viewport": {"width": size.width, "height": size.height}} if args.headless
+                  else {"no_viewport": True, "args": ["--start-maximized"]})
+        context = p.chromium.launch_persistent_context(str(PROFILE_DIR), channel=_cfg.browser.channel, headless=args.headless, **window)
+        try:
+            context.on("response", Recorder(track).on_response)
+            page = context.pages[0] if context.pages else context.new_page()
+            page.on("websocket", lambda ws: _on_websocket(ws, t))
+            url = _cfg.ig.pages.instrument.format(instrument_id=instrument_id)
+
+            def open_instrument() -> bool:
+                t["benchmark_watch"], t["benchmark_current"], t["benchmark_range"] = True, instrument_id, "page load"  # frames kept from the load on
+                if _visit(page, url):
+                    _wait_until(page, lambda: instrument_id in t["details"] or _at_login(page) or _off_platform(page), col.wait_timeout_seconds)
+                return instrument_id in t["details"]
+
+            report("instrument page")
+            if not open_instrument():
+                t["benchmark_watch"] = False
+                if not _ensure_login(args, page, t, report):
+                    return
+                report("instrument page")
+                if not open_instrument():
+                    t["benchmark_watch"] = False
+                    t["error"] = "IG did not send the details of the instrument."
+                    return
+            if t["detail_info"][instrument_id]["isin"] != args.isin:
+                t["isin_mismatch"] = t["detail_info"][instrument_id]["isin"]
+                t["benchmark_watch"] = False
+                return
+            report("daily bars")
+            try:
+                for label in _cfg.benchmark.ranges:
+                    t["benchmark_range"] = label
+                    _select_benchmark_range(page, label)
+                    page.wait_for_timeout(_cfg.benchmark.settle_seconds * 1000)
+                if _cfg.benchmark.pan_drags and _read_db(lambda c: watchlist.needs_deep_history(c, instrument_id), True) and not _pan_back(page, t):
+                    t["range_error"] = "the chart canvas was not found, the older bars were not requested"
+            except PlaywrightError as e:
+                t["range_error"] = _clean(f"{type(e).__name__}: {e}", lines=5)
+                _dump_range_debug(page)
+            t["benchmark_watch"] = False
+            if _at_login(page):
+                t["session_dropped"] = True
+        finally:
+            context.close()
+
+
+def run_instrument(args) -> None:
+    """Subprocess entry of the short run. Writes its own status file (the Sync page's is not touched) and, only when the ISIN of IG's page
+    is the expected one and daily bars arrived, the bars and the watchlist line (found, with IG's id and chart symbol)."""
+    args.headless = _cfg.browser.headless and not args.visible
+    t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None, "isin_mismatch": None,
+         "details": set(), "detail_info": {}, "benchmark_watch": False, "benchmark_current": None, "benchmark_range": "page load", "frames_bytes": 0,
+         "benchmark_todo": [args.instrument], "benchmark_bars_new": 0, "benchmark_missing": [], "benchmark_problems": []}
+    status = {"state": "running", "step": "starting", "started_at_utc": datetime.now(timezone.utc).isoformat(), "finished_at_utc": None,
+              "outcome": None, "message": "", "instrument_id": args.instrument, "isin": args.isin}
+    t["frames_name"] = datetime.fromisoformat(status["started_at_utc"]).strftime("%Y%m%dT%H%M%S") + ".jsonl"
+
+    def report(step: str) -> None:
+        status["step"] = step
+        _write_status(status, INSTRUMENT_STATUS_FILE)
+        print(step, flush=True)
+
+    report("starting")
+    try:
+        browse_instrument(args, t, report)
+    except Exception as e:  # any failure ends the run with a readable status, never a hang
+        t["error"] = _clean(f"{type(e).__name__}: {e}")
+    fetched = False
+    if t["isin_mismatch"] is None and not t["login_failed"] and not t["login_required"]:
+        report("importing")
+        _import_benchmark(t)
+        try:
+            conn = db.connect()  # the one write of this run besides the bars: the watchlist line, only for a verified instrument
+            try:
+                fetched = benchmark.fetched_today(conn, args.instrument)
+                if fetched:
+                    info = t["detail_info"][args.instrument]
+                    watchlist.add(conn, args.isin, args.ticker, args.name, "research")
+                    watchlist.record_search(conn, args.isin, "found", {"id": args.instrument, "name": info["name"], "type": info["instrumentType"],
+                                                                      "chart_symbol": info["tradingViewSymbol"]})
+            finally:
+                conn.close()
+        except Exception as e:
+            t["error"] = t["error"] or _clean(f"watchlist import failed, {type(e).__name__}: {e}")
+    kind, message = instrument_outcome(t, fetched, args.isin)
+    status.update(state="finished", step="done", finished_at_utc=datetime.now(timezone.utc).isoformat(), outcome=kind, message=message)
+    _write_status(status, INSTRUMENT_STATUS_FILE)
+    print(f"{kind}: {message}", flush=True)
+
+
 def _import_benchmark(t: dict) -> None:
     """Stores the bars of this run's frames; an ETF visited but without a fetch today is reported."""
     try:
@@ -523,7 +675,15 @@ def _import_watchlist(t: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--visible", action="store_true", help="show the Edge window for this run (config: browser.headless)")
+    parser.add_argument("--instrument", help="short run: the IG id of one instrument (with --isin)")
+    parser.add_argument("--isin")
+    parser.add_argument("--ticker", default=None)
+    parser.add_argument("--name", default=None)
     args = parser.parse_args()
+    if args.instrument:
+        if not args.isin:
+            parser.error("--instrument needs --isin")
+        return run_instrument(args)
     args.headless = _cfg.browser.headless and not args.visible
     t = {"login_required": False, "login_failed": False, "session_dropped": False, "error": None, "range_error": None,
          "assets_pages": set(),

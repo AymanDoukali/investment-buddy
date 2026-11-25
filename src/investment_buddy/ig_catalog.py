@@ -28,7 +28,7 @@ _HEADERS = {"accept", "accept-language", "content-type", "ig-account-id", "x-dev
 
 def _name_key(name: str | None) -> str:
     """A company name without case, punctuation or legal form: "Nvidia Corp." and "NVIDIA Corporation" give the same text."""
-    text = re.sub(r"(?<=\w)\.(?=\w)", "", (name or "").lower()).replace("&", " and ")  # "S.p.A." -> "spa"
+    text = re.sub(r"(?<=\w)\.(?=\w)", "", (name if isinstance(name, str) else "").lower()).replace("&", " and ")  # "S.p.A." -> "spa"; a name missing from a capture is NaN
     words = re.findall(r"[a-z0-9]+", text)
     return " ".join(w for w in words if w not in _cfg.name_noise_words)
 
@@ -66,6 +66,23 @@ def mark(conn: sqlite3.Connection, df: pd.DataFrame) -> pd.DataFrame:
     descriptions = df["description"] if "description" in df else pd.Series("", index=df.index)
     out["in_ig"] = [any(_compatible(_name_key(d), n) for n in by_code.get(str(code).strip().upper(), ())) for code, d in zip(df["name"], descriptions)]
     return out
+
+
+def presence(conn: sqlite3.Connection, code: str, description: str | None, types: tuple[str, ...] = ("STOCK", "ETF")) -> dict:
+    """Does IG list this instrument, from the latest catalogue of each type asked? {status: yes | no | unknown, at, and for a yes: ig_id, name,
+    type}. `unknown` = no catalogue of these types was ever captured (unknown is not "not at IG"). The rule is that of `mark`: the same code
+    and a compatible name. Derived on read: a new catalogue capture changes the answer."""
+    runs = [(t, r) for t in types if (r := conn.execute("SELECT catalog_id, captured_at_utc FROM ig_catalog_run WHERE instrument_type = ? "
+                                                          "ORDER BY captured_at_utc DESC LIMIT 1", (t,)).fetchone())]
+    if not runs:
+        return {"status": "unknown", "at": None}
+    key = _name_key(description if isinstance(description, str) else "")
+    for kind, run in runs:
+        for it in conn.execute("SELECT ig_id, name FROM ig_catalog_item WHERE catalog_id = ? AND UPPER(TRIM(ticker_code)) = ?",
+                               (run["catalog_id"], str(code).strip().upper())):
+            if _compatible(key, _name_key(it["name"])):
+                return {"status": "yes", "at": run["captured_at_utc"], "ig_id": it["ig_id"], "name": it["name"], "type": kind}
+    return {"status": "no", "at": max(r["captured_at_utc"] for _, r in runs)}
 
 
 # --- storage ----------------------------------------------------------------------------------------------------------

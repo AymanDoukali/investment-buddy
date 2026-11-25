@@ -18,6 +18,8 @@ CLICKS_FILE = _cfg.path("explore_clicks")
 SYNC_STATUS_FILE = _cfg.path("sync_status")
 SYNC_LOG_FILE = _cfg.path("sync_log")
 CATALOG_LOG_FILE = _cfg.path("catalog_log")
+INSTRUMENT_STATUS_FILE = _cfg.path("instrument_status")
+INSTRUMENT_LOG_FILE = _cfg.path("instrument_log")
 COLLECT_DEBUG_FILE = _cfg.path("collect_debug")
 FRAMES_DIR = _cfg.path("benchmark_frames")
 

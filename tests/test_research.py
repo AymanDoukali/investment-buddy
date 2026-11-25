@@ -1,14 +1,14 @@
 import json
 import re
 import typing
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
 from pydantic import BaseModel, ValidationError
 from test_screening import stock
 
-from investment_buddy import config, db, indicators, research, research_answer, research_models, screener, watchlist
+from investment_buddy import collect, config, db, ig_catalog, indicators, research, research_answer, research_models, screener, watchlist
 
 AT = "2026-11-25T10:00:00+00:00"
 ISIN = "US0000000001"
@@ -28,9 +28,9 @@ def _ig(conn, isin=ISIN, days=300, last=50.0, end=date(2026, 11, 24), instrument
 
 
 def _capture(conn, quality=2.0, ig=True):
-    rows = [{**stock("NASDAQ:AAA", quality, close=50, market_cap_basic=5e9), "description": "Alpha Inc.", "currency": "USD", "isin": ISIN},
-            {**stock("NASDAQ:BBB", market_cap_basic=6e9), "isin": "US0000000002"}, {**stock("NYSE:CCC", market_cap_basic=9e10), "isin": "US0000000003"},
-            {**stock("NYSE:DDD", sector="Health"), "isin": "US0000000004"}]
+    rows = [{**stock("NASDAQ:AAA", quality, close=50, market_cap_basic=5e9), "name": "AAA", "description": "Alpha Inc.", "currency": "USD", "isin": ISIN},
+            {**stock("NASDAQ:BBB", market_cap_basic=6e9), "name": "BBB", "isin": "US0000000002"}, {**stock("NYSE:CCC", market_cap_basic=9e10), "name": "CCC", "isin": "US0000000003"},
+            {**stock("NYSE:DDD", sector="Health"), "name": "DDD", "isin": "US0000000004"}]  # `name` is the symbol, as TradingView gives it
     screener.store(conn, pd.DataFrame(rows), {}, AT)
     if ig:
         _ig(conn)
@@ -317,3 +317,87 @@ def test_the_models_already_used_are_offered_most_recent_first(tmp_path):
         research_answer.store_answer(conn, pack["pack_id"], _reply(obj), label)
     assert research_answer.models(conn) == ["Claude Opus", "ChatGPT"]  # an empty name is stored as n/a and not offered
     assert research_answer.view(conn, pack["pack_id"])["models"] == ["Claude Opus", "ChatGPT"]
+
+
+def _cat(i, name, code):
+    return {"id": f"id-{i}", "name": name, "tickerCode": code, "sectors": [], "countries": [], "dividendTreatment": None, "logoURL": None}
+
+
+UUID = "5a9fc525-c671-4029-af7f-4e814e0c7c43"
+
+
+def test_presence_in_the_ig_catalogue_is_yes_no_or_unknown(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    assert ig_catalog.presence(conn, "AAA", "Alpha Inc.") == {"status": "unknown", "at": None}  # no catalogue yet: unknown is not "not at IG"
+    ig_catalog.store(conn, "STOCK", [_cat(1, "Alpha Inc", "AAA"), _cat(2, "Other Corp", "ZZZ")], AT, 200)
+    yes = ig_catalog.presence(conn, "aaa", "Alpha Incorporated")
+    assert yes["status"] == "yes" and yes["ig_id"] == "id-1" and yes["type"] == "STOCK"
+    assert ig_catalog.presence(conn, "AAA", "Beta Holdings")["status"] == "no"  # same code, another company
+    assert ig_catalog.presence(conn, "AAA", None)["status"] == "no"
+    assert ig_catalog.presence(conn, "AAA", "Alpha Inc", ("ETF",))["status"] == "unknown"  # no ETF catalogue captured
+
+
+def test_the_watchlist_refuses_what_ig_does_not_list_and_shows_the_catalogue_on_read(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    rows = [{**stock("NASDAQ:AAA"), "name": "AAA", "description": "Alpha Inc.", "isin": ISIN}]
+    screener.store(conn, pd.DataFrame(rows), {}, AT)
+    assert watchlist.add_checked(conn, ISIN, "NASDAQ:AAA", "Alpha", "manual")  # no catalogue captured: it cannot be checked, so it is not refused
+    watchlist.remove(conn, ISIN)
+    ig_catalog.store(conn, "STOCK", [_cat(9, "Zeta Corp", "ZZZ")], AT, 200)
+    with pytest.raises(watchlist.NotAtIg, match="IG does not offer it"):
+        watchlist.add_checked(conn, ISIN, "NASDAQ:AAA", "Alpha", "manual")
+    assert not watchlist.isins(conn)
+    assert watchlist.add_checked(conn, "US0000000099", None, "Unknown to every capture", "manual")  # in no TradingView capture: not checkable, not refused
+    ig_catalog.store(conn, "STOCK", [_cat(1, "Alpha Inc", "AAA")], "2026-11-26T10:00:00+00:00", 200)  # a newer catalogue lists it
+    assert watchlist.add_checked(conn, ISIN, "NASDAQ:AAA", "Alpha", "manual")
+    by_isin = {i["isin"]: i["catalogue"]["status"] for i in watchlist.view(conn)["items"]}
+    assert by_isin == {ISIN: "yes", "US0000000099": "unknown"}
+
+
+def test_the_plan_of_a_pack_checks_the_captures_before_any_run_on_ig(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    rows = [{**stock("NASDAQ:AAA"), "name": "AAA", "description": "Alpha Inc.", "isin": ISIN}]
+    screener.store(conn, pd.DataFrame(rows), {}, AT)
+    with pytest.raises(ValueError, match="never captured"):  # nothing tells IG's id of the stock
+        research.plan(conn, "AAA", None)
+    ig_catalog.store(conn, "STOCK", [_cat(9, "Zeta Corp", "ZZZ")], AT, 200)
+    with pytest.raises(research.NotAtIg, match="IG does not offer it"):  # no run on IG for a stock IG does not list
+        research.plan(conn, "AAA", None)
+    with pytest.raises(ValueError, match="not in the latest stock capture"):
+        research.plan(conn, "NOPE", None)
+    ig_catalog.store(conn, "STOCK", [{**_cat(1, "Alpha Inc", "AAA"), "id": UUID}], "2026-11-26T10:00:00+00:00", 200)
+    plan = research.plan(conn, "AAA", None)
+    assert plan["instrument_id"] == UUID and not plan["fresh"] and plan["last"] is None  # IG's id comes from the catalogue: no search is needed
+    argv = research.capture_argv(plan)
+    assert argv[:4] == ["-m", "investment_buddy.collect", "--instrument", UUID] and ISIN in argv
+    with pytest.raises(ValueError):
+        research.capture_argv({**plan, "instrument_id": "x; rm -rf"})  # what reaches a command line is checked
+    _ig(conn, ISIN, instrument_id=UUID)  # found, with bars of an old fetch
+    assert not research.plan(conn, "AAA", None)["fresh"] and research.plan(conn, "AAA", None)["last"] == "2026-11-25"
+    conn.execute("UPDATE price_fetch SET captured_at_utc = ?", (datetime.now(timezone.utc).isoformat(),))
+    assert research.plan(conn, "AAA", None)["fresh"]  # today's prices are stored: the pack is built without contacting IG
+
+
+def test_the_outcome_of_the_short_run_says_what_went_wrong():
+    t = {"login_failed": False, "login_required": False, "error": None, "isin_mismatch": None, "session_dropped": False, "range_error": None,
+         "benchmark_bars_new": 3}
+    assert collect.instrument_outcome(t, True, "US1") == ("ok", "3 new daily bar(s) stored.")
+    assert collect.instrument_outcome({**t, "isin_mismatch": "US2"}, False, "US1")[0] == "isin_mismatch"  # the catalogue match was wrong: nothing is recorded
+    assert collect.instrument_outcome(t, False, "US1")[0] == "no_bars"
+    assert collect.instrument_outcome({**t, "login_required": True}, False, "US1")[0] == "login_required"
+    assert collect.instrument_outcome({**t, "error": "boom"}, True, "US1") == ("error", "boom")
+
+
+def test_the_page_reads_the_status_of_its_own_run_and_not_an_older_one(tmp_path, monkeypatch):
+    from investment_buddy.web import app as web
+    status, log = tmp_path / "s.json", tmp_path / "s.log"
+    monkeypatch.setattr(web.captures, "INSTRUMENT_STATUS_FILE", status)
+    monkeypatch.setattr(web.captures, "INSTRUMENT_LOG_FILE", log)
+    monkeypatch.setattr(web, "instrument_proc", None)
+    monkeypatch.setattr(web, "instrument_job", {"id": "i1", "ticker": "X:A", "profile": "", "started": "2026-11-26T10:00:00+00:00"})
+    status.write_text(json.dumps({"instrument_id": "i1", "started_at_utc": "2026-11-26T09:00:00+00:00", "state": "finished", "outcome": "ok", "message": "old"}))
+    log.write_text("Traceback: the process died before it wrote a status")
+    state = web.instrument_state()
+    assert state["state"] == "done" and not state["ok"] and "died" in state["message"]  # the status of an earlier run is not this run's
+    status.write_text(json.dumps({"instrument_id": "i1", "started_at_utc": "2026-11-26T10:00:05+00:00", "state": "finished", "outcome": "ok", "message": "3 new"}))
+    assert web.instrument_state() == {"state": "done", "step": "done", "ok": True, "message": "3 new"}

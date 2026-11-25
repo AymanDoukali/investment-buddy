@@ -21,6 +21,8 @@ paths:
   explore_log: data/explore.log
   explore_stop: data/explore.stop # its presence asks the exploration to stop
   explore_clicks: data/explore_clicks.jsonl # what you click during an exploration: element type and label only
+  instrument_status: data/instrument_status.json # the short IG run of one instrument (the Prepare button of the LLM analysis page): same layout as the sync status
+  instrument_log: data/instrument.log
   prompts: prompts # the versioned prompt texts of phase 3 (committed, not data): one file per contract, e.g. deep_dive_1.md
 
 ig:

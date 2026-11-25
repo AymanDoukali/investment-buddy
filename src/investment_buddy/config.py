@@ -42,6 +42,8 @@ class Paths(BaseModel):
     explore_log: str
     explore_stop: str
     explore_clicks: str
+    instrument_status: str
+    instrument_log: str
     prompts: str
 
 

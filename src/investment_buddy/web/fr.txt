@@ -929,18 +929,10 @@ Ticker or ISIN
 	Ticker ou ISIN
 Screen profile
 	Profil de screen
-Build the pack
-	Préparer le dossier
-A stock of the latest stock capture that IG offers and whose IG prices were fetched. A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.
-	Une action de la dernière capture d'actions qu'IG propose et dont les cours IG ont été récupérés. Le profil de screen est facultatif : sans lui, le dossier n'a pas de bloc Screen. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
 No pack:
 	Pas de dossier :
 The prices of a pack are IG's. Without them the stock cannot be analysed.
 	Les cours d'un dossier sont ceux d'IG. Sans eux, l'action ne peut pas être analysée.
-Add to the watchlist
-	Ajouter à la watchlist
-The next Sync searches the stock on IG and fetches its prices. Then build the pack again.
-	La prochaine Sync cherche l'action chez IG et récupère ses cours. Préparez ensuite le dossier à nouveau.
 AAPL, NASDAQ:AAPL or an ISIN
 	AAPL, NASDAQ:AAPL ou un ISIN
 Copy the prompt
@@ -1101,6 +1093,37 @@ Delete the pack
 	Supprimer le dossier
 Delete
 	Supprimer
+
+Prepare the pack
+	Préparer le dossier
+The stock is checked against the latest TradingView capture and IG's latest catalogue. If IG's prices of today are not stored yet, the button fetches them from IG (about a minute, on the same browser session as the Sync). A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.
+	L'action est vérifiée dans la dernière capture TradingView et le dernier catalogue d'IG. Si les cours d'IG du jour ne sont pas encore enregistrés, le bouton les récupère chez IG (environ une minute, sur la même session de navigateur que la Sync). Le profil de screen est facultatif : sans lui, le dossier n'a pas de bloc Screen. Les liens des pages Screening, Watchlist et Portefeuille remplissent ce formulaire.
+IG lists it as
+	IG la liste sous le nom
+IG's prices:
+	Cours d'IG :
+last fetched on
+	récupérés pour la dernière fois le
+never fetched
+	jamais récupérés
+. Press Prepare the pack to fetch today's.
+	. Appuyez sur Préparer le dossier pour récupérer ceux du jour.
+Capture of IG's prices
+	Capture des cours d'IG
+No capture is running.
+	Aucune capture en cours.
+Fetching the prices from IG:
+	Récupération des cours chez IG :
+. It takes about a minute: keep this page open, the pack appears when it is done.
+	. Cela prend environ une minute : gardez cette page ouverte, le dossier apparaît quand c'est terminé.
+done
+	terminé
+The capture failed:
+	La capture a échoué :
+Nothing was recorded for this stock. You can press Prepare the pack again.
+	Rien n'a été enregistré pour cette action. Vous pouvez appuyer à nouveau sur Préparer le dossier.
+IG catalogue
+	Catalogue IG
 
 [strings]
 Capture the ETFs
@@ -1346,6 +1369,35 @@ Delete this answer and your decisions on it?
 	Supprimer cette réponse et vos décisions sur elle ?
 Delete this pack and all its answers?
 	Supprimer ce dossier et toutes ses réponses ?
+
+listed
+	listée
+not listed
+	non listée
+no IG catalogue captured yet
+	aucun catalogue IG capturé pour l'instant
+not in the latest TradingView captures
+	absente des dernières captures TradingView
+starting
+	démarrage
+instrument page
+	page de l'instrument
+opening the login page
+	ouverture de la page de connexion
+logging in
+	connexion
+waiting for you to log in
+	en attente de votre connexion
+daily bars
+	cours journaliers
+importing
+	enregistrement
+Another capture of IG's prices is running: wait for it to finish.
+	Une autre capture des cours d'IG est en cours : attendez qu'elle se termine.
+A capture of IG's prices is running and uses the same browser profile: wait for it to finish.
+	Une capture des cours d'IG est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
+The run ended without a result.
+	Le run s'est terminé sans résultat.
 
 [js]
 Light mode
