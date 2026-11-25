@@ -125,8 +125,8 @@ class DeepDive(_Strict):
 
 class Conflict(_Strict):
     field: _text(60)
-    pack_value: _text(60)
-    found_value: _text(60)
+    pack_value: _text(200)  # the figure of the pack and the one found, each with a few words of context
+    found_value: _text(200)
     src: _text(20)
 
 

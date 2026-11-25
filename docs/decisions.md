@@ -268,3 +268,10 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 - The journal: "Done", "Not done" and "I disagree" with a note, in `decision` (insert-only: a later reply does not erase an earlier one). Linking a decision to the executed order is later.
 - Schema v15: `research_response`, `decision`, and the column `research_pack.profile` (the screen profile the pack was built with; the card re-evaluates the stock with the latest version of that profile).
 - Not verified: how real answers of ChatGPT and Claude fit the contract (no real reply was available: the tests and the page were checked on replies made from the prompt's own example); the card and the paste form in a browser (checked through direct calls); a profile edited after the pack was built changes the screen check of the card.
+
+## 2026-11-25 — Prompt deep_dive/2: every limit of the contract is now written in the prompt
+
+- First real answer (the owner's): refused for `data_conflicts.found_value` longer than 60 characters. The validator enforced limits that the prompt did not show (`found_value: string` had no limit written), so a good answer was refused for nothing. A defect of ours, not of the model.
+- Fixed: the values of a conflict may hold 200 characters (a figure found on the web needs a few words); the prompt now writes every limit the validator enforces (the conflict fields, the source address, the field of a trigger, the currency, each item of `missing`), and rule 8 says that a longer text is refused by software. Because the text of the prompt changed, it is a new version: `prompts/deep_dive_2.md` is the active one (`research.deep_dive.contract`), `deep_dive_1.md` stays for the packs already stored. An answer to a version 1 pack is checked by the same (relaxed) validator.
+- A test now compares every limit of `research_models` with the contract text of the prompt, so that the same gap fails in the tests and not in the owner's hands.
+- Not verified: a second real answer under the version 2 prompt.

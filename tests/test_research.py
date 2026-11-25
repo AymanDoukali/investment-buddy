@@ -166,3 +166,30 @@ def test_the_owner_answers_with_a_journal_that_keeps_every_reply(tmp_path):
     shown = research_answer.view(conn, pack["pack_id"])["answers"][0]["decisions"]
     assert [d["choice"] for d in shown] == ["done", "not_done"]  # newest first, none erased
     assert research_answer.packs(conn)[0]["answers"] == 1
+
+
+def test_every_limit_the_validator_enforces_is_written_in_the_prompt(tmp_path):
+    """A limit the model cannot see refuses a good answer for nothing (found_value was cut at 60 characters, the prompt said nothing)."""
+    conn = db.connect(tmp_path / "t.db")
+    _capture(conn)
+    contract = research.build_pack(conn, "NASDAQ:AAA")["prompt"].split("# Output contract")[1].split("# Example")[0]
+    limits = set()
+
+    def walk(node, name=""):
+        if isinstance(node, dict):
+            for key in ("maxLength", "maxItems"):
+                if key in node and name:
+                    limits.add((name, node[key]))
+            for key, child in node.get("properties", {}).items():
+                walk(child, key)
+            if "items" in node:
+                walk(node["items"], name)  # a list of texts: the limit of its items belongs to the list's name
+            for sub in node.get("anyOf", []) + node.get("allOf", []):
+                walk(sub, name)
+            for sub in node.get("$defs", {}).values():
+                walk(sub)
+
+    walk(research_models.DeepDiveAnswer.model_json_schema())
+    exempt = ("contract", "pack_id", "scenarios")  # echoed values, and a fixed triple
+    missing = sorted((n, v) for n, v in limits if n not in exempt and not re.search(rf"\b{n}\??: [^\n]*?(<=|\.\.){v}\b", contract))
+    assert not missing, missing
