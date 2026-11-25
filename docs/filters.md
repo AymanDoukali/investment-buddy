@@ -312,3 +312,29 @@ Example: a good, reasonably priced company whose price has also been rising rank
 ### `capture` — The capture
 One request to TradingView returns the whole world: ordinary shares with a primary listing and a market cap of at least the floor of config.yaml, amounts in US dollars. The filters above are then applied here, on the stored capture, so changing a setting needs no new request.
 Example: the same capture can be ranked for the United States today and for Europe tomorrow.
+
+## 4. ETFs (the ETFs page)
+
+### `etf_match` — Found on TradingView
+IG's list of ETFs has no prices and no fees. Each ETF of IG is looked up among TradingView's funds by its code and its name (a fund is listed on several exchanges, and one of them carries IG's code). An ETF that is not found has no figure to filter on, so it is shown as rejected instead of being hidden.
+Example: an IG code written with a suffix such as `.USD` can be missed.
+
+### `etf_asset_class` — Equity fund
+Keeps the funds whose asset class, as TradingView gives it, is equity (shares). Bonds, commodities, currencies and multi-asset funds are left out. TradingView does not document its class codes: the code of the equity group was read off the names of the funds.
+Example: a government bond ETF is rejected as "not an equity fund".
+
+### `etf_aum` — Net assets (AUM)
+The size of the fund, in millions of US dollars, as TradingView gives it. A small fund is more likely to close or to trade with wide spreads. The minimum is in config.yaml.
+Example: a fund with 40 million dollars is below a 100 million minimum.
+
+### `etf_fee` — Fees
+The yearly cost of the fund (its expense ratio), in percent, taken from the net asset value. It is not an IG fee. The maximum is in config.yaml.
+Example: 0.20 means 20 euros a year for every 10,000 euros invested.
+
+### `etf_dividend` — Dividends
+IG's own label. An accumulating fund keeps the dividends inside the fund, a distributing fund pays them out.
+Example: "Accumulating" for a fund that reinvests its dividends.
+
+### `etf_countries` — First country (IG)
+The first of the countries IG lists for the fund (at most 10, without weights). The order looks like a ranking by weight (most S&P 500 funds start with the United States) but IG does not say so, and it is not an exposure figure. Hover the cell to see the whole list.
+Example: a world fund starts with the United States.

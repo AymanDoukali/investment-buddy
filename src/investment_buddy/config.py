@@ -249,6 +249,24 @@ class Capture(BaseModel):
     fields: list[str]
 
 
+class EtfCapture(BaseModel):
+    type: str  # TradingView's `type` of a fund
+    typespec: str  # ... and its `typespecs` of an exchange-traded one
+    row_limit: int
+    fields: list[str]
+
+
+class EtfFilters(BaseModel):
+    aum_min: float  # US dollars (TradingView gives the net assets of every listing in dollars)
+    fee_max: float  # percent a year
+    equity_asset_class: str  # TradingView's code of the equity group (read off the names of the funds, 2026-11-25: an inference)
+
+
+class Etf(BaseModel):
+    capture: EtfCapture
+    filters: EtfFilters
+
+
 class Gate(BaseModel):
     field: str
     op: Literal[">", ">=", "<", "<="]
@@ -311,6 +329,7 @@ class Screening(BaseModel):
     source: str
     capture: Capture
     follow: Follow
+    etf: Etf
     regions: dict[str, list[str]]
     profile: Profile
     presets: dict[str, Profile]

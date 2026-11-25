@@ -313,3 +313,29 @@ Exemple : une bonne entreprise, à prix raisonnable, dont le cours a aussi mont�
 ### `capture` — La capture
 Une requête à TradingView renvoie le monde entier : actions ordinaires à cotation primaire, de capitalisation au moins égale au plancher de config.yaml, montants en dollars américains. Les filtres ci-dessus sont ensuite appliqués ici, sur la capture enregistrée : changer un réglage ne demande donc aucune nouvelle requête.
 Exemple : la même capture peut être classée pour les États-Unis aujourd'hui et pour l'Europe demain.
+
+## 4. ETFs (la page ETFs)
+
+### `etf_match` — Trouvé chez TradingView
+La liste d'ETFs d'IG n'a ni prix ni frais. Chaque ETF d'IG est cherché parmi les fonds de TradingView avec son code et son nom (un fonds est coté sur plusieurs places, et l'une d'elles porte le code d'IG). Un ETF introuvable n'a aucun chiffre à filtrer : il est affiché comme rejeté au lieu d'être caché.
+Exemple : un code IG écrit avec un suffixe comme `.USD` peut passer à côté.
+
+### `etf_asset_class` — Fonds actions
+Garde les fonds dont la classe d'actifs, telle que TradingView la donne, est « actions ». Les obligations, matières premières, devises et fonds multi-actifs sont écartés. TradingView ne documente pas ses codes de classe : le code du groupe actions a été lu sur les noms des fonds.
+Exemple : un ETF d'obligations d'État est rejeté comme « not an equity fund ».
+
+### `etf_aum` — Encours (AUM)
+La taille du fonds, en millions de dollars américains, telle que TradingView la donne. Un petit fonds a plus de risque de fermer ou de se négocier avec un écart acheteur-vendeur large. Le minimum est dans config.yaml.
+Exemple : un fonds de 40 millions de dollars est sous un minimum de 100 millions.
+
+### `etf_fee` — Frais
+Le coût annuel du fonds (son ratio de frais), en pourcentage, prélevé sur la valeur du fonds. Ce n'est pas un frais d'IG. Le maximum est dans config.yaml.
+Exemple : 0,20 veut dire 20 euros par an pour 10 000 euros investis.
+
+### `etf_dividend` — Dividendes
+Le libellé d'IG. Un fonds à capitalisation garde les dividendes dans le fonds, un fonds à distribution les verse.
+Exemple : « Capitalisation » pour un fonds qui réinvestit ses dividendes.
+
+### `etf_countries` — Premier pays (IG)
+Le premier des pays qu'IG liste pour le fonds (10 au plus, sans pondération). L'ordre ressemble à un classement par poids (la plupart des fonds S&P 500 commencent par les États-Unis) mais IG ne le dit pas, et ce n'est pas une mesure d'exposition. Survole la cellule pour voir toute la liste.
+Exemple : un fonds monde commence par les États-Unis.

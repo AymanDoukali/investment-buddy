@@ -202,6 +202,17 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
        price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm,
        dividends_yield_current, buyback_yield, Perf.1M, Perf.3M, Perf.6M, Perf.Y, price_52_week_high,
        price_52_week_low, RSI, SMA50, SMA200]
+  etf: # increment A1 (docs/decisions.md, 2026-11-25): IG's ETF catalogue joined with TradingView's ETFs, then hard filters
+    capture: # one request for every ETF listing of the world (16,939 rows observed on 2026-11-25); stored whole, the filters below are applied on read
+      type: fund
+      typespec: etf
+      row_limit: 40000 # a truncated answer is refused
+      fields: [name, description, isin, exchange, currency, fundamental_currency_code, aum, expense_ratio, asset_class, close, average_volume_30d_calc,
+               nav_discount_premium, Perf.W, Perf.1M, Perf.3M, Perf.6M, Perf.YTD, Perf.Y, Perf.3Y, Perf.5Y, Volatility.M, beta_1_year]
+    filters:
+      aum_min: 100000000 # US dollars
+      fee_max: 0.50 # percent a year
+      equity_asset_class: c05f85d35d1cd0be6ebb2af4be16e06a # the group of 4,911 of the 8,000 European listings (inferred from the fund names, not documented by TradingView)
   regions: # shortcuts of the profile form: a region fills the list of countries (names as TradingView writes the domicile; one that is not in the capture is reported)
     North America: [United States, Canada]
     Europe: [United Kingdom, Germany, France, Italy, Spain, Netherlands, Switzerland, Sweden, Norway, Denmark, Finland, Belgium, Austria, Ireland, Portugal, Poland, Greece, Luxembourg]

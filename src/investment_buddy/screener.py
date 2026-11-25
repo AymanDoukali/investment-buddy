@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 from importlib.metadata import version
 
 import pandas as pd
-from tradingview_screener import Column, Query
+from tradingview_screener import And, Column, Query
 
 from investment_buddy import config, db, ig_catalog, screening
 
@@ -37,16 +37,29 @@ def capture(conn: sqlite3.Connection) -> dict:
     return store(conn, df, query, at)
 
 
-def store(conn: sqlite3.Connection, df: pd.DataFrame, query: dict, at: str) -> dict:
-    """Insert one run, then evaluate the followed screens on it (the run stays stored even if an evaluation fails)."""
+def capture_etf(conn: sqlite3.Connection) -> dict:
+    """The ETFs of the world in one request (every listing of every fund), stored whole as a run of the `etf` universe."""
+    cap = _cfg.etf.capture
+    at = datetime.now(timezone.utc).isoformat()
+    total, df = (Query().select(*cap.fields).set_markets().where2(And(Column("type") == cap.type, Column("typespecs").has([cap.typespec])))
+                 .limit(cap.row_limit).get_scanner_data())
+    if total > len(df):
+        raise ValueError(f"TradingView reports {total} ETFs but sent {len(df)}: raise screening.etf.capture.row_limit")
+    return store(conn, df, {"scope": "world, global address", "type": cap.type, "typespec": cap.typespec, "fields": cap.fields}, at, "etf")
+
+
+def store(conn: sqlite3.Connection, df: pd.DataFrame, query: dict, at: str, universe: str = "stock") -> dict:
+    """Insert one run, then evaluate the followed screens on it (stocks only; the run stays stored even if an evaluation fails)."""
     rows = df.astype(object).where(df.notna(), None).to_dict("records")  # NaN is not valid JSON
     with conn:
         run_id = conn.execute(
-            "INSERT INTO screener_run (captured_at_utc, source, library_version, query_json, row_count) VALUES (?, ?, ?, ?, ?)",
-            (at, _cfg.source, version("tradingview-screener"), json.dumps(query), len(rows))).lastrowid
+            "INSERT INTO screener_run (captured_at_utc, source, library_version, query_json, row_count, universe) VALUES (?, ?, ?, ?, ?, ?)",
+            (at, _cfg.source, version("tradingview-screener"), json.dumps(query), len(rows), universe)).lastrowid
         conn.executemany(
             "INSERT INTO screener_row VALUES (?, ?, ?)",
             [(run_id, r.pop("ticker"), json.dumps(r, default=lambda o: o.item())) for r in rows])
+    if universe == "etf":
+        return {"run_id": run_id, "captured_at_utc": at, "rows": len(rows), "evaluations": []}
     try:
         evaluations = screening.record_tracked(conn, run_id, ig_catalog.mark(conn, df), at)
     except (ValueError, KeyError) as e:
@@ -56,7 +69,7 @@ def store(conn: sqlite3.Connection, df: pd.DataFrame, query: dict, at: str) -> d
 
 def captured_today(conn: sqlite3.Connection) -> bool:
     """The once-a-day rule, on the machine's local date (same as the reference ETFs)."""
-    last = conn.execute("SELECT MAX(captured_at_utc) FROM screener_run").fetchone()[0]
+    last = conn.execute("SELECT MAX(captured_at_utc) FROM screener_run WHERE universe = 'stock'").fetchone()[0]
     return bool(last) and datetime.fromisoformat(last).astimezone().date() == date.today()
 
 
@@ -94,7 +107,8 @@ def load_run(conn: sqlite3.Connection, run_id: int) -> tuple[dict, pd.DataFrame]
     def read():
         run = conn.execute("SELECT * FROM screener_run WHERE run_id = ?", (run_id,)).fetchone()
         rows = conn.execute("SELECT ticker, fields_json FROM screener_row WHERE run_id = ?", (run_id,)).fetchall()
-        return dict(run), ig_catalog.mark(conn, pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows]))
+        df = pd.DataFrame([{"ticker": r["ticker"], **json.loads(r["fields_json"])} for r in rows])
+        return dict(run), ig_catalog.mark(conn, df) if run["universe"] == "stock" else df  # the IG stock catalogue only marks stocks
     return _remember(_runs, _stamp(conn, run_id), read)
 
 
@@ -105,9 +119,9 @@ def evaluated(conn: sqlite3.Connection, run_id: int, p: config.Profile, now: dat
     return _remember(_evaluations, key, lambda: screening.evaluate(load_run(conn, run_id)[1], p, now))
 
 
-def latest_run(conn: sqlite3.Connection) -> tuple[dict, pd.DataFrame] | None:
-    """The newest run and its rows; None if nothing was captured yet."""
-    last = conn.execute("SELECT run_id FROM screener_run ORDER BY captured_at_utc DESC LIMIT 1").fetchone()
+def latest_run(conn: sqlite3.Connection, universe: str = "stock") -> tuple[dict, pd.DataFrame] | None:
+    """The newest run of a universe (stocks or ETFs) and its rows; None if nothing was captured yet."""
+    last = conn.execute("SELECT run_id FROM screener_run WHERE universe = ? ORDER BY captured_at_utc DESC LIMIT 1", (universe,)).fetchone()
     return None if last is None else load_run(conn, last["run_id"])
 
 

@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, follow, history, ig_catalog, paging, performance, positions_pnl, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, screener, screening, watchlist
 
 HERE = Path(__file__).parent
 
@@ -300,6 +300,76 @@ async def screening_table(request: Request):
     return templates.TemplateResponse(request, "_screening_table.html", ctx)
 
 
+_ETF_SEARCH = {"kept": ("code", "name", "isin", "first_country"), "rejected": ("code", "name", "isin", "reasons")}
+
+
+def _etf_table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascending: bool = True, page: int = 0) -> dict:
+    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_ETF_SEARCH[which], sort=sort, ascending=ascending, page=page)
+
+
+def _etf_view(error: str | None = None) -> dict:
+    ctx = {"page": "etfs", "error": error, "run": None, "catalogue": False, "tables": None, "filters": _cfg.screening.etf.filters}
+    if not db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        return ctx
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            data = etf.latest(conn)
+        finally:
+            conn.close()
+        res = data["res"]
+        ctx.update(run=data["run"], catalogue=data["catalogue"])
+        if res is not None:
+            ctx.update(tables={w: _etf_table(res, w) for w in _ETF_SEARCH}, n_ig=len(res), n_matched=int(res["matched"].sum()),
+                       n_kept=int((res["status"] == "kept").sum()), n_rejected=int((res["status"] == "rejected").sum()),
+                       reasons=screening.reason_counts(res))
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        ctx["error"] = ctx["error"] or str(e)
+    return ctx
+
+
+@app.get("/etfs")
+def etfs_page(request: Request):
+    return templates.TemplateResponse(request, "etfs.html", _etf_view())
+
+
+@app.post("/etfs/capture")
+def etfs_capture(request: Request):
+    """The real run: one request to TradingView, stored as a new ETF capture. Only a click starts it."""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            screener.capture_etf(conn)
+        finally:
+            conn.close()
+    except (ValueError, OSError, RuntimeError, KeyError, sqlite3.Error) as e:
+        return templates.TemplateResponse(request, "etfs.html", _etf_view(tr("Capture failed: {e}", e=e)))
+    return RedirectResponse("/etfs", status_code=303)
+
+
+@app.post("/etfs/table")
+async def etfs_table(request: Request):
+    """One page of the kept or rejected ETFs (search and sort apply to the whole table)."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    which, ctx = form.get("which", ""), {"error": None}
+    try:
+        if which not in _ETF_SEARCH:
+            raise ValueError(tr("invalid form"))
+        sort, ascending = paging.sort_choice(form.get("sort", ""), form.get("cur_sort", ""), form.get("cur_dir", "asc"))
+        conn = db.connect(migrate=False)
+        try:
+            data = etf.latest(conn)
+        finally:
+            conn.close()
+        if data["res"] is None or str(data["run"]["run_id"]) != form.get("run_id"):
+            raise ValueError(tr("The ETF capture changed: reload the page."))
+        page = int(form["page"]) if form.get("page", "").isdigit() else 0
+        ctx.update(which=which, run=data["run"], t=_etf_table(data["res"], which, form.get("q", ""), sort, ascending, page))
+    except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:
+        ctx.update(which=which, error=tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form")))
+    return templates.TemplateResponse(request, "_etf_table.html", ctx)
+
+
 @app.post("/screening/track")
 async def screening_track(request: Request):
     """Follow a screen every day, or stop: the choice of which screens the daily capture evaluates."""
@@ -518,7 +588,7 @@ def _screener_alert() -> str | None:
     try:
         conn = db.connect(migrate=False)
         try:
-            last = conn.execute("SELECT MAX(captured_at_utc) FROM screener_run").fetchone()[0] if screening.tracked(conn) else None
+            last = conn.execute("SELECT MAX(captured_at_utc) FROM screener_run WHERE universe = 'stock'").fetchone()[0] if screening.tracked(conn) else None
         finally:
             conn.close()
     except (RuntimeError, sqlite3.Error):

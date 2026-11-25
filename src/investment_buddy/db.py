@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -120,7 +120,8 @@ CREATE TABLE IF NOT EXISTS screener_run (
   source TEXT NOT NULL,
   library_version TEXT NOT NULL,
   query_json TEXT NOT NULL,
-  row_count INTEGER NOT NULL
+  row_count INTEGER NOT NULL,
+  universe TEXT NOT NULL DEFAULT 'stock' CHECK (universe IN ('stock', 'etf'))
 );
 CREATE TABLE IF NOT EXISTS screener_row (
   run_id INTEGER NOT NULL REFERENCES screener_run,
@@ -236,8 +237,14 @@ def _migrate_4_to_5(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE position RENAME COLUMN price_updated_at_utc TO position_updated_at_utc")
 
 
+def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
+    """A capture belongs to one universe (stocks or ETFs); the captures already stored are stock captures."""
+    if "universe" not in {r[1] for r in conn.execute("PRAGMA table_info(screener_run)")}:  # a database built from the current schema has it
+        conn.execute("ALTER TABLE screener_run ADD COLUMN universe TEXT NOT NULL DEFAULT 'stock' CHECK (universe IN ('stock', 'etf'))")
+
+
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
-              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA}
+              7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,

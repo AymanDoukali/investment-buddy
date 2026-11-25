@@ -96,7 +96,7 @@ def follow_view(conn: sqlite3.Connection, n: int | None = None) -> dict:
     """For each followed screen and each of its captures: the average change of its top N since then (equal weights, the
     stocks priced in both captures), next to the reference ETFs over the same dates."""
     n = n or top_n()
-    latest = conn.execute("SELECT run_id, captured_at_utc FROM screener_run ORDER BY captured_at_utc DESC LIMIT 1").fetchone()
+    latest = conn.execute("SELECT run_id, captured_at_utc FROM screener_run WHERE universe = 'stock' ORDER BY captured_at_utc DESC LIMIT 1").fetchone()
     names = [r[0] for r in conn.execute("SELECT DISTINCT name FROM screen_evaluation ORDER BY name")]
     refs = []
     for i in config.get().benchmark.instrument_ids:

@@ -5,6 +5,44 @@
 # [js]      texts of the chart scripts (window.tr).
 
 [pages]
+The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request. No score yet: the kept ETFs are listed by size.
+	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, avec une seule requête. Pas encore de score : les ETFs retenus sont classés par taille.
+Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.
+	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} cotations · {{ run.source }} {{ run.library_version }}.
+No ETF capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.
+	Aucune capture d'ETFs pour l'instant. Le bouton envoie une requête à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
+IG's ETF list is missing: capture the IG catalogue on the Sync page first, it is the list this page starts from.
+	La liste d'ETFs d'IG manque : capture d'abord le catalogue IG sur la page Sync, c'est la liste dont cette page part.
+A capture holds every listing of every ETF of the world (a fund is often listed on several exchanges). Amounts are in US dollars. The filters below are applied when the page is read: changing them in config.yaml needs no new capture.
+	Une capture contient chaque cotation de chaque ETF du monde (un fonds est souvent coté sur plusieurs places). Les montants sont en dollars américains. Les filtres ci-dessous sont appliqués à la lecture de la page : les changer dans config.yaml ne demande pas de nouvelle capture.
+ETFs at IG
+	ETFs chez IG
+in IG's captured list
+	dans la liste d'IG capturée
+Found on TradingView
+	Trouvés chez TradingView
+same code and a compatible name
+	même code et nom compatible
+Kept
+	Retenus
+Kept ETFs
+	ETFs retenus
+Listed by net assets, the largest first. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).
+	Classés par encours, le plus grand d'abord. Le pays affiché est le premier de la liste d'IG (IG donne jusqu'à 10 pays, sans pondération : survole la cellule pour les voir).
+No ETF passed every filter.
+	Aucun ETF n'a passé tous les filtres.
+Why ETFs were rejected
+	Pourquoi des ETFs ont été rejetés
+ETFs
+	ETFs
+An ETF can fail several filters, so the counts add up to more than the number of rejected ETFs.
+	Un ETF peut échouer à plusieurs filtres : les comptes s'additionnent donc à plus que le nombre d'ETFs rejetés.
+Nothing to show.
+	Rien à afficher.
+Name, code, ISIN, country
+	Nom, code, ISIN, pays
+Name, code or reason
+	Nom, code ou raison
 No row matches this search.
 	Aucune ligne ne correspond à cette recherche.
 Skip to content
@@ -882,6 +920,36 @@ Only stocks that IG offers
 	Seulement les actions proposées par IG
 
 [strings]
+Capture the ETFs
+	Capturer les ETFs
+Capture the ETFs again
+	Capturer à nouveau les ETFs
+Filters: equity funds, net assets of at least {aum} million dollars, fees of at most {fee} % a year.
+	Filtres : fonds actions, encours d'au moins {aum} millions de dollars, frais d'au plus {fee} % par an.
+The ETF capture changed: reload the page.
+	La capture des ETFs a changé : recharge la page.
+Code
+	Code
+ISIN
+	ISIN
+Exchange
+	Place
+Currency
+	Devise
+AUM (M$)
+	Encours (M$)
+Fees %
+	Frais %
+Dividends
+	Dividendes
+First country (IG)
+	Premier pays (IG)
+Volatility %
+	Volatilité %
+ACCUMULATING
+	Capitalisation
+DISTRIBUTING
+	Distribution
 Amount ({currency})
 	Montant ({currency})
 Previous

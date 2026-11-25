@@ -1,0 +1,29 @@
+{# The swappable part of a paged ETF table: the table and its pager (its form is in _etf_paged.html). #}
+{% from "_macros.html" import tip, num, pager %}
+{% macro th(key, label, tipkey=none) %}<th{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ _(label) }}</button></th>{% endmacro %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% else %}
+<input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
+<p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
+{% if t.rows %}
+<div class="table-wrap">
+  {% if which == "kept" %}
+  <table class="sticky-first">
+    <thead><tr>{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("exchange", "Exchange") }}{{ th("currency", "Currency") }}{{ th("aum", "AUM (M$)", "etf_aum") }}{{ th("expense_ratio", "Fees %", "etf_fee") }}{{ th("dividend", "Dividends", "etf_dividend") }}{{ th("first_country", "First country (IG)", "etf_countries") }}
+      {{ th("Perf.1M", "1M %") }}{{ th("Perf.YTD", "YTD %") }}{{ th("Perf.Y", "1Y %") }}{{ th("Perf.3Y", "3Y %") }}{{ th("Perf.5Y", "5Y %") }}{{ th("Volatility.M", "Volatility %") }}</tr></thead>
+    <tbody>{% for r in t.rows %}
+      <tr><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.exchange or "n/a" }}</td><td>{{ r.currency or "n/a" }}</td>
+        <td>{{ num(r.aum / 1e6 if r.aum is not none else none, "%.0f") }}</td><td>{{ num(r.expense_ratio, "%.2f") }}</td><td>{{ _(r.dividend) if r.dividend else "n/a" }}</td>
+        <td title="{{ r.countries }}">{{ r.first_country or "n/a" }}</td>
+        {% for k in ("Perf.1M", "Perf.YTD", "Perf.Y", "Perf.3Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r["Volatility.M"]) }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}
+  <table>
+    <thead><tr>{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("reasons", "Reasons") }}</tr></thead>
+    <tbody>{% for r in t.rows %}<tr><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</div>
+{% if t.pages > 1 %}{{ pager(t) }}{% endif %}
+{% else %}<p class="empty">No row matches this search.</p>{% endif %}
+{% endif %}

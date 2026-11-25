@@ -14,6 +14,8 @@ _ENTRY = re.compile(r"^### `([^`]+)` — (.+)$")
 _EXAMPLE = re.compile(r"^(?:Example|Exemple) ?: ?(.*)$")
 # the labels `screening.evaluate` gives to a rejection (those with a figure are matched by a pattern below)
 _REASONS = {"country not included": "reason_country", "sector excluded": "reason_sector", "exchange excluded": "reason_exchange", "not on IG": "reason_not_on_ig",
+            "not found on TradingView": "etf_match", "not an equity fund": "etf_asset_class", "AUM below the minimum": "etf_aum",
+            "expense ratio above the maximum": "etf_fee",
             "missing market cap": "reason_missing_cap", "market cap below the minimum": "market_cap_min",
             "missing results date": "reason_missing_date", "results too old": "max_fundamentals_age_days",
             "valuation above the sector cap": "valuation_cap"}

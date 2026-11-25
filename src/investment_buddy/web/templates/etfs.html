@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}ETFs · {% endblock %}
+{% block content %}
+<h1>ETFs</h1>
+<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request. No score yet: the kept ETFs are listed by size.</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">Capture</h2>
+    <form method="post" action="/etfs/capture"><button>{{ _("Capture the ETFs again") if run else _("Capture the ETFs") }}</button></form>
+  </div>
+  {% if run %}
+    <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.</p>
+  {% else %}
+    <p class="empty">No ETF capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.</p>
+  {% endif %}
+  {% if not catalogue %}<p class="error">IG's ETF list is missing: capture the IG catalogue on the Sync page first, it is the list this page starts from.</p>{% endif %}
+  <p class="note">A capture holds every listing of every ETF of the world (a fund is often listed on several exchanges). Amounts are in US dollars. The filters below are applied when the page is read: changing them in config.yaml needs no new capture.</p>
+</div>
+
+{% if tables %}
+  <div class="stats">
+    <div class="stat"><div class="label">ETFs at IG</div><div class="value">{{ n_ig }}</div><div class="sub">in IG's captured list</div></div>
+    <div class="stat"><div class="label">Found on TradingView</div><div class="value">{{ n_matched }}</div><div class="sub">same code and a compatible name</div></div>
+    <div class="stat"><div class="label">Kept</div><div class="value">{{ n_kept }}</div><div class="sub">passed every filter</div></div>
+    <div class="stat"><div class="label">Rejected</div><div class="value">{{ n_rejected }}</div><div class="sub">each with its reasons below</div></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Kept ETFs</h2>
+    <p class="note">{{ _("Filters: equity funds, net assets of at least {aum} million dollars, fees of at most {fee} % a year.", aum="{:,.0f}".format(filters.aum_min / 1e6), fee=filters.fee_max) }}</p>
+    <p class="note">Listed by net assets, the largest first. The country shown is the first of IG's list (IG gives up to 10 countries, without weights: hover the cell to see them).</p>
+    {% if n_kept %}
+    {% set which = "kept" %}{% set t = tables.kept %}{% include "_etf_paged.html" %}
+    {% else %}<p class="empty">No ETF passed every filter.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Why ETFs were rejected</h2>
+    {% if reasons %}
+    <div class="table-wrap"><table><thead><tr><th>Reason</th><th>ETFs</th><th>What it means</th></tr></thead>
+      <tbody>{% for label, n in reasons %}<tr><td>{{ label }}</td><td>{{ n }}</td><td>{{ explain_reason(label) }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="note">An ETF can fail several filters, so the counts add up to more than the number of rejected ETFs.</p>
+    {% set which = "rejected" %}{% set t = tables.rejected %}{% include "_etf_paged.html" %}
+    {% else %}<p class="empty">Nothing was rejected.</p>{% endif %}
+  </div>
+{% elif run and catalogue %}
+  <p class="card empty">Nothing to show.</p>
+{% endif %}
+{% endblock %}
