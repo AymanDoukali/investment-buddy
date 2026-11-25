@@ -67,11 +67,45 @@ def test_form_round_trip_and_saved_profiles(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     screening.save_profile(conn, "strict", edited)
     screening.save_profile(conn, "strict", base)  # same name again: the latest version is the active one
-    assert screening.list_profiles(conn) == ["default", "strict"] and screening.load_profile(conn, "strict") == base
-    with pytest.raises(ValueError):
-        screening.save_profile(conn, "default", base)
+    assert screening.list_profiles(conn) == ["default", "value", "momentum", "all-three", "strict"]
+    assert screening.load_profile(conn, "strict") == base and screening.load_profile(conn, "value").components.keys() >= {"valuation"}
+    for reserved in ("default", "value", "Momentum"):
+        with pytest.raises(ValueError):
+            screening.save_profile(conn, reserved, base)
     conn.close()
 
 
 def test_default_profile_in_config_is_valid():
     assert config.load().screening.profile.market_cap_min == 1e9
+
+
+def test_value_and_momentum_presets_rank_on_yields_and_on_a_year_without_the_last_month():
+    cheap = stock("CHEAP", price_earnings_ttm=8, enterprise_value_to_ebit_ttm=6, price_free_cash_flow_ttm=7, dividends_yield_current=3, buyback_yield=2,
+                  piotroski_f_score_ttm=8)
+    dear = stock("DEAR", price_earnings_ttm=40, enterprise_value_to_ebit_ttm=30, price_free_cash_flow_ttm=50, dividends_yield_current=None, buyback_yield=0,
+                 piotroski_f_score_ttm=8)
+    loss = stock("LOSS", price_earnings_ttm=-20, enterprise_value_to_ebit_ttm=-9, price_free_cash_flow_ttm=-30, dividends_yield_current=None,
+                 buyback_yield=0, piotroski_f_score_ttm=8)  # a negative multiple must rank last, not first
+    value = config.Profile.model_validate({**screening.presets()["value"].model_dump(), "min_peer_group": 1})
+    r = screening.evaluate(pd.DataFrame([dear, loss, cheap]), value, NOW).set_index("ticker")
+    assert list(r.sort_values("score", ascending=False).index) == ["CHEAP", "DEAR", "LOSS"] and r.loc["CHEAP", "status"] == "ranked"
+
+    def mover(t, year, month, close, high, **o):  # no results date at all: a profile on prices only does not need it
+        return stock(t, **{"Perf.Y": year, "Perf.1M": month, "Perf.6M": year / 2, "close": close, "price_52_week_high": high,
+                           "earnings_release_date": None, **o})
+    momentum = config.Profile.model_validate({**screening.presets()["momentum"].model_dump(), "min_peer_group": 1})
+    m = screening.evaluate(pd.DataFrame([
+        mover("RUNNER", 60, 2, 99, 100), mover("FADED", 60, -30, 60, 100),  # same year, but one fell 30 % last month and sits far below its high
+        mover("LAGGARD", -20, -1, 70, 100)]), momentum, NOW).set_index("ticker")
+    assert list(m.sort_values("score", ascending=False).index) == ["RUNNER", "FADED", "LAGGARD"]  # the proximity to the high separates the first two
+    assert (m["status"] == "ranked").all()
+    assert abs(screening_momentum(60, 2) - ((1.6 / 1.02) - 1) * 100) < 1e-9
+
+
+def screening_momentum(year, month):
+    d = pd.DataFrame([{"Perf.Y": year, "Perf.1M": month}])
+    for c in ("gross_profit_ttm", "total_assets_fq", "net_income_ttm", "cash_f_operating_activities_ttm", "price_earnings_ttm",
+              "enterprise_value_to_ebit_ttm", "price_free_cash_flow_ttm", "dividends_yield_current", "buyback_yield", "close", "price_52_week_high"):
+        d[c] = 1.0
+    screening._derived(d)
+    return d.loc[0, "momentum_12_1"]

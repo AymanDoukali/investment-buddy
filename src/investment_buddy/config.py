@@ -271,7 +271,7 @@ class Flag(BaseModel):
 class Profile(BaseModel):
     """What the UI can edit and save under a name; the default one lives in config.yaml."""
     market_cap_min: float
-    max_fundamentals_age_days: int = Field(gt=0)
+    max_fundamentals_age_days: int = Field(ge=0)  # 0: the age (and the date) of the results is not checked
     min_peer_group: int = Field(ge=1)
     excluded_sectors: list[str]
     excluded_exchanges: list[str]
@@ -296,6 +296,7 @@ class Screening(BaseModel):
     capture: Capture
     follow: Follow
     profile: Profile
+    presets: dict[str, Profile]
 
 
 class Config(BaseModel):
