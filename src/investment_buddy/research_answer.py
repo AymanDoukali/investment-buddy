@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from investment_buddy import config, indicators, research, research_models, screener, screening, sizing
+from investment_buddy import config, consensus, indicators, research, research_models, screener, screening, sizing
 
 FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
 CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
@@ -165,6 +165,7 @@ def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
 def delete_pack(conn: sqlite3.Connection, pack_id: str) -> bool:
     """Remove a pack with all its answers and decisions. True if the pack existed."""
     with conn:
+        conn.execute("DELETE FROM consensus_decision WHERE pack_id = ?", (pack_id,))
         conn.execute("DELETE FROM decision WHERE answer_id IN (SELECT answer_id FROM research_response WHERE pack_id = ?)", (pack_id,))
         conn.execute("DELETE FROM research_response WHERE pack_id = ?", (pack_id,))
         return conn.execute("DELETE FROM research_pack WHERE pack_id = ?", (pack_id,)).rowcount == 1
@@ -258,6 +259,43 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
     }
 
 
+def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], held: bool) -> dict:
+    """The joint opinion of the answers that count (consensus.py), with the order Python suggests on it and the owner's replies to it.
+    n is 0 when no answer counts."""
+    status = consensus.votes([a for a in answers if a["valid"]])
+    for a in answers:
+        if a["valid"]:
+            a["vote"] = status[a["answer_id"]]
+    voters = [{"answer_id": a["answer_id"], "model": a["model_label"], "card": a["card"]} for a in reversed(answers) if a["valid"] and a["vote"] == consensus.COUNTED]  # oldest first
+    decisions = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
+        "SELECT choice, note, decided_at_utc FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
+    if not voters:
+        return {"n": 0, "decisions": decisions}
+    joint = consensus.aggregate(voters, held)
+    joint["reasons"], joint["python_action"] = [], joint["action"]
+    if joint["action"] in LOWERED and joint["max_buy_price"] is not None and joint["close"] > joint["max_buy_price"]:  # the lowest maximum of all the voters
+        joint["reasons"].append("the close is above the maximum buy price")
+        joint["python_action"] = LOWERED[joint["action"]]
+    joint["order"] = sizing.suggest(conn, pack["isin"], voters[0]["card"]["order"]["sector"], joint["python_action"], joint["conviction"])
+    asked = {consensus.key(a["model_label"]) for a in answers}  # a model already asked on this pack, counted or not, cannot settle a tie
+    joint["unused"] = [m for m in models(conn) if consensus.key(m) not in asked] if joint["undecided"] else []
+    return joint | {"decisions": decisions}
+
+
+def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: str, note: str) -> None:
+    """The owner's reply to the joint opinion, with the opinion as he saw it. Insert-only."""
+    data = view(conn, pack_id)
+    joint = data and data["consensus"]
+    if choice not in CHOICES or not joint or not joint["n"]:
+        raise ValueError("a decision answers the joint opinion of at least one counted answer, with one of: " + ", ".join(CHOICES))
+    snapshot = {"action": joint["action"], "python_action": joint["python_action"], "reasons": joint["reasons"], "conviction": joint["conviction"],
+                "max_buy_price": joint["max_buy_price"], "order": {k: joint["order"][k] for k in ("kind", "amount", "note")},
+                "answers": [v["answer_id"] for v in joint["voters"]], "models": [v["model"] for v in joint["voters"]], "disagreement": joint["disagreement"]}
+    with conn:
+        conn.execute("INSERT INTO consensus_decision (pack_id, choice, note, snapshot_json, decided_at_utc) VALUES (?, ?, ?, ?, ?)",
+                     (pack_id, choice, note.strip()[:300], json.dumps(snapshot, default=str), datetime.now(timezone.utc).isoformat()))
+
+
 def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     """A stored pack and its answers, newest first, each with its card (valid) or its problems and repair prompt (invalid)."""
     pack = pack_row(conn, pack_id)
@@ -274,4 +312,6 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
         else:
             a["repair"] = repair_prompt(a["errors"])
         answers.append(a)
-    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": "\nHeld: yes" in pack["pack_text"]}
+    held = "\nHeld: yes" in pack["pack_text"]
+    joint = _joint(conn, pack, answers, held) if sum(a["valid"] for a in answers) >= 2 else None  # one answer is shown as it is
+    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": held, "consensus": joint}

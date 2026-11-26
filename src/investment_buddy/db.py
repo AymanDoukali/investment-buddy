@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -249,6 +249,20 @@ CREATE TABLE IF NOT EXISTS decision (
 """
 
 
+# v16: the owner's reply to the joint opinion of several answers on one pack (research_answer.py). The snapshot keeps what the owner saw
+# (action, order, answers counted): an answer added later must not rewrite it. Insert-only, like `decision`.
+CONSENSUS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS consensus_decision (
+  decision_id INTEGER PRIMARY KEY,
+  pack_id TEXT NOT NULL REFERENCES research_pack,
+  choice TEXT NOT NULL CHECK (choice IN ('done', 'not_done', 'disagree')),
+  note TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  decided_at_utc TEXT NOT NULL
+);
+"""
+
+
 def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
     """The IG id is no longer typed by the owner: it comes from a search by ISIN, with its status. A manual value is dropped."""
     columns = {r[1] for r in conn.execute("PRAGMA table_info(watchlist_item)")}
@@ -295,7 +309,7 @@ def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
               7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13,
-              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15}
+              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15, 15: CONSENSUS_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -331,7 +345,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA + ANSWER_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA + ANSWER_SCHEMA + CONSENSUS_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

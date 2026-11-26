@@ -671,6 +671,22 @@ async def research_decision(request: Request):
     return RedirectResponse(f"/research/pack/{pack_id}{query}#answer-{form.get('answer_id', '')}", status_code=303)
 
 
+@app.post("/research/consensus/decision")
+async def research_consensus_decision(request: Request):
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    pack_id, error = form.get("pack_id", ""), ""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            research_answer.record_consensus_decision(conn, pack_id, form.get("choice", ""), form.get("note", ""))
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    query = f"?{urlencode({'error': error})}" if error else ""
+    return RedirectResponse(f"/research/pack/{pack_id}{query}#consensus", status_code=303)
+
+
 @app.get("/follow")
 def follow_page(request: Request):
     data = error = None

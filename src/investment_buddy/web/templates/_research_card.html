@@ -1,7 +1,7 @@
 {% from "_macros.html" import sign, num %}
 <div class="card" id="answer-{{ a.answer_id }}">
   <div class="card-head">
-    <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small></h2>
+    <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small>{% if a.vote %} <span class="tag {{ 'ok' if a.vote == 'counted' else '' }}">{{ _(a.vote) }}</span>{% endif %}</h2>
     <form method="post" action="/research/answer/delete" data-confirm="{{ _('Delete this answer and your decisions on it?') }}">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
       <button class="secondary">Delete the answer</button>
@@ -38,13 +38,13 @@
     </table></div>
     <p class="note">Base rate: <span>{{ c.base_rate }}</span></p>
 
-    <form method="post" action="/research/decision" class="toolbar">
+    {% if not data.consensus %}<form method="post" action="/research/decision" class="toolbar">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
       <label>Your note <input name="note" maxlength="300" autocomplete="off"></label>
       <button name="choice" value="done">Done</button>
       <button name="choice" value="not_done" class="secondary">Not done</button>
       <button name="choice" value="disagree" class="secondary">I disagree</button>
-    </form>
+    </form>{% endif %}
     {% if a.decisions %}<ul>{% for d in a.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}</li>{% endfor %}</ul>{% endif %}
 
     <details><summary>Conditions that change the decision</summary>

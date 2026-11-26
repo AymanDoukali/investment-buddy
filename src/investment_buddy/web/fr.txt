@@ -1136,6 +1136,37 @@ weighs
 % of the account (maximum
 	% du compte (maximum
 
+Joint opinion of the models
+	Avis croisés des modèles
+No answer counts yet. The first valid answer of each named model counts, when the model searched the web.
+	Aucune réponse ne compte pour l'instant. La première réponse valide de chaque modèle nommé compte, quand le modèle a fait une recherche web.
+Only one answer counts: it is not cross-checked.
+	Une seule réponse compte : elle n'est pas recoupée.
+Decision of the models
+	Décision des modèles
+(the lowest of the models)
+	(la plus basse des modèles)
+From
+	De
+to
+	à
+The models do not agree enough to act.
+	Les modèles ne sont pas assez d'accord pour agir.
+A model not asked yet could settle it:
+	Un modèle pas encore interrogé pourrait départager :
+Agreement between models is not proof: they share much of what they know, and they read the same pack. It never raises the conviction or the amount.
+	L'accord entre modèles ne prouve rien : ils partagent une grande partie de ce qu'ils savent, et ils lisent le même dossier. Il ne relève jamais la conviction ni le montant.
+Model
+	Modèle
+Conviction
+	Conviction
+Expected return %
+	Rendement espéré %
+Probability of beating the benchmark %
+	Probabilité de battre la référence %
+Maximum buy price
+	Prix maximum d'achat
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1442,6 +1473,21 @@ no order for this action
 	aucun ordre pour cette action
 no snapshot of the account yet
 	aucun snapshot du compte pour l'instant
+
+counted
+	compte
+not counted: this model already has a first answer
+	ne compte pas : ce modèle a déjà une première réponse
+not counted: the model did not search the web
+	ne compte pas : le modèle n'a pas fait de recherche web
+not counted: the model is not named
+	ne compte pas : le modèle n'est pas nommé
+the models stand on both sides of the status quo
+	les modèles se placent de part et d'autre du statu quo
+the fair value ranges of two models do not overlap
+	les fourchettes de juste valeur de deux modèles ne se recoupent pas
+the models disagree on the sign of the expected return
+	les modèles ne sont pas d'accord sur le signe du rendement espéré
 
 [js]
 Light mode

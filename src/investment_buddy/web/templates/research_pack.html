@@ -32,6 +32,7 @@
   <p class="note">The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.</p>
 </div>
 
+{% if data.consensus %}{% include "_research_consensus.html" %}{% endif %}
 {% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}
 {% endif %}
 {% endblock %}
