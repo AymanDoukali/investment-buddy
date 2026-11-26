@@ -26,10 +26,10 @@
   {% if run %}
     <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>
   {% else %}
-    <p class="empty">No capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.</p>
+    <p class="empty">No capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.</p>
   {% endif %}
   {{ hint("capture") }}
-  <p class="note">A capture holds the whole world in one request: ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} US dollars (every amount of the capture is in dollars, prices are in the quote currency). That floor is in config.yaml, not in the profile; the countries are chosen by the profile.</p>
+  <p class="note">A capture holds what IG offers (its catalogue, plus the ISINs you hold or watch): ordinary shares, every listing, whatever the market cap (every amount of the capture is in dollars, prices are in the quote currency). The countries are chosen by the profile.</p>
 </div>
 
 <div class="card">
@@ -79,7 +79,6 @@
         <label><span><input type="checkbox" name="only_in_ig"{% if p.only_in_ig %} checked{% endif %}> Only stocks that IG offers</span>{{ hint("only_in_ig") }}</label>
         <label>Exchanges left out (comma-separated)<input type="text" name="excluded_exchanges" value="{{ p.excluded_exchanges|join(', ') }}">{{ hint("excluded_exchanges") }}</label>
       </div>
-      {% if p.market_cap_min < capture.market_cap_min %}<p class="error">The capture only holds stocks of at least {{ "{:,.0f}".format(capture.market_cap_min) }}: a lower minimum changes nothing.</p>{% endif %}
 
       <h3 class="card-title">Safety gates</h3>
       {{ hint("gates") }}{{ hint("on_missing") }}

@@ -51,6 +51,15 @@ def latest_id(conn: sqlite3.Connection, instrument_type: str = "STOCK") -> int |
     return None if last is None else last["catalog_id"]
 
 
+def _matches(items: list[sqlite3.Row], df: pd.DataFrame) -> list[bool]:
+    """Per row of a TradingView capture: IG lists an instrument with the same code and a compatible name."""
+    by_code: dict[str, list[str]] = {}
+    for it in items:
+        by_code.setdefault(it["ticker_code"].strip().upper(), []).append(_name_key(it["name"]))
+    descriptions = df["description"] if "description" in df else pd.Series("", index=df.index)
+    return [any(_compatible(_name_key(d), n) for n in by_code.get(str(code).strip().upper(), ())) for code, d in zip(df["name"], descriptions)]
+
+
 def mark(conn: sqlite3.Connection, df: pd.DataFrame) -> pd.DataFrame:
     """The capture with a column `in_ig`: True when IG lists a stock with the same code and a compatible name, False when it does
     not, None for every row while no stock catalogue was captured (unknown is not "not on IG"). Derived on read, from the
@@ -60,12 +69,30 @@ def mark(conn: sqlite3.Connection, df: pd.DataFrame) -> pd.DataFrame:
     if not items or "name" not in df:
         out["in_ig"] = None
         return out
-    by_code: dict[str, list[str]] = {}
-    for it in items:
-        by_code.setdefault(it["ticker_code"].strip().upper(), []).append(_name_key(it["name"]))
-    descriptions = df["description"] if "description" in df else pd.Series("", index=df.index)
-    out["in_ig"] = [any(_compatible(_name_key(d), n) for n in by_code.get(str(code).strip().upper(), ())) for code, d in zip(df["name"], descriptions)]
+    out["in_ig"] = _matches(items, df)
     return out
+
+
+def codes(conn: sqlite3.Connection, instrument_type: str) -> list[str]:
+    """The distinct ticker codes of the latest catalogue of a type, sorted (what the scanner is asked for)."""
+    return sorted({it["ticker_code"].strip().upper() for it in latest_items(conn, instrument_type)})
+
+
+def known_isins(conn: sqlite3.Connection) -> list[str]:
+    """The ISINs of what the owner holds or watches: IG's by definition, even when the catalogue's code or name does not match."""
+    return sorted({r[0] for r in conn.execute("SELECT isin FROM instrument UNION SELECT isin FROM watchlist_item") if r[0]})
+
+
+def keep(conn: sqlite3.Connection, df: pd.DataFrame, instrument_type: str) -> pd.DataFrame:
+    """What IG offers, in a TradingView answer: the rows with a code and a compatible name of the latest catalogue of this type, plus the
+    rows of an ISIN the owner holds or watches. One row per ISIN: first the rows that match the catalogue (the code IG shows), then the
+    primary listing. A row without ISIN is kept."""
+    items = latest_items(conn, instrument_type)
+    d = df.assign(_ig=_matches(items, df) if len(df) else [], _held=df["isin"].isin(known_isins(conn)) if "isin" in df else False)
+    d = d[d["_ig"] | d["_held"]]
+    d = d.sort_values(["_ig", "is_primary"] if "is_primary" in d else ["_ig"], ascending=False, kind="stable")
+    has_isin = d["isin"].notna() if "isin" in d else pd.Series(False, index=d.index)
+    return pd.concat([d[has_isin].drop_duplicates("isin"), d[~has_isin]]).drop(columns=["_ig", "_held"]).reset_index(drop=True)
 
 
 def presence(conn: sqlite3.Connection, code: str, description: str | None, types: tuple[str, ...] = ("STOCK", "ETF")) -> dict:

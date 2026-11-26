@@ -107,3 +107,20 @@ def test_a_stock_without_a_description_is_not_in_ig_and_does_not_break_the_marki
     ig_catalog.store(conn, "STOCK", [item(1, "NVIDIA Corp", "NVDA")], "2026-11-25T10:00:00+00:00", 200)
     df = pd.DataFrame([tv("NVDA", "NVIDIA Corporation"), tv("NVDA", None)])  # a description missing from a capture is NaN
     assert list(ig_catalog.mark(conn, df)["in_ig"]) == [True, False]
+
+
+def test_keep_what_ig_offers_plus_the_isins_held_one_row_per_isin(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    ig_catalog.store(conn, "ETF", [item(1, "Vanguard FTSE All-World High Dividend Yield UCITS ETF USD", "VHYL"), item(2, "Amundi Prime All Country World UCITS ETF", "WEBN")],
+                     "2026-11-27T10:00:00+00:00", 200)
+    conn.execute("INSERT INTO instrument (instrument_id, name, ticker_code, isin) VALUES ('i1', 'Alphabet Inc', 'GOOGL', 'US02079K1079')")
+    conn.commit()
+    row = lambda ticker, name, desc, isin, primary: {"ticker": ticker, "name": name, "description": desc, "isin": isin, "is_primary": primary}  # noqa: E731
+    df = pd.DataFrame([row("EURONEXT:VHYL", "VHYL", "Vanguard FTSE All-World High Dividend Yield UCITS ETF USD", "IE00B8GKDB10", False),
+                       row("LSE:VHYL", "VHYL", "Vanguard FTSE All-World High Dividend Yield UCITS ETF USD", "IE00B8GKDB10", False),  # same ISIN: one row
+                       row("XETR:WEBN", "WEBN", "Amundi Prime All Country World UCITS ETF Accum- USD", "IE0003XJA0J9", False),
+                       row("XETR:WEBQ", "WEBQ", "Amundi Prime All Country World UCITS ETF Accum- USD", "IE0003XJA0J9", True),  # primary, but not IG's code: the code of IG wins
+                       row("XETR:ZZZ", "ZZZ", "Not at IG", "IE0000000001", True),  # not in the catalogue, not held: dropped
+                       row("NASDAQ:GOOG", "GOOG", "Alphabet Inc.", "US02079K1079", False)])  # a held ISIN under a code IG does not show: kept
+    kept = ig_catalog.keep(conn, df, "ETF")
+    assert sorted(kept["ticker"]) == ["EURONEXT:VHYL", "NASDAQ:GOOG", "XETR:WEBN"]

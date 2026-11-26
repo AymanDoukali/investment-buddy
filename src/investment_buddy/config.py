@@ -246,8 +246,6 @@ class Web(BaseModel):
 
 class Capture(BaseModel):
     typespec: str
-    primary_listing_only: bool
-    market_cap_min: float
     row_limit: int
     fields: list[str]
 
@@ -336,6 +334,7 @@ class Follow(BaseModel):
 
 class Screening(BaseModel):
     source: str
+    max_names_per_request: int = Field(ge=1)  # codes per `name IN [...]` of the scanner (413 beyond ~90,000 codes)
     capture: Capture
     follow: Follow
     etf: Etf

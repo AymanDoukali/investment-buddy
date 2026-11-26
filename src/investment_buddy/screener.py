@@ -1,4 +1,5 @@
-"""Capture of the screening universe: one request to TradingView's scanner (unofficial endpoint, tradingview-screener).
+"""Capture of the screening universe from TradingView's scanner (unofficial endpoint, tradingview-screener): what IG's catalogue offers,
+asked for by code in chunks, plus the ISINs held or watched (decision of 2026-11-27).
 
 Run it from the Screening page (button) or with `python -m investment_buddy.screener`. It contacts TradingView only;
 IG is never touched. The values are stored exactly as received, dated by our own capture instant."""
@@ -17,35 +18,46 @@ from investment_buddy import config, db, ig_catalog, screening
 _cfg = config.get().screening
 
 
-def _query(cap: config.Capture) -> Query:
-    conditions = [Column("market_cap_basic") >= cap.market_cap_min, Column("typespecs").has([cap.typespec])]
-    if cap.primary_listing_only:
-        conditions.append(Column("is_primary") == True)  # noqa: E712 (the library builds a filter from the operator)
-    # set_markets() with no argument: the global address, one request for the whole world, amounts in US dollars
-    return Query().select(*cap.fields).set_markets().where(*conditions).limit(cap.row_limit)
+def _query(fields: list[str], row_limit: int, condition, *more, where2=None) -> Query:
+    """set_markets() with no argument: the global address, one unit (US dollars) for every country. `where()` replaces the library's default
+    `is_primary` filter: the secondary listings are asked for."""
+    query = Query().select(*fields).set_markets().where(condition, *more)
+    return (query.where2(where2) if where2 is not None else query).limit(row_limit)
+
+
+def _fetch(conn: sqlite3.Connection, instrument_type: str, fields: list[str], row_limit: int, *more, where2=None) -> pd.DataFrame:
+    """Every listing TradingView has for the codes of IG's catalogue (chunks of `max_names_per_request`) and for the ISINs held or watched,
+    then only what IG offers, one row per ISIN. `where()` replaces the library's default `is_primary` filter: the secondary listings are asked for.
+    A truncated answer is refused: a partial universe would bias every rank."""
+    names = ig_catalog.codes(conn, instrument_type)
+    if not names:
+        raise ValueError(f"no IG catalogue of {instrument_type} captured yet: capture it first (Sync page)")
+    size, isins = _cfg.max_names_per_request, ig_catalog.known_isins(conn)
+    asked = [Column("name").isin(names[i:i + size]) for i in range(0, len(names), size)] + ([Column("isin").isin(isins)] if isins else [])
+    frames = []
+    for condition in asked:
+        total, df = _query(fields, row_limit, condition, *more, where2=where2).get_scanner_data()
+        if total > len(df):
+            raise ValueError(f"TradingView reports {total} {instrument_type} rows but sent {len(df)}: raise the row_limit of the capture")
+        frames.append(df)
+    return ig_catalog.keep(conn, pd.concat(frames).drop_duplicates("ticker"), instrument_type)
 
 
 def capture(conn: sqlite3.Connection) -> dict:
-    """Fetch the universe and store it as one run. A truncated answer is refused: a partial universe would bias every rank."""
+    """Fetch the stocks of IG's catalogue and store them as one run."""
     cap = _cfg.capture
     at = datetime.now(timezone.utc).isoformat()
-    total, df = _query(cap).get_scanner_data()
-    if total > len(df):
-        raise ValueError(f"TradingView reports {total} stocks but sent {len(df)}: raise screening.capture.row_limit")
-    query = {"scope": "world, global address", "typespec": cap.typespec, "primary_listing_only": cap.primary_listing_only,
-             "market_cap_min": cap.market_cap_min, "fields": cap.fields}
+    df = _fetch(conn, "STOCK", cap.fields, cap.row_limit, Column("typespecs").has([cap.typespec]))
+    query = {"scope": "IG catalogue and held ISINs, global address", "typespec": cap.typespec, "fields": cap.fields}
     return store(conn, df, query, at)
 
 
 def capture_etf(conn: sqlite3.Connection) -> dict:
-    """The ETFs of the world in one request (every listing of every fund), stored whole as a run of the `etf` universe."""
+    """The ETFs of IG's catalogue (every listing asked for, one row per ISIN kept), stored as a run of the `etf` universe."""
     cap = _cfg.etf.capture
     at = datetime.now(timezone.utc).isoformat()
-    total, df = (Query().select(*cap.fields).set_markets().where2(And(Column("type") == cap.type, Column("typespecs").has([cap.typespec])))
-                 .limit(cap.row_limit).get_scanner_data())
-    if total > len(df):
-        raise ValueError(f"TradingView reports {total} ETFs but sent {len(df)}: raise screening.etf.capture.row_limit")
-    return store(conn, df, {"scope": "world, global address", "type": cap.type, "typespec": cap.typespec, "fields": cap.fields}, at, "etf")
+    df = _fetch(conn, "ETF", cap.fields, cap.row_limit, where2=And(Column("type") == cap.type, Column("typespecs").has([cap.typespec])))
+    return store(conn, df, {"scope": "IG catalogue and held ISINs, global address", "type": cap.type, "typespec": cap.typespec, "fields": cap.fields}, at, "etf")
 
 
 def store(conn: sqlite3.Connection, df: pd.DataFrame, query: dict, at: str, universe: str = "stock") -> dict:

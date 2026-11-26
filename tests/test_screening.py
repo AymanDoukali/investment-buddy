@@ -130,5 +130,7 @@ def test_countries_filter_and_percentiles_inside_the_sector_of_the_same_country(
 
 def test_the_capture_asks_the_global_address_for_the_whole_world():
     from investment_buddy import screener
-    q = screener._query(config.get().screening.capture)
+    from tradingview_screener import Column
+    q = screener._query(["name"], 10, Column("name").isin(["AAA"]))
     assert q.url.endswith("/global/scan") and q.query["markets"] == []
+    assert not any(f["left"] == "is_primary" for f in q.query["filter"])  # the library's default filter on primary listings is gone

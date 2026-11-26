@@ -5,12 +5,12 @@
 # [js]      texts of the chart scripts (window.tr).
 
 [pages]
-The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request.
-	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés et notés sur les frais et la taille. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, avec une seule requête.
+The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, in a few requests.
+	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés et notés sur les frais et la taille. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, en quelques requêtes.
 Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.
 	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} cotations · {{ run.source }} {{ run.library_version }}.
-No ETF capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.
-	Aucune capture d'ETFs pour l'instant. Le bouton envoie une requête à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
+No ETF capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.
+	Aucune capture d'ETFs pour l'instant. Le bouton envoie quelques requêtes à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
 IG's ETF list is missing: capture the IG catalogue on the Sync page first, it is the list this page starts from.
 	La liste d'ETFs d'IG manque : capture d'abord le catalogue IG sur la page Sync, c'est la liste dont cette page part.
 A capture holds every listing of every ETF of the world (a fund is often listed on several exchanges). Amounts are in US dollars. The filters below are applied when the page is read: changing them in config.yaml needs no new capture.
@@ -649,8 +649,8 @@ Added
 	Ajouté
 no figures
 	pas de chiffres
-Not in the latest capture: below its market cap floor, not a primary listing, or captured before it was listed
-	Absent de la dernière capture : sous le plancher de capitalisation, pas une cotation principale, ou capturé avant sa cotation
+Not in the latest capture: not in IG's catalogue, or captured before it was listed
+	Absent de la dernière capture : pas dans le catalogue d'IG, ou capturé avant sa cotation
 Remove
 	Retirer
 Remove {{ it.isin }} from the watchlist
@@ -703,10 +703,10 @@ Capture
 	Capture
 Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.
 	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} actions · {{ run.source }} {{ run.library_version }}.
-No capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.
-	Aucune capture pour l'instant. Le bouton envoie une requête à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
-A capture holds the whole world in one request: ordinary shares, primary listings, market cap of at least {{ "{:,.0f}".format(capture.market_cap_min) }} US dollars (every amount of the capture is in dollars, prices are in the quote currency). That floor is in config.yaml, not in the profile; the countries are chosen by the profile.
-	Une capture contient le monde entier en une requête : actions ordinaires, cotations principales, capitalisation d'au moins {{ "{:,.0f}".format(capture.market_cap_min) }} dollars US (tous les montants de la capture sont en dollars, les prix sont dans la devise de cotation). Ce plancher est dans config.yaml, pas dans le profil ; les pays sont choisis par le profil.
+No capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.
+	Aucune capture pour l'instant. Le bouton envoie quelques requêtes à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
+A capture holds what IG offers (its catalogue, plus the ISINs you hold or watch): ordinary shares, every listing, whatever the market cap (every amount of the capture is in dollars, prices are in the quote currency). The countries are chosen by the profile.
+	Une capture contient ce que propose IG (son catalogue, plus les ISIN que vous détenez ou suivez) : actions ordinaires, toutes les cotations, quelle que soit la capitalisation (tous les montants de la capture sont en dollars, les prix sont dans la devise de cotation). Les pays sont choisis par le profil.
 Profile: {{ name }}
 	Profil : {{ name }}
 edited, not saved
@@ -759,8 +759,6 @@ Sectors left out (comma-separated)
 	Secteurs exclus (séparés par des virgules)
 Exchanges left out (comma-separated)
 	Places exclues (séparées par des virgules)
-The capture only holds stocks of at least {{ "{:,.0f}".format(capture.market_cap_min) }}: a lower minimum changes nothing.
-	La capture ne contient que des actions d'au moins {{ "{:,.0f}".format(capture.market_cap_min) }} : un minimum plus bas ne change rien.
 Safety gates
 	Filtres de sécurité
 On

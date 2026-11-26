@@ -2,7 +2,7 @@
 {% block title %}ETFs · {% endblock %}
 {% block content %}
 <h1>ETFs</h1>
-<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, with one request.</p>
+<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, in a few requests.</p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 
 <div class="card">
@@ -13,7 +13,7 @@
   {% if run %}
     <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.</p>
   {% else %}
-    <p class="empty">No ETF capture yet. The button sends one request to TradingView (nothing is sent to IG) and stores the answer.</p>
+    <p class="empty">No ETF capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.</p>
   {% endif %}
   {% if not catalogue %}<p class="error">IG's ETF list is missing: capture the IG catalogue on the Sync page first, it is the list this page starts from.</p>{% endif %}
   <p class="note">A capture holds every listing of every ETF of the world (a fund is often listed on several exchanges). Amounts are in US dollars. The filters below are applied when the page is read: changing them in config.yaml needs no new capture.</p>

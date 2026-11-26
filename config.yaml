@@ -329,18 +329,18 @@ web:
 
 screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scanner through tradingview-screener (unofficial endpoint)
   source: tradingview-screener
-  capture: # one request; what is stored with each run. Not part of a saved profile
-    # The whole world in ONE request on TradingView's global address (docs/decisions.md, 2026-11-25): amounts are in US dollars there,
-    # one unit for every country. A market-specific address is never used (its unit is not established). A profile picks the countries.
+  max_names_per_request: 5000 # codes of IG's catalogue per scanner request (`name IN [...]`). Measured 2026-11-27: 88,750 codes pass, 90,000 fail with HTTP 413 (the body is too large), so this is about 17 times below the limit
+  capture: # what is stored with each run: only what IG offers (the codes of its latest catalogue, plus the ISINs held or watched), one row per ISIN. Not part of a saved profile
+    # TradingView's global address (docs/decisions.md, 2026-11-25): amounts are in US dollars there, one unit for every country. A market-specific address is never used (its unit is not established).
+    # Every listing is asked for, primary or not, whatever the market cap (decision of 2026-11-27): a position of the owner may be a secondary listing or a small cap.
     typespec: common # ordinary shares only
-    primary_listing_only: true # drops the secondary listings of the same company
-    market_cap_min: 300000000 # US dollars; capture floor: a profile can ask for more, never for less than what was captured
-    row_limit: 60000 # a capture that is truncated (more rows reported than received) is refused; the whole world has 47362 stocks with a market cap (a page of that size came in 4.4 s)
+    row_limit: 60000 # per request; a request that is truncated (more rows reported than received) is refused
     fields:
       [
         name,
         description,
         exchange,
+        is_primary,
         currency,
         country,
         sector,
@@ -399,16 +399,17 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
         SMA200,
       ]
   etf: # increment A1 (docs/decisions.md, 2026-11-25): IG's ETF catalogue joined with TradingView's ETFs, then hard filters
-    capture: # one request for every ETF listing of the world (16,939 rows observed on 2026-11-25); stored whole, the filters below are applied on read
+    capture: # the ETFs of IG's catalogue (codes asked in chunks of `max_names_per_request`, plus the ISINs held or watched), every listing, then one row per ISIN; stored whole, the filters below are applied on read
       type: fund
       typespec: etf
-      row_limit: 40000 # a truncated answer is refused
+      row_limit: 40000 # per request; a truncated answer is refused
       fields:
         [
           name,
           description,
           isin,
           exchange,
+          is_primary,
           currency,
           fundamental_currency_code,
           aum,
