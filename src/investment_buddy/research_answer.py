@@ -328,7 +328,8 @@ def review_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: da
                 reasons.append("the expected return is not positive")
             if x["p_beat_benchmark"] < g.min_p_beat_benchmark:
                 reasons.append("the probability of beating the benchmark is below the minimum")
-            if pos and pos["weight"] >= float(sz.max_stock_weight_pct):
+            cap = portfolio.stock_cap(h["rows"], pos) if pos else None  # an ETF has none; one stock at a time may go above the usual cap
+            if cap is not None and pos["weight"] >= cap:
                 reasons.append("the maximum weight of a stock is reached")
             if pos and pos["sector"] and h["sectors"][pos["sector"]] >= float(sz.max_sector_weight_pct):
                 reasons.append("the maximum weight of the sector is reached")
@@ -341,7 +342,7 @@ def review_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: da
         rows.append({"ref": x["ref"], "name": names.get(x["ref"], x["ref"]), "weight": pos["weight"] if pos else None, "sector": pos["sector"] if pos else None,
                      "isin": pos["isin"] if pos else None, "action": x["action"], "python_action": action, "reasons": reasons, "conviction": x["conviction"],
                      "thesis_status": x["thesis_status"], "expected_return": x["expected_return_pct"], "p_beat": x["p_beat_benchmark"],
-                     "needs_deep_dive": x["needs_deep_dive"], "why": x["why"], "priority": x["ref"] in prio, "order": order})
+                     "needs_deep_dive": x["needs_deep_dive"] or x["action"] != "HOLD", "why": x["why"], "priority": x["ref"] in prio, "order": order})
     order_of = {r["ref"]: r["order"] for r in rows}
     cash = h["cash"] if h else None
     flags = []

@@ -17,7 +17,7 @@
     <div class="stat"><div class="label">ETFs</div><div class="value">{{ num(r.etf_pct, "%.0f") }} %</div><div class="sub">not looked through</div></div>
     <div class="stat"><div class="label">Sector known for</div><div class="value">{{ num(r.known_sector_pct, "%.0f") }} %</div><div class="sub">of the account</div></div>
   </div>
-  {% for p in r.over_stock %}<p class="error" role="status"><strong>{{ p.name }}</strong> weighs <strong>{{ num(p.weight, "%.1f") }}</strong> % of the account (maximum <strong>{{ num(r.stock_max, "%.0f") }}</strong> %). Nothing is sold for it.</p>{% endfor %}
+  {% for p in r.over_stock %}<p class="error" role="status"><strong>{{ p.name }}</strong> weighs <strong>{{ num(p.weight, "%.1f") }}</strong> % of the account (maximum <strong>{{ num(p.cap, "%.0f") }}</strong> %). Nothing is sold for it.</p>{% endfor %}
   <div class="table-wrap"><table>
     <thead><tr><th>Group</th><th>Weight %</th><th></th></tr></thead>
     <tbody>{% for g, w in r.groups %}<tr><td class="name">{{ _(g) }}</td><td>{{ num(w, "%.1f") }}</td><td>{% if w > r.sector_max and g in r.sector_names %}<span class="tag bad">over the cap of a sector</span>{% endif %}</td></tr>{% endfor %}</tbody>

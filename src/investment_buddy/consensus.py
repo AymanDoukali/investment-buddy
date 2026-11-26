@@ -77,7 +77,7 @@ def aggregate_review(voters: list[dict]) -> dict:
         rows.append({"ref": ref, "name": per[0]["name"], "weight": per[0]["weight"], "action": ACTIONS[True][score], "score": score,
                      "conviction": min((x["conviction"] for x in per), key=CONVICTIONS.index), "expected_return": _spread(returns),
                      "p_beat": _spread([x["p_beat"] for x in per]), "thesis_status": min(known, key=THESIS_RANK.get) if known else "unknown",
-                     "needs_deep_dive": any(x["needs_deep_dive"] for x in per), "votes": [(m, x["python_action"]) for m, x in zip(names, per)],
+                     "needs_deep_dive": any(x["needs_deep_dive"] or x["action"] != "HOLD" for x in per), "votes": [(m, x["python_action"]) for m, x in zip(names, per)],
                      "disagreement": min(scores) < 0 < max(scores) or max(returns) > 0 > min(returns), "sector": per[0]["sector"], "isin": per[0]["isin"]})
     listed: dict[str, list[tuple[str, str]]] = {}  # ref -> (model, action) of every priority naming it
     for v in voters:

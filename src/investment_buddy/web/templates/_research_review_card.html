@@ -22,7 +22,7 @@
     <td>{{ r.python_action }}{% if r.reasons %}<br><small>{% for x in r.reasons %}{{ _(x) }}{% if not loop.last %}; {% endif %}{% endfor %}</small>{% endif %}</td>
     <td>{{ _(r.conviction) }}</td><td>{{ _(r.thesis_status) }}</td><td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td>
     <td>{% if r.order %}{{ order_cell(r.order, c.currency) }}{% elif r.action != "HOLD" %}<small>no order before a deep dive</small>{% else %}—{% endif %}</td>
-    <td>{% if r.needs_deep_dive %}<a href="/research?ticker={{ r.ref }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
+    <td>{% if r.needs_deep_dive %}<a href="/research?ticker={{ r.ref }}">Deep dive</a>{% if r.action != "HOLD" %}<br><small>{{ _("an action other than HOLD is confirmed by a deep dive") }}</small>{% endif %}{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 
 <h3>Other positions</h3>

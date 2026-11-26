@@ -161,7 +161,6 @@ schedule: # the scheduled run (python -m investment_buddy.schedule install)
     # (a wrong password repeated 3 times may lock the account: off by default)
   alert_after_hours: 48 # banner on every page when the last snapshot is older
 
-
 watchlist: # what the sync does on IG for the instruments of the watchlist (low frequency: the owner's account must not be at risk)
   max_searches_per_run: 5 # ISIN searches per run (one per instrument not found yet)
   max_candidates_per_search: 3 # results whose page is opened to compare their ISIN
@@ -175,7 +174,26 @@ catalog: # IG's list of instruments (instruments/search), captured by the button
   pause_seconds: 3 # between two requests
   max_pages: 60 # stop: 4,306 stocks are 22 pages of 200
   reminder_days: 30 # the Sync page suggests a new capture after this many days (the list rarely changes)
-  name_noise_words: [inc, incorporated, corp, corporation, co, company, ltd, limited, plc, sa, se, nv, ag, spa, ab, asa, oyj, the] # dropped before comparing names
+  name_noise_words: [
+      inc,
+      incorporated,
+      corp,
+      corporation,
+      co,
+      company,
+      ltd,
+      limited,
+      plc,
+      sa,
+      se,
+      nv,
+      ag,
+      spa,
+      ab,
+      asa,
+      oyj,
+      the,
+    ] # dropped before comparing names
 
 research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt for an LLM used through its web interface (copied by the owner, nothing is sent from here)
   language: fr # the language of the free texts of the answers (fr or en); the keys stay in English
@@ -189,15 +207,16 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     rsi_period: 14 # Wilder's smoothing
     volatility_days: 21 # standard deviation of the daily log returns of the last N bars, annualised
     trading_days_per_year: 252
-    changes_days: {1w: 7, 1m: 30, 3m: 91, 6m: 182, 1y: 365} # calendar days back; the reference close is the last bar on or before that date
+    changes_days: { 1w: 7, 1m: 30, 3m: 91, 6m: 182, 1y: 365 } # calendar days back; the reference close is the last bar on or before that date
     ref_tolerance_days: 10 # a reference bar further than this from its date (a thin venue) gives no change rather than a wrong one
     year_days: 365 # window of the 52-week high and low
     year_slack_days: 7 # the history must reach back to this many days after the window starts, else the 52-week figures are missing
     stale_days: 5 # a last bar older than this before the TradingView capture date is flagged in the pack
   sizing: # the order Python suggests from the conviction of an answer, in euros (docs/decisions.md, 2026-11-26)
-    target_weight_pct: {low: "2", medium: "3.5", high: "5"} # share of the account a position aims at, by conviction
-    max_stock_weight_pct: "10" # owner's choice (2026-11-26); only stops new buying, nothing is sold for it
-    max_sector_weight_pct: "25" # same: TradingView's sector of the stocks held; an ETF or an unknown sector counts for none
+    target_weight_pct: { low: "2", medium: "3.5", high: "5" } # share of the account a position aims at, by conviction
+    max_stock_weight_pct: "10" # owner's choice (2026-11-26): the cap of a stock; only stops new buying, nothing is sold for it. An ETF has none
+    top_stock_weight_pct: "12" # owner's choice (2026-11-26): one stock at a time, never named, may go up to this (a real opportunity); two stocks above the cap above are not allowed
+    max_sector_weight_pct: "30" # same: TradingView's sector of the stocks held; an ETF or an unknown sector counts for none
     min_order_eur: "10" # owner's choice: a smaller order is not proposed
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
   portfolio_review: # prompt P3: the whole account, one answer (docs/decisions.md, 2026-11-26)
@@ -208,27 +227,98 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     earnings_within_days: 21 # results due within this many days of the snapshot are flagged
     max_snapshot_age_days: 3 # an older snapshot is flagged in the pack: the weights may have moved
     screen_candidates: 5 # best ranked stocks of the latest screen (default profile) offered for the cash, besides the watchlist
-    fields: [market_cap_basic, operating_margin_ttm, return_on_invested_capital_fq, total_revenue_yoy_growth_ttm, price_earnings_ttm,
-             enterprise_value_to_ebit_ttm, beta_1_year, earnings_release_next_date] # TradingView's fields shown for a stock to judge
+    fields: [
+        market_cap_basic,
+        operating_margin_ttm,
+        return_on_invested_capital_fq,
+        total_revenue_yoy_growth_ttm,
+        price_earnings_ttm,
+        enterprise_value_to_ebit_ttm,
+        beta_1_year,
+        earnings_release_next_date,
+      ] # TradingView's fields shown for a stock to judge
     etf_fields: [expense_ratio, aum, asset_class] # and for an ETF found in the latest ETF capture
-    flag_weights: {over_stock_cap: 3, over_sector_cap: 2, kill_met: 3, review_overdue: 2, earnings_soon: 2, stale_analysis: 1, never_analysed: 1}
+    flag_weights:
+      {
+        over_stock_cap: 3,
+        over_sector_cap: 2,
+        kill_met: 3,
+        review_overdue: 2,
+        earnings_soon: 2,
+        stale_analysis: 1,
+        never_analysed: 1,
+      }
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)
     sections: # the fields of the capture shown in the pack, in this order (a missing value is listed in the pack)
-      Identity: [description, isin, exchange, currency, country, sector, industry, market_cap_basic, fundamental_currency_code]
+      Identity:
+        [
+          description,
+          isin,
+          exchange,
+          currency,
+          country,
+          sector,
+          industry,
+          market_cap_basic,
+          fundamental_currency_code,
+        ]
       Risk (TradingView): [beta_1_year]
-      Profitability: [gross_margin_ttm, operating_margin_ttm, net_margin_ttm, free_cash_flow_margin_ttm, return_on_invested_capital_fq,
-                      return_on_equity_fq, return_on_assets_fq]
-      Growth: [total_revenue_yoy_growth_ttm, gross_profit_yoy_growth_ttm, earnings_per_share_diluted_yoy_growth_ttm, total_revenue_cagr_5y,
-               total_assets_yoy_growth_fq]
-      Size of the accounts: [total_revenue_ttm, gross_profit_ttm, net_income_ttm, cash_f_operating_activities_ttm, free_cash_flow_ttm, total_assets_fq]
-      Balance sheet and quality: [debt_to_equity_fq, current_ratio_fq, altman_z_score_ttm, piotroski_f_score_ttm]
-      Valuation: [price_earnings_ttm, price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm]
+      Profitability:
+        [
+          gross_margin_ttm,
+          operating_margin_ttm,
+          net_margin_ttm,
+          free_cash_flow_margin_ttm,
+          return_on_invested_capital_fq,
+          return_on_equity_fq,
+          return_on_assets_fq,
+        ]
+      Growth:
+        [
+          total_revenue_yoy_growth_ttm,
+          gross_profit_yoy_growth_ttm,
+          earnings_per_share_diluted_yoy_growth_ttm,
+          total_revenue_cagr_5y,
+          total_assets_yoy_growth_fq,
+        ]
+      Size of the accounts:
+        [
+          total_revenue_ttm,
+          gross_profit_ttm,
+          net_income_ttm,
+          cash_f_operating_activities_ttm,
+          free_cash_flow_ttm,
+          total_assets_fq,
+        ]
+      Balance sheet and quality:
+        [
+          debt_to_equity_fq,
+          current_ratio_fq,
+          altman_z_score_ttm,
+          piotroski_f_score_ttm,
+        ]
+      Valuation:
+        [
+          price_earnings_ttm,
+          price_earnings_growth_ttm,
+          enterprise_value_to_ebit_ttm,
+          price_free_cash_flow_ttm,
+        ]
       Shareholder returns: [dividends_yield_current, buyback_yield]
       Results dates: [earnings_release_date, earnings_release_next_date]
-    peer_fields: [description, market_cap_basic, operating_margin_ttm, return_on_invested_capital_fq, total_revenue_yoy_growth_ttm,
-                  enterprise_value_to_ebit_ttm, price_earnings_ttm, Perf.Y]
+    peer_fields:
+      [
+        description,
+        market_cap_basic,
+        operating_margin_ttm,
+        return_on_invested_capital_fq,
+        total_revenue_yoy_growth_ttm,
+        enterprise_value_to_ebit_ttm,
+        price_earnings_ttm,
+        Perf.Y,
+      ]
 
 web:
   poll_seconds: 2 # refresh of the exploration and sync panels
@@ -247,24 +337,97 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
     market_cap_min: 300000000 # US dollars; capture floor: a profile can ask for more, never for less than what was captured
     row_limit: 60000 # a capture that is truncated (more rows reported than received) is refused; the whole world has 47362 stocks with a market cap (a page of that size came in 4.4 s)
     fields:
-      [name, description, exchange, currency, country, sector, industry, isin, type, close, volume,
-       average_volume_30d_calc, market_cap_basic, change, Perf.W, Perf.YTD, Perf.5Y, fundamental_currency_code, earnings_release_date,
-       earnings_release_next_date, gross_profit_ttm, total_assets_fq, total_revenue_ttm, operating_margin_ttm,
-       free_cash_flow_margin_ttm, return_on_invested_capital_fq, return_on_assets_fq, return_on_equity_fq,
-       gross_margin_ttm, net_margin_ttm, net_income_ttm, cash_f_operating_activities_ttm, free_cash_flow_ttm,
-       total_revenue_yoy_growth_ttm, gross_profit_yoy_growth_ttm, earnings_per_share_diluted_yoy_growth_ttm,
-       total_revenue_cagr_5y, total_assets_yoy_growth_fq, debt_to_equity_fq, current_ratio_fq,
-       altman_z_score_ttm, piotroski_f_score_ttm, beta_1_year, Volatility.M, price_earnings_ttm,
-       price_earnings_growth_ttm, enterprise_value_to_ebit_ttm, price_free_cash_flow_ttm,
-       dividends_yield_current, buyback_yield, Perf.1M, Perf.3M, Perf.6M, Perf.Y, price_52_week_high,
-       price_52_week_low, RSI, SMA50, SMA200]
+      [
+        name,
+        description,
+        exchange,
+        currency,
+        country,
+        sector,
+        industry,
+        isin,
+        type,
+        close,
+        volume,
+        average_volume_30d_calc,
+        market_cap_basic,
+        change,
+        Perf.W,
+        Perf.YTD,
+        Perf.5Y,
+        fundamental_currency_code,
+        earnings_release_date,
+        earnings_release_next_date,
+        gross_profit_ttm,
+        total_assets_fq,
+        total_revenue_ttm,
+        operating_margin_ttm,
+        free_cash_flow_margin_ttm,
+        return_on_invested_capital_fq,
+        return_on_assets_fq,
+        return_on_equity_fq,
+        gross_margin_ttm,
+        net_margin_ttm,
+        net_income_ttm,
+        cash_f_operating_activities_ttm,
+        free_cash_flow_ttm,
+        total_revenue_yoy_growth_ttm,
+        gross_profit_yoy_growth_ttm,
+        earnings_per_share_diluted_yoy_growth_ttm,
+        total_revenue_cagr_5y,
+        total_assets_yoy_growth_fq,
+        debt_to_equity_fq,
+        current_ratio_fq,
+        altman_z_score_ttm,
+        piotroski_f_score_ttm,
+        beta_1_year,
+        Volatility.M,
+        price_earnings_ttm,
+        price_earnings_growth_ttm,
+        enterprise_value_to_ebit_ttm,
+        price_free_cash_flow_ttm,
+        dividends_yield_current,
+        buyback_yield,
+        Perf.1M,
+        Perf.3M,
+        Perf.6M,
+        Perf.Y,
+        price_52_week_high,
+        price_52_week_low,
+        RSI,
+        SMA50,
+        SMA200,
+      ]
   etf: # increment A1 (docs/decisions.md, 2026-11-25): IG's ETF catalogue joined with TradingView's ETFs, then hard filters
     capture: # one request for every ETF listing of the world (16,939 rows observed on 2026-11-25); stored whole, the filters below are applied on read
       type: fund
       typespec: etf
       row_limit: 40000 # a truncated answer is refused
-      fields: [name, description, isin, exchange, currency, fundamental_currency_code, aum, expense_ratio, asset_class, close, average_volume_30d_calc,
-               nav_discount_premium, Perf.W, Perf.1M, Perf.3M, Perf.6M, Perf.YTD, Perf.Y, Perf.3Y, Perf.5Y, Volatility.M, beta_1_year]
+      fields:
+        [
+          name,
+          description,
+          isin,
+          exchange,
+          currency,
+          fundamental_currency_code,
+          aum,
+          expense_ratio,
+          asset_class,
+          close,
+          average_volume_30d_calc,
+          nav_discount_premium,
+          Perf.W,
+          Perf.1M,
+          Perf.3M,
+          Perf.6M,
+          Perf.YTD,
+          Perf.Y,
+          Perf.3Y,
+          Perf.5Y,
+          Volatility.M,
+          beta_1_year,
+        ]
     filters:
       aum_min: 100000000 # US dollars
       fee_max: 0.50 # percent a year
@@ -274,8 +437,29 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       aum_weight: 0.5
   regions: # shortcuts of the profile form: a region fills the list of countries (names as TradingView writes the domicile; one that is not in the capture is reported)
     North America: [United States, Canada]
-    Europe: [United Kingdom, Germany, France, Italy, Spain, Netherlands, Switzerland, Sweden, Norway, Denmark, Finland, Belgium, Austria, Ireland, Portugal, Poland, Greece, Luxembourg]
-    Asia-Pacific: [Japan, Australia, New Zealand, Hong Kong, Singapore, South Korea, Taiwan]
+    Europe:
+      [
+        United Kingdom,
+        Germany,
+        France,
+        Italy,
+        Spain,
+        Netherlands,
+        Switzerland,
+        Sweden,
+        Norway,
+        Denmark,
+        Finland,
+        Belgium,
+        Austria,
+        Ireland,
+        Portugal,
+        Poland,
+        Greece,
+        Luxembourg,
+      ]
+    Asia-Pacific:
+      [Japan, Australia, New Zealand, Hong Kong, Singapore, South Korea, Taiwan]
   follow: # the screens followed every day (chosen in the UI): what enters and leaves them, how their best stocks did afterwards
     top_n: 20 # owner's choice (2026-11-25)
   profile: # the default quality/growth profile; the UI can edit these values and save the result under a name
@@ -287,39 +471,96 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
     excluded_sectors: [Finance] # first capture (2026-11-25): 258 of 977 ranked stocks were financials, for which ROIC, margins and debt/equity do not mean the same thing (EV/EBIT is undefined); the usual practice of the factor literature is to leave them out
     excluded_exchanges: [OTC] # over-the-counter listings are flagged primary by TradingView; thin reporting and liquidity (assistant's choice, editable)
     gates: # absolute safety gates; on_missing: reject (a missing value rejects) or ignore (the gate is skipped)
-      - {field: operating_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
-      - {field: free_cash_flow_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
-      - {field: return_on_invested_capital_fq, op: ">", value: 0, on_missing: reject, enabled: true}
-      - {field: altman_z_score_ttm, op: ">", value: 1.8, on_missing: ignore, enabled: true} # Altman's classical distress limit (general knowledge, not from the 2026-11-25 searches); not computed for every sector
+      - {
+          field: operating_margin_ttm,
+          op: ">",
+          value: 0,
+          on_missing: reject,
+          enabled: true,
+        }
+      - {
+          field: free_cash_flow_margin_ttm,
+          op: ">",
+          value: 0,
+          on_missing: reject,
+          enabled: true,
+        }
+      - {
+          field: return_on_invested_capital_fq,
+          op: ">",
+          value: 0,
+          on_missing: reject,
+          enabled: true,
+        }
+      - {
+          field: altman_z_score_ttm,
+          op: ">",
+          value: 1.8,
+          on_missing: ignore,
+          enabled: true,
+        } # Altman's classical distress limit (general knowledge, not from the 2026-11-25 searches); not computed for every sector
     components: # each metric is ranked as a percentile inside the sector, a component is the mean of its metrics, weights are equal
       profitability:
         weight: 1
         metrics: # gross_profit_to_assets = gross_profit_ttm / total_assets_fq (Novy-Marx 2013)
-          - {field: gross_profit_to_assets, higher_is_better: true, enabled: true}
-          - {field: return_on_invested_capital_fq, higher_is_better: true, enabled: true}
-          - {field: operating_margin_ttm, higher_is_better: true, enabled: true}
+          - {
+              field: gross_profit_to_assets,
+              higher_is_better: true,
+              enabled: true,
+            }
+          - {
+              field: return_on_invested_capital_fq,
+              higher_is_better: true,
+              enabled: true,
+            }
+          - {
+              field: operating_margin_ttm,
+              higher_is_better: true,
+              enabled: true,
+            }
       growth:
         weight: 1
         metrics:
-          - {field: gross_profit_yoy_growth_ttm, higher_is_better: true, enabled: true}
-          - {field: total_revenue_yoy_growth_ttm, higher_is_better: true, enabled: true}
-          - {field: total_revenue_cagr_5y, higher_is_better: true, enabled: true}
+          - {
+              field: gross_profit_yoy_growth_ttm,
+              higher_is_better: true,
+              enabled: true,
+            }
+          - {
+              field: total_revenue_yoy_growth_ttm,
+              higher_is_better: true,
+              enabled: true,
+            }
+          - {
+              field: total_revenue_cagr_5y,
+              higher_is_better: true,
+              enabled: true,
+            }
       safety:
         weight: 1
         metrics:
-          - {field: debt_to_equity_fq, higher_is_better: false, enabled: true}
-          - {field: altman_z_score_ttm, higher_is_better: true, enabled: true}
-          - {field: piotroski_f_score_ttm, higher_is_better: true, enabled: true}
+          - { field: debt_to_equity_fq, higher_is_better: false, enabled: true }
+          - { field: altman_z_score_ttm, higher_is_better: true, enabled: true }
+          - {
+              field: piotroski_f_score_ttm,
+              higher_is_better: true,
+              enabled: true,
+            }
       earnings_quality:
         weight: 1
         metrics: # accruals = (net_income_ttm - cash_f_operating_activities_ttm) / total_assets_fq (Sloan 1996): lower is better
-          - {field: accruals, higher_is_better: false, enabled: true}
+          - { field: accruals, higher_is_better: false, enabled: true }
     valuation: # quality is not bought at any price: reject the most expensive stocks of the sector (percentile of the metric)
       enabled: true
       field: enterprise_value_to_ebit_ttm
       max_percentile: 0.8 # assistant's choice, editable; a missing value is flagged, not rejected
     flags: # warnings shown next to a stock, never a rejection
-      - {field: total_assets_yoy_growth_fq, op: ">", value: 30, label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)"}
+      - {
+          field: total_assets_yoy_growth_fq,
+          op: ">",
+          value: 30,
+          label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)",
+        }
   presets: # other ready-made profiles (docs/decisions.md, 2026-11-25), listed in the UI next to "default" (quality/growth); not editable there, but they can be edited and saved under another name
     value: # cheap and sound: yields (a negative one ranks last), shareholder yield, and quality against value traps (Gray and Carlisle; Piotroski)
       market_cap_min: 1000000000
@@ -330,28 +571,68 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       excluded_sectors: [Finance]
       excluded_exchanges: [OTC]
       gates:
-        - {field: operating_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
-        - {field: altman_z_score_ttm, op: ">", value: 1.8, on_missing: ignore, enabled: true}
-        - {field: piotroski_f_score_ttm, op: ">=", value: 5, on_missing: ignore, enabled: true}
+        - {
+            field: operating_margin_ttm,
+            op: ">",
+            value: 0,
+            on_missing: reject,
+            enabled: true,
+          }
+        - {
+            field: altman_z_score_ttm,
+            op: ">",
+            value: 1.8,
+            on_missing: ignore,
+            enabled: true,
+          }
+        - {
+            field: piotroski_f_score_ttm,
+            op: ">=",
+            value: 5,
+            on_missing: ignore,
+            enabled: true,
+          }
       components:
         valuation: # ebit_yield = 1 / EV/EBIT, fcf_yield = 1 / (price / FCF), earnings_yield = 1 / PE, all in %
           weight: 1
           metrics:
-            - {field: ebit_yield, higher_is_better: true, enabled: true}
-            - {field: fcf_yield, higher_is_better: true, enabled: true}
-            - {field: earnings_yield, higher_is_better: true, enabled: true}
+            - { field: ebit_yield, higher_is_better: true, enabled: true }
+            - { field: fcf_yield, higher_is_better: true, enabled: true }
+            - { field: earnings_yield, higher_is_better: true, enabled: true }
         shareholder_yield: # dividend yield + buyback yield (a missing dividend counts as 0, a missing buyback yield leaves it unknown)
           weight: 1
           metrics:
-            - {field: shareholder_yield, higher_is_better: true, enabled: true}
+            - {
+                field: shareholder_yield,
+                higher_is_better: true,
+                enabled: true,
+              }
         quality:
           weight: 1
           metrics:
-            - {field: piotroski_f_score_ttm, higher_is_better: true, enabled: true}
-            - {field: gross_profit_to_assets, higher_is_better: true, enabled: true}
-      valuation: {enabled: false, field: enterprise_value_to_ebit_ttm, max_percentile: 0.8}
+            - {
+                field: piotroski_f_score_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: gross_profit_to_assets,
+                higher_is_better: true,
+                enabled: true,
+              }
+      valuation:
+        {
+          enabled: false,
+          field: enterprise_value_to_ebit_ttm,
+          max_percentile: 0.8,
+        }
       flags:
-        - {field: total_assets_yoy_growth_fq, op: ">", value: 30, label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)"}
+        - {
+            field: total_assets_yoy_growth_fq,
+            op: ">",
+            value: 30,
+            label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)",
+          }
     momentum: # prices only: no fundamentals needed, so the age of the results is not checked (0)
       market_cap_min: 1000000000
       max_fundamentals_age_days: 0
@@ -365,13 +646,18 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
         momentum: # momentum_12_1 = (1 + 1-year change) / (1 + 1-month change) - 1, in %: a year without the last month (approximation of Jegadeesh and Titman)
           weight: 1
           metrics:
-            - {field: momentum_12_1, higher_is_better: true, enabled: true}
-            - {field: Perf.6M, higher_is_better: true, enabled: true}
+            - { field: momentum_12_1, higher_is_better: true, enabled: true }
+            - { field: Perf.6M, higher_is_better: true, enabled: true }
         high_proximity: # close / 52-week high (George and Hwang 2004)
           weight: 1
           metrics:
-            - {field: high_proximity, higher_is_better: true, enabled: true}
-      valuation: {enabled: false, field: enterprise_value_to_ebit_ttm, max_percentile: 0.8}
+            - { field: high_proximity, higher_is_better: true, enabled: true }
+      valuation:
+        {
+          enabled: false,
+          field: enterprise_value_to_ebit_ttm,
+          max_percentile: 0.8,
+        }
       flags: []
     all-three: # quality, value and momentum at equal weight each (the three families weigh 1; Asness, Moskowitz and Pedersen)
       market_cap_min: 1000000000
@@ -382,53 +668,133 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
       excluded_sectors: [Finance]
       excluded_exchanges: [OTC]
       gates:
-        - {field: operating_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
-        - {field: free_cash_flow_margin_ttm, op: ">", value: 0, on_missing: reject, enabled: true}
-        - {field: return_on_invested_capital_fq, op: ">", value: 0, on_missing: reject, enabled: true}
-        - {field: altman_z_score_ttm, op: ">", value: 1.8, on_missing: ignore, enabled: true}
-        - {field: piotroski_f_score_ttm, op: ">=", value: 5, on_missing: ignore, enabled: true}
+        - {
+            field: operating_margin_ttm,
+            op: ">",
+            value: 0,
+            on_missing: reject,
+            enabled: true,
+          }
+        - {
+            field: free_cash_flow_margin_ttm,
+            op: ">",
+            value: 0,
+            on_missing: reject,
+            enabled: true,
+          }
+        - {
+            field: return_on_invested_capital_fq,
+            op: ">",
+            value: 0,
+            on_missing: reject,
+            enabled: true,
+          }
+        - {
+            field: altman_z_score_ttm,
+            op: ">",
+            value: 1.8,
+            on_missing: ignore,
+            enabled: true,
+          }
+        - {
+            field: piotroski_f_score_ttm,
+            op: ">=",
+            value: 5,
+            on_missing: ignore,
+            enabled: true,
+          }
       components:
         profitability:
           weight: 0.25
           metrics:
-            - {field: gross_profit_to_assets, higher_is_better: true, enabled: true}
-            - {field: return_on_invested_capital_fq, higher_is_better: true, enabled: true}
-            - {field: operating_margin_ttm, higher_is_better: true, enabled: true}
+            - {
+                field: gross_profit_to_assets,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: return_on_invested_capital_fq,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: operating_margin_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
         growth:
           weight: 0.25
           metrics:
-            - {field: gross_profit_yoy_growth_ttm, higher_is_better: true, enabled: true}
-            - {field: total_revenue_yoy_growth_ttm, higher_is_better: true, enabled: true}
-            - {field: total_revenue_cagr_5y, higher_is_better: true, enabled: true}
+            - {
+                field: gross_profit_yoy_growth_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: total_revenue_yoy_growth_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: total_revenue_cagr_5y,
+                higher_is_better: true,
+                enabled: true,
+              }
         safety:
           weight: 0.25
           metrics:
-            - {field: debt_to_equity_fq, higher_is_better: false, enabled: true}
-            - {field: altman_z_score_ttm, higher_is_better: true, enabled: true}
-            - {field: piotroski_f_score_ttm, higher_is_better: true, enabled: true}
+            - {
+                field: debt_to_equity_fq,
+                higher_is_better: false,
+                enabled: true,
+              }
+            - {
+                field: altman_z_score_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
+            - {
+                field: piotroski_f_score_ttm,
+                higher_is_better: true,
+                enabled: true,
+              }
         earnings_quality:
           weight: 0.25
           metrics:
-            - {field: accruals, higher_is_better: false, enabled: true}
+            - { field: accruals, higher_is_better: false, enabled: true }
         valuation:
           weight: 0.5
           metrics:
-            - {field: ebit_yield, higher_is_better: true, enabled: true}
-            - {field: fcf_yield, higher_is_better: true, enabled: true}
-            - {field: earnings_yield, higher_is_better: true, enabled: true}
+            - { field: ebit_yield, higher_is_better: true, enabled: true }
+            - { field: fcf_yield, higher_is_better: true, enabled: true }
+            - { field: earnings_yield, higher_is_better: true, enabled: true }
         shareholder_yield:
           weight: 0.5
           metrics:
-            - {field: shareholder_yield, higher_is_better: true, enabled: true}
+            - {
+                field: shareholder_yield,
+                higher_is_better: true,
+                enabled: true,
+              }
         momentum:
           weight: 0.5
           metrics:
-            - {field: momentum_12_1, higher_is_better: true, enabled: true}
-            - {field: Perf.6M, higher_is_better: true, enabled: true}
+            - { field: momentum_12_1, higher_is_better: true, enabled: true }
+            - { field: Perf.6M, higher_is_better: true, enabled: true }
         high_proximity:
           weight: 0.5
           metrics:
-            - {field: high_proximity, higher_is_better: true, enabled: true}
-      valuation: {enabled: false, field: enterprise_value_to_ebit_ttm, max_percentile: 0.8}
+            - { field: high_proximity, higher_is_better: true, enabled: true }
+      valuation:
+        {
+          enabled: false,
+          field: enterprise_value_to_ebit_ttm,
+          max_percentile: 0.8,
+        }
       flags:
-        - {field: total_assets_yoy_growth_fq, op: ">", value: 30, label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)"}
+        - {
+            field: total_assets_yoy_growth_fq,
+            op: ">",
+            value: 30,
+            label: "assets grew fast (asset-growth anomaly, Cooper et al. 2008)",
+          }

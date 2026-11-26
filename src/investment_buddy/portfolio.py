@@ -41,12 +41,14 @@ def holdings(conn: sqlite3.Connection) -> dict | None:
     total = Decimal(s["total_value"] or s["positions_value"])
     isins = {p["isin"] for p in snap["positions"] if p["isin"]}
     stocks, etfs = _index(conn, "stock", isins), _index(conn, "etf", isins)
+    types = {r["instrument_id"]: r["instrument_type"] for r in conn.execute("SELECT instrument_id, instrument_type FROM instrument")}  # IG's own label, more complete than the captures
     rows = []
     for p in snap["positions"]:
         isin = p["isin"]
         tv = stocks.get(isin) or etfs.get(isin) or {}
         value = Decimal(p["current_value"])
-        rows.append({"ref": isin or p["ticker_code"], "isin": isin, "name": p["name"], "kind": "stock" if isin in stocks else "ETF" if isin in etfs else "n/a",
+        kind = {"ETF": "ETF", "STOCK": "stock"}.get(types.get(p["instrument_id"])) or ("stock" if isin in stocks else "ETF" if isin in etfs else "n/a")
+        rows.append({"ref": isin or p["ticker_code"], "isin": isin, "name": p["name"], "kind": kind,
                      "value": value, "weight": float(value / total * 100), "sector": stocks[isin].get("sector") if isin in stocks else None,
                      "country": stocks[isin].get("country") if isin in stocks else None, "pnl_amount": p["pnl_amount"], "pnl_ratio": p["pnl_ratio"], "tv": tv})
     sectors: dict[str, float] = {}
@@ -56,6 +58,18 @@ def holdings(conn: sqlite3.Connection) -> dict | None:
         else:
             r["sector"] = None
     return {"snapshot": s, "total": total, "cash": db.cash(s), "rows": rows, "sectors": sectors}
+
+
+def stock_cap(rows: list[dict], row: dict) -> float | None:
+    """The cap of a position, in % of the account (owner's rules, 2026-11-26). An ETF has none (for now). A stock has the usual cap, except that
+    one stock at a time may go up to the top cap: the stock that is not the only one above the usual cap has the usual one. Which stock
+    that is is never decided: it is whichever is alone above the usual cap, so it can change from one day to the next."""
+    sz = config.get().research.sizing
+    if row["kind"] == "ETF":
+        return None
+    usual = float(sz.max_stock_weight_pct)
+    others_above = any(r is not row and r["kind"] != "ETF" and r["weight"] > usual for r in rows)
+    return usual if others_above else float(sz.top_stock_weight_pct)
 
 
 def analyses(conn: sqlite3.Connection, isins: list[str]) -> dict[str, dict]:
@@ -87,7 +101,8 @@ def attention(h: dict, known: dict[str, dict], as_of: date) -> list[dict]:
     rc, sz = cfg.portfolio_review, cfg.sizing
     for r in h["rows"]:
         f, a = [], known.get(r["isin"])
-        if r["weight"] > float(sz.max_stock_weight_pct):
+        cap = stock_cap(h["rows"], r)
+        if cap is not None and r["weight"] > cap:
             f.append("over_stock_cap")
         if r["sector"] and h["sectors"][r["sector"]] > float(sz.max_sector_weight_pct):
             f.append("over_sector_cap")
@@ -125,8 +140,9 @@ def radiography(h: dict) -> dict:
             countries[key] = countries.get(key, 0) + r["weight"]
     total = float(h["total"])
     return {"cash": None if h["cash"] is None else float(h["cash"]), "cash_pct": None if h["cash"] is None else float(h["cash"]) / total * 100,
-            "top": top[:5], "over_stock": [r for r in top if r["weight"] > float(sz.max_stock_weight_pct)],
-            "groups": sorted(groups.items(), key=lambda kv: -kv[1]), "sector_names": sorted(h["sectors"]), "sector_max": float(sz.max_sector_weight_pct), "stock_max": float(sz.max_stock_weight_pct),
+            "top": top[:5], "over_stock": [{**r, "cap": c} for r in top if (c := stock_cap(h["rows"], r)) is not None and r["weight"] > c],
+            "groups": sorted(groups.items(), key=lambda kv: -kv[1]), "sector_names": sorted(h["sectors"]), "sector_max": float(sz.max_sector_weight_pct),
+            "stock_cap": float(sz.max_stock_weight_pct), "top_cap": float(sz.top_stock_weight_pct),
             "countries": sorted(countries.items(), key=lambda kv: -kv[1]), "known_sector_pct": sum(r["weight"] for r in h["rows"] if r["sector"]),
             "etf_pct": sum(r["weight"] for r in h["rows"] if r["kind"] == "ETF")}
 
@@ -213,8 +229,8 @@ def build_review_pack(conn: sqlite3.Connection) -> dict:
     body = "\n\n".join([
         f"## Account\nIG snapshot of {as_of[:16].replace('T', ' ')} UTC: total {h['total']:.2f} {cur}, cash {cash}, {len(rows)} positions.\n"
         f"The cost basis and the gains are left out on purpose: judge each position at today's price. Values are in {cur}.",
-        f"## Radiography (computed by the investor's software)\nThe cap of a stock is {radio['stock_max']:g} % and the cap of a sector {radio['sector_max']:g} % of the account; "
-        f"a cap only stops new buying, nothing is sold for it. Sectors are TradingView's, known for {radio['known_sector_pct']:.0f} % of the account; ETFs ({radio['etf_pct']:.0f} %) "
+        f"## Radiography (computed by the investor's software)\nThe cap of a stock is {radio['stock_cap']:g} % of the account, except that one stock at a time (never named: it may change) can go up to {radio['top_cap']:g} %; "
+        f"an ETF has no cap. The cap of a sector is {radio['sector_max']:g} %. A cap only stops new buying, nothing is sold for it. Sectors are TradingView's, known for {radio['known_sector_pct']:.0f} % of the account; ETFs ({radio['etf_pct']:.0f} %) "
         f"are not looked through: their holdings are in none of these weights.\n{groups}\n\nBy country (stocks only):\n{countries}",
         f"## Positions to judge (picked by the investor's software: \"why it is here\" lists the flags)\n{judged_table}",
         f"## Other positions\n{other_table}",

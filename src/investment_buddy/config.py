@@ -385,6 +385,7 @@ class Indicators(BaseModel):
 class Sizing(BaseModel):
     target_weight_pct: dict[Literal["low", "medium", "high"], Decimal]
     max_stock_weight_pct: Decimal = Field(gt=0, le=100)
+    top_stock_weight_pct: Decimal = Field(gt=0, le=100)  # the cap of the one stock allowed above max_stock_weight_pct
     max_sector_weight_pct: Decimal = Field(gt=0, le=100)
     min_order_eur: Decimal = Field(ge=0)
 

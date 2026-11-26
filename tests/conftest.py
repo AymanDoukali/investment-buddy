@@ -49,3 +49,15 @@ def drop_capture(base: Path, name: str) -> None:
     index = base / "2026-01-01" / "index.jsonl"
     lines = [line for line in index.read_text("utf-8").splitlines() if f'"{name}"' not in line]
     index.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def fixed_sizing_rules(monkeypatch):
+    """The tests state the rules of the sizing they rely on: the owner may tune config.yaml without breaking them."""
+    from decimal import Decimal
+
+    from investment_buddy import config
+    sizing = config.get().research.sizing
+    for name, value in {"max_stock_weight_pct": Decimal(10), "top_stock_weight_pct": Decimal(12), "max_sector_weight_pct": Decimal(25), "min_order_eur": Decimal(10)}.items():
+        monkeypatch.setattr(sizing, name, value)
+    monkeypatch.setattr(sizing, "target_weight_pct", {"low": Decimal(2), "medium": Decimal("3.5"), "high": Decimal(5)})

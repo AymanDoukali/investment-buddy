@@ -95,6 +95,8 @@ def test_the_card_lowers_a_weak_add_gives_orders_to_priorities_only_and_shows_th
     assert (sale["kind"], sale["amount"], sale["pnl_amount"]) == ("sell", 2800, "0")  # 3,000 euros held, a sure sale aims at 2 % of the account
     assert rows[ISIN["BBB"]]["python_action"] == "HOLD" and "the probability of beating the benchmark is below the minimum" in rows[ISIN["BBB"]]["reasons"]
     assert rows[ISIN["BBB"]]["order"] is None and a["card"]["priorities"][0]["order"]["amount"] == 2800  # BBB is no priority: no order
+    assert rows[ISIN["AAA"]]["needs_deep_dive"] and rows[ISIN["BBB"]]["needs_deep_dive"]  # TRIM, and an ADD that Python lowered: a deep dive is proposed all the same
+    assert not _give(conn, pack, _obj(pack), "GPT")["card"]["reviewed"][0]["needs_deep_dive"]  # every position HOLD: nothing is proposed
     assert [o["ref"] for o in a["card"]["others"]] == [ISIN["DDD"]]
 
 
@@ -128,7 +130,7 @@ def test_the_models_are_joined_position_by_position_and_a_contradiction_gives_th
 
 def test_the_vote_of_a_review_keeps_the_most_pessimistic_thesis_and_any_look():
     def card(action, thesis, look):
-        return {"reviewed": [{"ref": "X", "name": "X", "weight": 5.0, "sector": None, "isin": "X", "python_action": action, "conviction": "medium", "thesis_status": thesis,
+        return {"reviewed": [{"ref": "X", "name": "X", "weight": 5.0, "sector": None, "isin": "X", "action": action, "python_action": action, "conviction": "medium", "thesis_status": thesis,
                               "expected_return": 5.0, "p_beat": 0.6, "needs_deep_dive": look}],
                 "others": [{"ref": "Y", "name": "Y", "weight": 1.0, "status": "look" if look else "ok", "note": "n"}], "priorities": [], "risks": [],
                 "cash": {"action": "deploy" if look else "keep", "candidates": ["C"] if look else []}}
@@ -148,3 +150,27 @@ def test_migration_from_16_adds_the_subject_of_a_decision(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert all("subject" in {r[1] for r in conn.execute(f"PRAGMA table_info({t})")} for t in ("decision", "consensus_decision"))
+
+
+def test_one_stock_at_a_time_may_go_above_the_usual_cap_and_an_etf_has_none():
+    def rows(*spec):
+        return [{"kind": k, "weight": w} for k, w in spec]
+    alone = rows(("stock", 11.5), ("stock", 9.0), ("ETF", 40.0))
+    assert [portfolio.stock_cap(alone, r) for r in alone] == [12.0, 10.0, None]  # the stock above 10 % is alone: it may reach 12 %, the others keep 10 %
+    two = rows(("stock", 11.5), ("stock", 10.5), ("stock", 3.0))
+    assert [portfolio.stock_cap(two, r) for r in two] == [10.0, 10.0, 10.0]  # two above 10 %: both are over their cap and nobody else may follow
+    over = rows(("stock", 12.5), ("n/a", 2.0))
+    assert portfolio.stock_cap(over, over[0]) == 12.0 and portfolio.stock_cap(over, over[1]) == 10.0  # an unknown kind is capped like a stock (and the big one is over 12 %)
+
+
+def test_the_attention_list_flags_a_stock_only_above_its_own_cap(tmp_path):
+    from datetime import date
+    conn = _account(tmp_path, {"AAA": "1150", "BBB": "400"})  # AAA 11.5 %: alone above 10 %, within its 12 %
+    h = portfolio.holdings(conn)
+    flags = {r["name"]: r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26))}
+    assert "over_stock_cap" not in flags["AAA"] and "over_stock_cap" not in flags["BBB"]
+    conn = _account(tmp_path / "two", {"AAA": "1150", "BBB": "1050"})  # two stocks above 10 %: both are flagged
+    h = portfolio.holdings(conn)
+    assert all("over_stock_cap" in r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26)))
+    h["rows"][0]["kind"] = "ETF"  # an ETF has no cap, and the other stock is then alone above 10 %
+    assert not any("over_stock_cap" in r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26)))

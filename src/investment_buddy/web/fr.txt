@@ -1278,6 +1278,9 @@ IG's gain on this position:
 Back to the portfolio review
 	Retour à la revue du portefeuille
 
+indicative: to confirm with a deep dive
+	indicatif : à confirmer par une analyse approfondie
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1636,6 +1639,9 @@ the account was captured again since this pack: its weights may have moved
 	le compte a été capturé à nouveau depuis ce dossier : ses poids ont pu bouger
 no snapshot of the account yet: run a Sync
 	aucun snapshot du compte pour l'instant : lance un Sync
+
+an action other than HOLD is confirmed by a deep dive
+	une action autre que HOLD se confirme par une analyse approfondie
 
 [js]
 Light mode
