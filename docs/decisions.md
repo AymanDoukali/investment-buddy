@@ -308,3 +308,4 @@ Format : date, décision, raison. Les décisions de départ viennent de `CLAUDE.
 - The "Add to the watchlist" button of the page is gone: the run adds the stock.
 - Defect found and fixed on the way: `ig_catalog.mark` crashed on a stock whose description is missing from a capture (NaN), which would have broken the Screening page.
 - Not verified: the run itself (no contact with IG was made: it needs the owner's click), its duration (about a minute is an estimate from the sync's pauses), what happens when IG shows a consent or an unexpected page; the page in a browser (checked through direct calls, with the subprocess replaced by a fake that never starts Edge).
+- Verified by the owner (2026-11-26, "test ok"): the real run of the Prepare button on IG. The details of what was seen were not given.
