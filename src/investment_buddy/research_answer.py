@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from investment_buddy import config, indicators, research, research_models, screener, screening
+from investment_buddy import config, indicators, research, research_models, screener, screening, sizing
 
 FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
 CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
@@ -234,6 +234,7 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
             reasons.append("the close is above the maximum buy price")
         if ranked is False:
             reasons.append("the stock no longer passes the screen")
+    order = sizing.suggest(conn, pack["isin"], (tv or {}).get("sector"), LOWERED[d["action"]] if reasons else d["action"], d["conviction"])
     kill = [{**t, "met": _met(t, row)} for t in d["kill_criteria"]]
     entry = [{**t, "met": _met(t, row)} for t in d["entry_conditions"]]
     age = (now - datetime.fromisoformat(pack["as_of_utc"])).days
@@ -248,7 +249,7 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
         flags.append("the answer disagrees with the pack on some figures: check them")
     return {
         "action": d["action"], "conviction": d["conviction"], "python_action": LOWERED[d["action"]] if reasons else d["action"], "reasons": reasons,
-        "flags": flags, "age_days": age, "currency": f["currency"], "close": close, "close_pack": close_pack, "max_buy_price": d["max_buy_price"],
+        "flags": flags, "order": order, "age_days": age, "currency": f["currency"], "close": close, "close_pack": close_pack, "max_buy_price": d["max_buy_price"],
         "expected_price": expected, "expected_return": (expected / close - 1) * 100, "reward_risk": reward_risk, "scenarios": scenarios,
         "p_beat": f["p_beat_benchmark"], "fair_value": f["fair_value"], "base_rate": f["base_rate"], "horizon": f["horizon_months"],
         "why": d["why"], "review_by": d["review_by"], "kill": kill, "entry": entry, "thesis": res["thesis"], "evidence": res["evidence"],

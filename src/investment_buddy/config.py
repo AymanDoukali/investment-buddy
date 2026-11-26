@@ -369,7 +369,15 @@ class Indicators(BaseModel):
     stale_days: int = Field(ge=0)
 
 
+class Sizing(BaseModel):
+    target_weight_pct: dict[Literal["low", "medium", "high"], Decimal]
+    max_stock_weight_pct: Decimal = Field(gt=0, le=100)
+    max_sector_weight_pct: Decimal = Field(gt=0, le=100)
+    min_order_eur: Decimal = Field(ge=0)
+
+
 class Research(BaseModel):
+    sizing: Sizing
     indicators: Indicators
     guardrails: Guardrails
     language: Literal["fr", "en"]

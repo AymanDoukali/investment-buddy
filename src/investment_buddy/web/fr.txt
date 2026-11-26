@@ -1125,6 +1125,17 @@ Nothing was recorded for this stock. You can press Prepare the pack again.
 IG catalogue
 	Catalogue IG
 
+Suggested order
+	Ordre suggéré
+· Weight:
+	· Poids :
+Sector
+	Secteur
+weighs
+	pèse
+% of the account (maximum
+	% du compte (maximum
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1398,6 +1409,39 @@ A capture of IG's prices is running and uses the same browser profile: wait for 
 	Une capture des cours d'IG est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
 The run ended without a result.
 	Le run s'est terminé sans résultat.
+
+Buy
+	Acheter
+Sell
+	Vendre
+to reach the target weight
+	pour atteindre le poids cible
+capped by the maximum weight of a stock
+	plafonné par le poids maximal d'une action
+capped by the maximum weight of the sector
+	plafonné par le poids maximal du secteur
+capped by the available cash
+	plafonné par les liquidités disponibles
+already at or above the target weight
+	déjà au poids cible ou au-dessus
+the maximum weight of a stock is reached
+	le poids maximal d'une action est atteint
+the maximum weight of the sector is reached
+	le poids maximal du secteur est atteint
+no cash available
+	aucune liquidité disponible
+below the minimum order
+	sous le montant minimal d'un ordre
+already at or below the target weight
+	déjà au poids cible ou en dessous
+the whole position
+	toute la position
+no position to sell
+	aucune position à vendre
+no order for this action
+	aucun ordre pour cette action
+no snapshot of the account yet
+	aucun snapshot du compte pour l'instant
 
 [js]
 Light mode

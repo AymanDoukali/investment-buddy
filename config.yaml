@@ -194,6 +194,11 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     year_days: 365 # window of the 52-week high and low
     year_slack_days: 7 # the history must reach back to this many days after the window starts, else the 52-week figures are missing
     stale_days: 5 # a last bar older than this before the TradingView capture date is flagged in the pack
+  sizing: # the order Python suggests from the conviction of an answer, in euros (docs/decisions.md, 2026-11-26)
+    target_weight_pct: {low: "2", medium: "3.5", high: "5"} # share of the account a position aims at, by conviction
+    max_stock_weight_pct: "10" # owner's choice (2026-11-26); only stops new buying, nothing is sold for it
+    max_sector_weight_pct: "25" # same: TradingView's sector of the stocks held; an ETF or an unknown sector counts for none
+    min_order_eur: "10" # owner's choice: a smaller order is not proposed
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
