@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import num %}
+{% block title %}Portfolio review · {% endblock %}
+{% block content %}
+<h1>Portfolio review</h1>
+<p class="lead">Python reads your whole account, flags what deserves a look and prepares the pack and the prompt. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/research">Back to the LLM analysis</a></p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if pack %}
+{% set r = pack.radiography %}
+{% if pack.old_snapshot %}<p class="card error" role="status">The snapshot of the account is <strong>{{ pack.snapshot_age_days }}</strong> days old: run a Sync first, or the weights may have moved.</p>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">The account, as Python sees it</h2>
+  <div class="stats">
+    <div class="stat"><div class="label">Cash</div><div class="value">{{ num(r.cash, "%.0f") }} <small>{{ currency }}</small></div><div class="sub"><strong>{{ num(r.cash_pct, "%.1f") }}</strong> % of the account</div></div>
+    <div class="stat"><div class="label">Positions</div><div class="value">{{ pack.rows|length }}</div><div class="sub">to judge in full: <strong>{{ pack.rows|selectattr("reviewed")|list|length }}</strong></div></div>
+    <div class="stat"><div class="label">ETFs</div><div class="value">{{ num(r.etf_pct, "%.0f") }} %</div><div class="sub">not looked through</div></div>
+    <div class="stat"><div class="label">Sector known for</div><div class="value">{{ num(r.known_sector_pct, "%.0f") }} %</div><div class="sub">of the account</div></div>
+  </div>
+  {% for p in r.over_stock %}<p class="error" role="status"><strong>{{ p.name }}</strong> weighs <strong>{{ num(p.weight, "%.1f") }}</strong> % of the account (maximum <strong>{{ num(r.stock_max, "%.0f") }}</strong> %). Nothing is sold for it.</p>{% endfor %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Group</th><th>Weight %</th><th></th></tr></thead>
+    <tbody>{% for g, w in r.groups %}<tr><td class="name">{{ _(g) }}</td><td>{{ num(w, "%.1f") }}</td><td>{% if w > r.sector_max and g in r.sector_names %}<span class="tag bad">over the cap of a sector</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">The cap of a sector is <strong>{{ num(r.sector_max, "%.0f") }}</strong> % of the account. Sectors are TradingView's: a position without one is counted in none.</p>
+</div>
+
+<div class="card">
+  <h2 class="card-title">What deserves a look</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Position</th><th>Weight %</th><th>Why it is here</th><th></th></tr></thead>
+    <tbody>{% for p in pack.rows if p.reviewed %}<tr><td class="name">{{ p.name }}</td><td>{{ num(p.weight, "%.1f") }}</td>
+      <td>{% for k in p.flags %}{{ _(flags[k]) }}{% if not loop.last %}, {% endif %}{% else %}<span class="empty">nothing in particular</span>{% endfor %}</td>
+      <td><a href="/research?ticker={{ p.ref }}">Analyse</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">The model judges these positions in full and gives the others a glance. They are the most flagged ones, then the heaviest.</p>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">The pack and the prompt</h2>
+    <button type="button" data-copy="#prompt" hx-post="/research/review/pack" hx-target="#copy-status" hx-swap="innerHTML"
+            hx-vals='{{ {"pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
+  </div>
+  <p id="copy-status" role="status"></p>
+  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
+  <p>Suggested model: {{ pack.model_hint }}.</p>
+  {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.</p>{% endif %}
+  <p class="note">The answer must end with one JSON block. After the copy, open the pack to paste the answer here.</p>
+  <h3>The pack</h3>
+  <pre>{{ pack.text }}</pre>
+  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+</div>
+{% endif %}
+{% endblock %}

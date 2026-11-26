@@ -200,6 +200,18 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     max_sector_weight_pct: "25" # same: TradingView's sector of the stocks held; an ETF or an unknown sector counts for none
     min_order_eur: "10" # owner's choice: a smaller order is not proposed
   peers: 5 # peers shown in a pack: same sector and country in the same capture, closest market cap
+  portfolio_review: # prompt P3: the whole account, one answer (docs/decisions.md, 2026-11-26)
+    contract: portfolio_review/1 # the active version; its text is prompts/portfolio_review_1.md
+    model_hint: a reasoning model with web search on
+    max_reviewed: 12 # positions the model must judge in full; the others get ok or look. Chosen by flags first, then by weight
+    stale_analysis_days: 90 # an analysis older than this is flagged
+    earnings_within_days: 21 # results due within this many days of the snapshot are flagged
+    max_snapshot_age_days: 3 # an older snapshot is flagged in the pack: the weights may have moved
+    screen_candidates: 5 # best ranked stocks of the latest screen (default profile) offered for the cash, besides the watchlist
+    fields: [market_cap_basic, operating_margin_ttm, return_on_invested_capital_fq, total_revenue_yoy_growth_ttm, price_earnings_ttm,
+             enterprise_value_to_ebit_ttm, beta_1_year, earnings_release_next_date] # TradingView's fields shown for a stock to judge
+    etf_fields: [expense_ratio, aum, asset_class] # and for an ETF found in the latest ETF capture
+    flag_weights: {over_stock_cap: 3, over_sector_cap: 2, kill_met: 3, review_overdue: 2, earnings_soon: 2, stale_analysis: 1, never_analysed: 1}
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)

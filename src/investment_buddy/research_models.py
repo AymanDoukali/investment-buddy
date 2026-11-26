@@ -152,7 +152,61 @@ class DeepDiveAnswer(_Envelope):
     result: DeepDive
 
 
-CONTRACTS = {"deep_dive": DeepDiveAnswer}  # the contract name (before the version) -> the model of its answer
+class Reviewed(_Strict):  # a position the investor's software picked for a full judgment
+    ref: _text(40)  # the ISIN of the pack (the ticker code when IG gave none)
+    action: Literal["HOLD", "ADD", "TRIM", "EXIT"]
+    conviction: Level
+    thesis_status: Literal["intact", "weakened", "broken", "unknown"]
+    expected_return_pct: float = Field(ge=-100, le=1000)  # a rough figure at the horizon: the review is not a deep dive
+    p_beat_benchmark: float = Field(ge=0, le=1)
+    needs_deep_dive: bool
+    why: _text(200)
+
+
+class Other(_Strict):  # a position left to a glance
+    ref: _text(40)
+    status: Literal["ok", "look"]
+    note: _text(100)
+
+
+class Priority(_Strict):
+    ref: _text(40)
+    action: Literal["ADD", "TRIM", "EXIT", "DEEP_DIVE"]
+    why: _text(200)
+
+
+class CashUse(_Strict):
+    action: Literal["deploy", "keep"]
+    why: _text(200)
+    candidates: list[_text(40)] = _up_to(5)  # refs of the candidates table
+
+
+class PortfolioRisk(_Strict):
+    text: _text(200)
+    kind: Literal["fact", "interpretation", "hypothesis"]
+    refs: list[_text(40)] = _up_to(10)
+    src: list[str]
+
+
+class MacroScenario(_Strict):
+    scenario: _text(100)
+    impact: dict[str, Literal[-1, 1]]  # the positions the scenario hurts (-1) or helps (+1); the others are left out
+
+
+class PortfolioReview(_Strict):
+    reviewed: list[Reviewed]
+    others: list[Other]
+    priorities: list[Priority] = _up_to(3)
+    cash_use: CashUse
+    portfolio_risks: list[PortfolioRisk] = _up_to(4)
+    macro_sensitivity: list[MacroScenario] = _up_to(4)
+
+
+class PortfolioReviewAnswer(_Envelope):
+    result: PortfolioReview
+
+
+CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer}  # the contract name (before the version) -> the model of its answer
 
 
 def length_notes(model: type[BaseModel], obj: dict) -> list[str]:

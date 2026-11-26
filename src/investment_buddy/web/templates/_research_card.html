@@ -13,6 +13,8 @@
     <p>Paste this in the same conversation to get a corrected answer, then paste the new reply above.</p>
     <pre id="repair-{{ a.answer_id }}">{{ a.repair }}</pre>
     <button type="button" data-copy="#repair-{{ a.answer_id }}">Copy the repair prompt</button>
+  {% elif data.kind == "portfolio_review" %}
+    {% include "_research_review_card.html" %}
   {% else %}
     {% set c = a.card %}
     <div class="stats">

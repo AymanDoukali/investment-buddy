@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from investment_buddy import config, consensus, indicators, research, research_models, screener, screening, sizing
+from investment_buddy import config, consensus, indicators, portfolio, research, research_models, screener, screening, sizing
 
 FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
 CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
@@ -73,6 +73,8 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
         errors.append(f"contract is {ans.contract}, expected {pack['contract']}")
     if ans.as_of.isoformat() != pack["as_of_utc"][:10]:
         errors.append(f"as_of is {ans.as_of}, expected {pack['as_of_utc'][:10]}")
+    if pack["contract"].startswith("portfolio_review/"):
+        return _check_review(pack, ans, obj, out)
     r, forecast, decision = ans.result, ans.result.forecast, ans.result.decision
     if forecast.horizon_months != cfg.horizon_months:
         errors.append(f"horizon_months is {forecast.horizon_months}, expected {cfg.horizon_months}")
@@ -117,6 +119,49 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
     return out
 
 
+def _check_review(pack: sqlite3.Row, ans, obj: dict, out: dict) -> dict:
+    """The checks of a portfolio review: the model judged exactly the positions the pack asked for, and every ref it names is a ref of the pack."""
+    errors, r, text = out["errors"], ans.result, pack["pack_text"]
+    ids = [s.id for s in ans.sources]
+    if len(set(ids)) != len(ids):
+        errors.append("two sources share the same id")
+    cited = {i for risk in r.portfolio_risks for i in risk.src} | {c.src for c in ans.data_conflicts}
+    if cited - set(ids):
+        errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
+    expected = {"reviewed": research.pack_refs(text, "Positions to judge"), "others": research.pack_refs(text, "Other positions")}
+    given = {"reviewed": [x.ref for x in r.reviewed], "others": [x.ref for x in r.others]}
+    for key, want in expected.items():
+        if len(set(given[key])) != len(given[key]):
+            errors.append(f"{key}: a ref is given twice")
+        if [x for x in want if x not in given[key]]:
+            errors.append(f"{key}: missing {', '.join(x for x in want if x not in given[key])}")
+        if set(given[key]) - set(want):
+            errors.append(f"{key}: not a row of the pack's table: {', '.join(sorted(set(given[key]) - set(want)))}")
+    held = {*expected["reviewed"], *expected["others"]}
+    action = {x.ref: x.action for x in r.reviewed}
+    for p in r.priorities:
+        if p.ref not in held:
+            errors.append(f"priorities: {p.ref} is not a position of the pack")
+        elif p.action != "DEEP_DIVE" and action.get(p.ref) != p.action:
+            errors.append(f"priorities: {p.ref} is {p.action}, but its action in `reviewed` is {action.get(p.ref, 'not given')}")
+    if set(r.cash_use.candidates) - set(research.pack_refs(text, "Candidates for the cash")):
+        errors.append("cash_use.candidates: a ref is not a row of the pack's candidates")
+    stray = ({ref for risk in r.portfolio_risks for ref in risk.refs} | {ref for m in r.macro_sensitivity for ref in m.impact}) - held
+    if stray:
+        errors.append(f"portfolio_risks or macro_sensitivity name refs that are not positions of the pack: {', '.join(sorted(stray))}")
+    if errors:
+        return out
+    out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]
+    data = ans.model_dump(mode="json")
+    facts = [x for x in data["result"]["portfolio_risks"] if x["kind"] == "fact" and not x["src"]]
+    for x in facts:
+        x["kind"] = "hypothesis"
+    if facts:
+        out["warnings"].append(f"{len(facts)} fact(s) without a source were turned into hypotheses")
+    out["parsed"] = data
+    return out
+
+
 def store_answer(conn: sqlite3.Connection, pack_id: str, raw_text: str, model_label: str) -> int:
     """Keep a pasted reply (valid or not) and return its id. Raises ValueError if the pack is not stored or the text is unusable."""
     pack = pack_row(conn, pack_id)
@@ -140,14 +185,19 @@ def repair_prompt(errors: list[str]) -> str:
             "whole object, and nothing after it. Change only what is needed to fix these problems: do not change your analysis.")
 
 
-def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note: str) -> None:
-    """The owner's reply to a valid answer. Insert-only: a later reply does not erase the earlier one."""
-    row = conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (answer_id,)).fetchone()
+def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note: str, subject: str | None = None) -> None:
+    """The owner's reply to a valid answer. Insert-only: a later reply does not erase the earlier one. On a portfolio review the reply is
+    about one of its priorities (`subject`: the ref of the position); on a deep dive there is no subject."""
+    row = conn.execute("SELECT r.valid, r.parsed_json, p.contract FROM research_response r JOIN research_pack p USING (pack_id) WHERE r.answer_id = ?",
+                       (answer_id,)).fetchone()
     if choice not in CHOICES or row is None or not row["valid"]:
         raise ValueError("a decision answers a valid answer, with one of: " + ", ".join(CHOICES))
+    review = row["contract"].startswith("portfolio_review/")
+    if review != bool(subject) or (review and subject not in {x["ref"] for x in json.loads(row["parsed_json"])["result"]["priorities"]}):
+        raise ValueError("a decision on a portfolio review is about one of its priorities, and a decision on a deep dive about none")
     with conn:
-        conn.execute("INSERT INTO decision (answer_id, choice, note, decided_at_utc) VALUES (?, ?, ?, ?)",
-                     (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat()))
+        conn.execute("INSERT INTO decision (answer_id, choice, note, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?)",
+                     (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat(), subject or None))
 
 
 def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
@@ -259,6 +309,88 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
     }
 
 
+def review_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime | None = None) -> dict:
+    """The card of a valid portfolio review: the model's action on each position next to Python's rules, the weights of the latest snapshot, and an
+    order only for a priority or an EXIT (the others wait for a deep dive). IG's gain of a position sold is shown to the owner, never sent to the model."""
+    cfg = config.get().research
+    g, sz = cfg.guardrails, cfg.sizing
+    now = now or datetime.now(timezone.utc)
+    h = portfolio.holdings(conn)
+    held = {r["ref"]: r for r in h["rows"]} if h else {}
+    res, text = data["result"], pack["pack_text"]
+    names = {row[0]: row[1] for title in ("Positions to judge", "Other positions", "Candidates for the cash") for row in research.pack_table(text, title)}
+    prio = {x["ref"]: x for x in res["priorities"]}
+    rows = []
+    for x in res["reviewed"]:
+        pos, reasons = held.get(x["ref"]), []
+        if x["action"] == "ADD":
+            if x["expected_return_pct"] <= 0:
+                reasons.append("the expected return is not positive")
+            if x["p_beat_benchmark"] < g.min_p_beat_benchmark:
+                reasons.append("the probability of beating the benchmark is below the minimum")
+            if pos and pos["weight"] >= float(sz.max_stock_weight_pct):
+                reasons.append("the maximum weight of a stock is reached")
+            if pos and pos["sector"] and h["sectors"][pos["sector"]] >= float(sz.max_sector_weight_pct):
+                reasons.append("the maximum weight of the sector is reached")
+        action = "HOLD" if reasons else x["action"]
+        order = None
+        if pos is not None and ((x["ref"] in prio and prio[x["ref"]]["action"] != "DEEP_DIVE") or action == "EXIT"):
+            order = sizing.suggest(conn, pos["isin"], pos["sector"], action, x["conviction"])
+            if order["kind"] == "sell":
+                order["pnl_amount"], order["pnl_ratio"] = pos["pnl_amount"], pos["pnl_ratio"]
+        rows.append({"ref": x["ref"], "name": names.get(x["ref"], x["ref"]), "weight": pos["weight"] if pos else None, "sector": pos["sector"] if pos else None,
+                     "isin": pos["isin"] if pos else None, "action": x["action"], "python_action": action, "reasons": reasons, "conviction": x["conviction"],
+                     "thesis_status": x["thesis_status"], "expected_return": x["expected_return_pct"], "p_beat": x["p_beat_benchmark"],
+                     "needs_deep_dive": x["needs_deep_dive"], "why": x["why"], "priority": x["ref"] in prio, "order": order})
+    order_of = {r["ref"]: r["order"] for r in rows}
+    cash = h["cash"] if h else None
+    flags = []
+    if (now - datetime.fromisoformat(pack["as_of_utc"])).days > g.max_pack_age_days:
+        flags.append("the pack is older than the maximum age: build a new one")
+    if h and h["snapshot"]["captured_at_utc"] > pack["as_of_utc"]:
+        flags.append("the account was captured again since this pack: its weights may have moved")
+    if data["data_conflicts"]:
+        flags.append("the answer disagrees with the pack on some figures: check them")
+    return {"reviewed": rows, "currency": h["snapshot"]["currency"] if h else config.get().general.currency, "flags": flags,
+            "others": [{"ref": o["ref"], "name": names.get(o["ref"], o["ref"]), "weight": held[o["ref"]]["weight"] if o["ref"] in held else None,
+                        "status": o["status"], "note": o["note"]} for o in res["others"]],
+            "priorities": [{"ref": x["ref"], "name": names.get(x["ref"], x["ref"]), "action": x["action"], "why": x["why"], "order": order_of.get(x["ref"])}
+                           for x in res["priorities"]],
+            "cash": {**res["cash_use"], "amount": cash, "can_deploy": cash is not None and cash >= sz.min_order_eur,
+                     "named": [{"ref": c, "name": names.get(c, c)} for c in res["cash_use"]["candidates"]]},
+            "risks": res["portfolio_risks"], "macro": res["macro_sensitivity"], "names": names, "web_search_used": data["web_search_used"], "sources": data["sources"],
+            "conflicts": data["data_conflicts"], "missing": data["missing"]}
+
+
+def _joint_review(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
+    """The joint opinion on a review (consensus.aggregate_review) with the orders of its priorities and of its EXITs."""
+    joint = consensus.aggregate_review(voters)
+    h = portfolio.holdings(conn)
+    pos = {r["ref"]: r for r in h["rows"]} if h else {}
+    rows = {r["ref"]: r for r in joint["rows"]}
+
+    def order(ref: str, action: str, conviction: str) -> dict | None:
+        if ref not in pos:
+            return None
+        o = sizing.suggest(conn, pos[ref]["isin"], pos[ref]["sector"], action, conviction)
+        if o["kind"] == "sell":
+            o["pnl_amount"], o["pnl_ratio"] = pos[ref]["pnl_amount"], pos[ref]["pnl_ratio"]
+        return o
+    for p in joint["priorities"]:
+        p["order"] = order(p["ref"], p["action"], rows[p["ref"]]["conviction"]) if p["kind"] == "order" else None
+    listed = {p["ref"] for p in joint["priorities"]}
+    for r in joint["rows"]:
+        r["order"] = order(r["ref"], "EXIT", r["conviction"]) if r["action"] == "EXIT" and r["ref"] not in listed else None
+    names = {row[0]: row[1] for row in research.pack_table(pack["pack_text"], "Candidates for the cash")}
+    joint["candidates"] = [{"ref": c, "name": names.get(c, c), "models": joint["named"][c]} for c in joint["candidates"]]
+    asked = {consensus.key(a["model_label"]) for a in answers}
+    joint["unused"] = [m for m in models(conn) if consensus.key(m) not in asked] if joint["disagreement"] else []
+    cash = h["cash"] if h else None
+    joint["cash"] = cash
+    joint["can_deploy"] = cash is not None and cash >= config.get().research.sizing.min_order_eur
+    return joint | {"decisions": decisions, "kind": "portfolio_review"}
+
+
 def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], held: bool) -> dict:
     """The joint opinion of the answers that count (consensus.py), with the order Python suggests on it and the owner's replies to it.
     n is 0 when no answer counts."""
@@ -268,9 +400,11 @@ def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], hel
             a["vote"] = status[a["answer_id"]]
     voters = [{"answer_id": a["answer_id"], "model": a["model_label"], "card": a["card"]} for a in reversed(answers) if a["valid"] and a["vote"] == consensus.COUNTED]  # oldest first
     decisions = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
-        "SELECT choice, note, decided_at_utc FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
+        "SELECT choice, note, decided_at_utc, subject FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
     if not voters:
         return {"n": 0, "decisions": decisions}
+    if pack["contract"].startswith("portfolio_review/"):
+        return _joint_review(conn, pack, answers, voters, decisions)
     joint = consensus.aggregate(voters, held)
     joint["reasons"], joint["python_action"] = [], joint["action"]
     if joint["action"] in LOWERED and joint["max_buy_price"] is not None and joint["close"] > joint["max_buy_price"]:  # the lowest maximum of all the voters
@@ -282,18 +416,28 @@ def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], hel
     return joint | {"decisions": decisions}
 
 
-def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: str, note: str) -> None:
-    """The owner's reply to the joint opinion, with the opinion as he saw it. Insert-only."""
+def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: str, note: str, subject: str | None = None) -> None:
+    """The owner's reply to the joint opinion, with the opinion as he saw it. Insert-only. On a portfolio review it is about one of the joint
+    priorities (`subject`)."""
     data = view(conn, pack_id)
     joint = data and data["consensus"]
     if choice not in CHOICES or not joint or not joint["n"]:
         raise ValueError("a decision answers the joint opinion of at least one counted answer, with one of: " + ", ".join(CHOICES))
-    snapshot = {"action": joint["action"], "python_action": joint["python_action"], "reasons": joint["reasons"], "conviction": joint["conviction"],
+    if joint.get("kind") == "portfolio_review":
+        pr = next((x for x in joint["priorities"] if x["ref"] == subject), None)
+        if pr is None:
+            raise ValueError("a decision on a portfolio review is about one of the joint priorities")
+        snapshot = {"subject": subject, "name": pr["name"], "action": pr["action"], "models": pr["models"], "answers": [v["answer_id"] for v in joint["voters"]],
+                    "order": {k: pr["order"][k] for k in ("kind", "amount", "note")} if pr["order"] else None, "disagreement": joint["disagreement"]}
+    elif subject:
+        raise ValueError("a decision on a deep dive is about no position")
+    else:
+        snapshot = {"action": joint["action"], "python_action": joint["python_action"], "reasons": joint["reasons"], "conviction": joint["conviction"],
                 "max_buy_price": joint["max_buy_price"], "order": {k: joint["order"][k] for k in ("kind", "amount", "note")},
                 "answers": [v["answer_id"] for v in joint["voters"]], "models": [v["model"] for v in joint["voters"]], "disagreement": joint["disagreement"]}
     with conn:
-        conn.execute("INSERT INTO consensus_decision (pack_id, choice, note, snapshot_json, decided_at_utc) VALUES (?, ?, ?, ?, ?)",
-                     (pack_id, choice, note.strip()[:300], json.dumps(snapshot, default=str), datetime.now(timezone.utc).isoformat()))
+        conn.execute("INSERT INTO consensus_decision (pack_id, choice, note, snapshot_json, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?, ?)",
+                     (pack_id, choice, note.strip()[:300], json.dumps(snapshot, default=str), datetime.now(timezone.utc).isoformat(), subject or None))
 
 
 def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
@@ -301,17 +445,18 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     pack = pack_row(conn, pack_id)
     if pack is None:
         return None
+    kind = "portfolio_review" if pack["contract"].startswith("portfolio_review/") else "deep_dive"
     answers = []
     for r in conn.execute("SELECT * FROM research_response WHERE pack_id = ? ORDER BY answer_id DESC", (pack_id,)).fetchall():
         a = {k: r[k] for k in ("answer_id", "model_label", "received_at_utc", "valid")}
         a["errors"], a["warnings"] = json.loads(r["errors_json"]), json.loads(r["warnings_json"])
         if r["valid"]:
-            a["card"] = card(conn, pack, json.loads(r["parsed_json"]))
+            a["card"] = (review_card if kind == "portfolio_review" else card)(conn, pack, json.loads(r["parsed_json"]))
             a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
-                "SELECT choice, note, decided_at_utc FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
+                "SELECT choice, note, decided_at_utc, subject FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
         else:
             a["repair"] = repair_prompt(a["errors"])
         answers.append(a)
     held = "\nHeld: yes" in pack["pack_text"]
     joint = _joint(conn, pack, answers, held) if sum(a["valid"] for a in answers) >= 2 else None  # one answer is shown as it is
-    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": held, "consensus": joint}
+    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": held, "consensus": joint, "kind": kind}

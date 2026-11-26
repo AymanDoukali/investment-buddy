@@ -1167,6 +1167,117 @@ Probability of beating the benchmark %
 Maximum buy price
 	Prix maximum d'achat
 
+Priorities
+	Priorités
+Position
+	Position
+Action
+	Action
+Your decision
+	Ta décision
+The model gives no priority: nothing stands out.
+	Le modèle ne donne aucune priorité : rien ne ressort.
+Positions judged in full
+	Positions jugées en détail
+Weight %
+	Poids %
+Thesis
+	Thèse
+no order before a deep dive
+	pas d'ordre avant une analyse approfondie
+Deep dive
+	Analyse approfondie
+Other positions
+	Autres positions
+Note
+	Note
+The cash
+	Les liquidités
+The cash is below the minimum order.
+	Les liquidités sont sous le montant minimal d'un ordre.
+Candidates:
+	Candidats :
+Risks of the account and macro sensitivity
+	Risques du compte et sensibilité macro
+What the ETFs hold is the model's reading unless it cites the fund's document: the software does not look through them.
+	Ce que les ETF détiennent est la lecture du modèle, sauf s'il cite le document du fonds : le logiciel ne les décompose pas.
+Macro sensitivity
+	Sensibilité macro
+The models disagree about:
+	Les modèles ne sont pas d'accord sur :
+Named by
+	Cité par
+No priority is shared by the models: nothing to do for now.
+	Aucune priorité n'est partagée par les modèles : rien à faire pour l'instant.
+Votes
+	Votes
+Joint action
+	Action retenue
+disagreement
+	désaccord
+The action is the median of the models against the status quo; the conviction is the lowest of them. An order appears only for a priority or an EXIT.
+	L'action est la médiane des modèles par rapport au statu quo ; la conviction est la plus basse d'entre eux. Un ordre n'apparaît que pour une priorité ou un EXIT.
+To look at more closely
+	À regarder de plus près
+Risks named by the models
+	Risques cités par les modèles
+Portfolio review ·
+	Revue du portefeuille ·
+Portfolio review
+	Revue du portefeuille
+Python reads your whole account, flags what deserves a look and prepares the pack and the prompt. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG.
+	Python lit tout ton compte, signale ce qui mérite un coup d'œil et prépare le dossier et le prompt. Tu colles le prompt dans ChatGPT ou Claude toi-même : rien n'est envoyé depuis cette page et rien n'est récupéré chez IG.
+The snapshot of the account is
+	Le snapshot du compte a
+days old: run a Sync first, or the weights may have moved.
+	jours : lance d'abord un Sync, sinon les poids ont pu bouger.
+The account, as Python sees it
+	Le compte, vu par Python
+% of the account
+	% du compte
+to judge in full:
+	à juger en détail :
+not looked through
+	non décomposés
+Sector known for
+	Secteur connu pour
+of the account
+	du compte
+%). Nothing is sold for it.
+	%). Rien n'est vendu pour cela.
+Group
+	Groupe
+over the cap of a sector
+	au-dessus du plafond d'un secteur
+The cap of a sector is
+	Le plafond d'un secteur est de
+% of the account. Sectors are TradingView's: a position without one is counted in none.
+	% du compte. Les secteurs sont ceux de TradingView : une position qui n'en a pas n'est comptée dans aucun.
+What deserves a look
+	Ce qui mérite un coup d'œil
+Why it is here
+	Pourquoi elle est là
+nothing in particular
+	rien de particulier
+Analyse
+	Analyser
+The model judges these positions in full and gives the others a glance. They are the most flagged ones, then the heaviest.
+	Le modèle juge ces positions en détail et jette un coup d'œil aux autres. Ce sont les plus signalées, puis les plus lourdes.
+The pack and the prompt
+	Le dossier et le prompt
+Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens
+	Données du {{ pack.as_of[:16].replace("T", " ") }} UTC · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens
+Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.
+	Valeurs manquantes ({{ pack.missing|length }}) : {{ pack.missing|join("; ") }}.
+One prompt for the whole account: Python flags the positions that deserve a look and the model judges them. Nothing is fetched from IG: the pack is built from the captures already stored.
+	Un prompt pour tout le compte : Python signale les positions qui méritent un coup d'œil et le modèle les juge. Rien n'est récupéré chez IG : le dossier est construit à partir des captures déjà stockées.
+Prepare the review
+	Préparer la revue
+IG's gain on this position:
+	Gain IG sur cette position :
+Back to the portfolio review
+	Retour à la revue du portefeuille
+
 [strings]
 Capture the ETFs
 	Capturer les ETFs
@@ -1488,6 +1599,43 @@ the fair value ranges of two models do not overlap
 	les fourchettes de juste valeur de deux modèles ne se recoupent pas
 the models disagree on the sign of the expected return
 	les modèles ne sont pas d'accord sur le signe du rendement espéré
+
+deploy
+	investir
+keep
+	garder
+ok
+	ok
+look
+	à regarder
+intact
+	intacte
+weakened
+	affaiblie
+broken
+	brisée
+over the cap of a stock
+	au-dessus du plafond d'une action
+sector over its cap
+	secteur au-dessus de son plafond
+a kill criterion is met
+	un critère d'invalidation est atteint
+review date passed
+	date de revue dépassée
+results due soon
+	résultats attendus bientôt
+analysis is old
+	analyse ancienne
+never analysed
+	jamais analysée
+ETFs (not looked through)
+	ETF (non décomposés)
+no sector known
+	aucun secteur connu
+the account was captured again since this pack: its weights may have moved
+	le compte a été capturé à nouveau depuis ce dossier : ses poids ont pu bouger
+no snapshot of the account yet: run a Sync
+	aucun snapshot du compte pour l'instant : lance un Sync
 
 [js]
 Light mode

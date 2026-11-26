@@ -14,6 +14,11 @@
   <p class="note">The stock is checked against the latest TradingView capture and IG's latest catalogue. If IG's prices of today are not stored yet, the button fetches them from IG (about a minute, on the same browser session as the Sync). A screen profile is optional: without one, the pack has no screen block. The links of the Screening, Watchlist and Portfolio pages fill this form.</p>
 </div>
 
+<div class="card">
+  <h2 class="card-title">Portfolio review</h2>
+  <p>One prompt for the whole account: Python flags the positions that deserve a look and the model judges them. Nothing is fetched from IG: the pack is built from the captures already stored. <a href="/research/review">Prepare the review</a></p>
+</div>
+
 {% if capture %}{% set c = capture %}{% include "_research_capture.html" %}{% endif %}
 
 {% if prepare and not capture %}

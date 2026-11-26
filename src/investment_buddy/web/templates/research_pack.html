@@ -15,7 +15,8 @@
       <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
     </div>
   </div>
-  <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>
+  {% if data.kind == "portfolio_review" %}<p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/research/review">Back to the portfolio review</a></p>
+  {% else %}<p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>{% endif %}
   <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
   <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
 </div>
@@ -32,7 +33,7 @@
   <p class="note">The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.</p>
 </div>
 
-{% if data.consensus %}{% include "_research_consensus.html" %}{% endif %}
+{% if data.consensus %}{% include ("_research_review_joint.html" if data.kind == "portfolio_review" else "_research_consensus.html") %}{% endif %}
 {% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}
 {% endif %}
 {% endblock %}

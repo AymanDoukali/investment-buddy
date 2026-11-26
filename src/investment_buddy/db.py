@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -244,7 +244,8 @@ CREATE TABLE IF NOT EXISTS decision (
   answer_id INTEGER NOT NULL REFERENCES research_response,
   choice TEXT NOT NULL CHECK (choice IN ('done', 'not_done', 'disagree')),
   note TEXT NOT NULL,
-  decided_at_utc TEXT NOT NULL
+  decided_at_utc TEXT NOT NULL,
+  subject TEXT
 );
 """
 
@@ -258,9 +259,17 @@ CREATE TABLE IF NOT EXISTS consensus_decision (
   choice TEXT NOT NULL CHECK (choice IN ('done', 'not_done', 'disagree')),
   note TEXT NOT NULL,
   snapshot_json TEXT NOT NULL,
-  decided_at_utc TEXT NOT NULL
+  decided_at_utc TEXT NOT NULL,
+  subject TEXT
 );
 """
+
+
+def _migrate_16_to_17(conn: sqlite3.Connection) -> None:
+    """A decision on a portfolio review is about one position (its `subject`: the ISIN, or the ticker code if IG gave none)."""
+    for table in ("decision", "consensus_decision"):
+        if "subject" not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:  # a database built from the current schema has it
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN subject TEXT")
 
 
 def _migrate_10_to_11(conn: sqlite3.Connection) -> None:
@@ -309,7 +318,7 @@ def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
               7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13,
-              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15, 15: CONSENSUS_SCHEMA}
+              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15, 15: CONSENSUS_SCHEMA, 16: _migrate_16_to_17}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,

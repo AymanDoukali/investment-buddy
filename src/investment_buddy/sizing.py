@@ -3,7 +3,8 @@ because the owner places his orders on IG as an amount. The LLM gives an action 
 
 BUY and ADD aim at a target weight of the account that depends on the conviction, limited by the maximum weight of a stock, the
 maximum weight of the sector and the cash. The caps only stop new buying: a position already above a cap is never sold for it.
-TRIM sells down to the target weight, EXIT sells the whole position. An order below the minimum amount is not proposed."""
+TRIM sells down to a target weight too, but the conviction of a sale is the confidence in selling: the surer the model, the lower the
+target (the table of BUY and ADD read the other way round). EXIT sells the whole position. An order below the minimum amount is not proposed."""
 
 import sqlite3
 from decimal import ROUND_DOWN, Decimal
@@ -11,6 +12,7 @@ from decimal import ROUND_DOWN, Decimal
 from investment_buddy import config, db, screener
 
 ZERO = Decimal(0)
+SELLING = {"low": "high", "medium": "medium", "high": "low"}  # conviction of a TRIM -> the conviction whose target weight it aims at
 LIMIT_NOTES = {  # what stopped a buy at this amount, then what blocks it when nothing is left
     "target": ("to reach the target weight", "already at or above the target weight"),
     "stock": ("capped by the maximum weight of a stock", "the maximum weight of a stock is reached"),
@@ -63,6 +65,8 @@ def suggest(conn: sqlite3.Connection, isin: str | None, sector: str | None, acti
         else:
             out.update(kind="buy", amount=amount, note=LIMIT_NOTES[limit][0], weight_after=weight(held + amount))
     elif action == "TRIM":
+        target = total * cfg.target_weight_pct[SELLING[conviction]] / 100
+        out["target_pct"] = float(cfg.target_weight_pct[SELLING[conviction]])
         amount = (held - target).to_integral_value(rounding=ROUND_DOWN)
         if held <= target:
             out["note"] = "already at or below the target weight"

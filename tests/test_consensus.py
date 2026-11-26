@@ -110,5 +110,5 @@ def test_migration_from_15_adds_the_table_of_the_joint_decisions(tmp_path):
     conn.execute("PRAGMA user_version = 15")
     conn.close()
     conn = db.connect(tmp_path / "t.db")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 16
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert conn.execute("SELECT COUNT(*) FROM consensus_decision").fetchone()[0] == 0

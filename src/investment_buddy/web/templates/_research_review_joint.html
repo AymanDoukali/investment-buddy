@@ -1,0 +1,50 @@
+{% from "_macros.html" import sign, num, order_cell %}
+{% set j = data.consensus %}
+<div class="card" id="consensus">
+  <h2 class="card-title">Joint opinion of the models</h2>
+  {% if not j.n %}
+    <p class="empty">No answer counts yet. The first valid answer of each named model counts, when the model searched the web.</p>
+  {% else %}
+    {% if j.n == 1 %}<p class="note">Only one answer counts: it is not cross-checked.</p>{% endif %}
+    {% if j.disagreement %}<p class="error" role="status">The models disagree about: <strong>{% for r in j.rows if r.disagreement %}{{ r.name }}{% if not loop.last %}, {% endif %}{% endfor %}</strong></p>
+      {% if j.unused %}<p class="note">A model not asked yet could settle it: <strong>{{ j.unused|join(", ") }}</strong>.</p>{% endif %}{% endif %}
+    <h3>Priorities</h3>
+    {% if j.priorities %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Position</th><th>Action</th><th>Named by</th><th>Suggested order</th><th>Your decision</th></tr></thead>
+      <tbody>{% for p in j.priorities %}<tr><td class="name">{{ p.name }}</td><td>{{ p.action }}</td><td class="name">{{ p.models|join(", ") }}</td><td>{{ order_cell(p.order, currency) }}</td>
+        <td><form method="post" action="/research/consensus/decision" class="toolbar">
+          <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="subject" value="{{ p.ref }}">
+          <input name="note" maxlength="300" autocomplete="off" aria-label="{{ _('Your note') }}">
+          <button name="choice" value="done">Done</button><button name="choice" value="not_done" class="secondary">Not done</button><button name="choice" value="disagree" class="secondary">I disagree</button>
+        </form>
+        {% for d in j.decisions if d.subject == p.ref %}<div><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}</div>{% endfor %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty">No priority is shared by the models: nothing to do for now.</p>{% endif %}
+
+    <h3>Positions judged in full</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Position</th><th>Weight %</th><th>Votes</th><th>Joint action</th><th>Conviction</th><th>Thesis</th><th>Expected return %</th><th>Probability of beating the benchmark %</th><th>Suggested order</th><th></th></tr></thead>
+      <tbody>{% for r in j.rows %}<tr><td class="name"><strong>{{ r.name }}</strong>{% if r.disagreement %} <span class="tag bad">disagreement</span>{% endif %}</td><td>{{ num(r.weight, "%.1f") }}</td>
+        <td class="name">{% for m, a in r.votes %}{{ m }} {{ a }}{% if not loop.last %} · {% endif %}{% endfor %}</td><td>{{ r.action }}</td><td>{{ _(r.conviction) }}</td><td>{{ _(r.thesis_status) }}</td>
+        <td class="{{ sign(r.expected_return.median) }}">{{ num(r.expected_return.median, "%+.1f") }} <small>({{ num(r.expected_return.low, "%+.0f") }} / {{ num(r.expected_return.high, "%+.0f") }})</small></td>
+        <td>{{ "%.0f"|format(r.p_beat.median * 100) }}</td><td>{{ order_cell(r.order, currency) if r.order else "—" }}</td>
+        <td>{% if r.needs_deep_dive %}<a href="/research?ticker={{ r.ref }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="note">The action is the median of the models against the status quo; the conviction is the lowest of them. An order appears only for a priority or an EXIT.</p>
+
+    {% set looks = j.others|selectattr("status", "equalto", "look")|list %}
+    {% if looks %}<h3>To look at more closely</h3>
+    <ul>{% for o in looks %}<li><a href="/research?ticker={{ o.ref }}">{{ o.name }}</a> <small>{{ o.note }} · {{ o.models|join(", ") }}</small></li>{% endfor %}</ul>{% endif %}
+
+    <h3>The cash</h3>
+    <p>{% if j.deploy %}<strong>{{ _("deploy") }}</strong>{% else %}<strong>{{ _("keep") }}</strong>{% endif %} <small>{{ j.deploying }} / {{ j.n }}</small></p>
+    {% if j.deploy and not j.can_deploy %}<p class="error" role="status">The cash is below the minimum order.</p>{% endif %}
+    {% if j.deploy and j.candidates %}<p>Candidates: {% for x in j.candidates %}<a href="/research?ticker={{ x.ref }}">{{ x.name }}</a> <small>({{ x.models }})</small>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+
+    <details><summary>Risks named by the models</summary>
+      <ul>{% for r in j.risks %}<li><small>{{ r.model }}</small> <span class="tag {{ 'ok' if r.kind == 'fact' else '' }}">{{ _(r.kind) }}</span> {{ r.text }}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+    </details>
+    <p class="note">Agreement between models is not proof: they share much of what they know, and they read the same pack. It never raises the conviction or the amount.</p>
+  {% endif %}
+</div>

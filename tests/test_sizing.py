@@ -62,3 +62,10 @@ def test_amounts_are_whole_euros_rounded_down_and_an_account_without_snapshot_ge
     assert sizing.suggest(conn, ISIN["CCC"], "Tech", "BUY", "medium")["amount"] == Decimal(118)  # 3.5 % of 3,395.16 = 118.8
     empty = db.connect(tmp_path / "empty.db")
     assert sizing.suggest(empty, ISIN["CCC"], "Tech", "BUY", "high")["note"] == "no snapshot of the account yet"
+
+
+def test_the_surer_the_model_is_of_a_sale_the_lower_the_weight_it_aims_at(tmp_path):
+    conn = _account(tmp_path, {"AAA": "1000"})  # 10 % of the account
+    assert sizing.suggest(conn, ISIN["AAA"], "Tech", "TRIM", "high")["amount"] == Decimal(800)  # down to 2 %
+    assert sizing.suggest(conn, ISIN["AAA"], "Tech", "TRIM", "low")["amount"] == Decimal(500)  # down to 5 %: the model is not sure of the sale
+    assert sizing.suggest(conn, ISIN["AAA"], "Tech", "ADD", "high")["kind"] == "none"  # BUY and ADD read the table the other way round: 5 % aimed, 10 % held

@@ -1,0 +1,55 @@
+{% from "_macros.html" import sign, num, order_cell %}
+{% set c = a.card %}
+{% for f in c.flags %}<p class="error" role="status">{{ _(f) }}</p>{% endfor %}
+<h3>Priorities</h3>
+{% if c.priorities %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Position</th><th>Action</th><th>Why</th><th>Suggested order</th><th>Your decision</th></tr></thead>
+  <tbody>{% for p in c.priorities %}<tr><td class="name">{{ p.name }}</td><td>{{ p.action }}</td><td class="name">{{ p.why }}</td><td>{{ order_cell(p.order, c.currency) }}</td>
+    <td>{% if not data.consensus %}<form method="post" action="/research/decision" class="toolbar">
+      <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}"><input type="hidden" name="subject" value="{{ p.ref }}">
+      <input name="note" maxlength="300" autocomplete="off" aria-label="{{ _('Your note') }}">
+      <button name="choice" value="done">Done</button><button name="choice" value="not_done" class="secondary">Not done</button><button name="choice" value="disagree" class="secondary">I disagree</button>
+    </form>{% endif %}
+    {% for d in a.decisions if d.subject == p.ref %}<div><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}</div>{% endfor %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="empty">The model gives no priority: nothing stands out.</p>{% endif %}
+
+<h3>Positions judged in full</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Position</th><th>Weight %</th><th>Decision of the model</th><th>After the rules of Python</th><th>Conviction</th><th>Thesis</th><th>Expected return %</th><th>Probability of beating the benchmark %</th><th>Suggested order</th><th></th></tr></thead>
+  <tbody>{% for r in c.reviewed %}<tr><td class="name"><strong>{{ r.name }}</strong><br><small>{{ r.why }}</small></td><td>{{ num(r.weight, "%.1f") }}</td><td>{{ r.action }}</td>
+    <td>{{ r.python_action }}{% if r.reasons %}<br><small>{% for x in r.reasons %}{{ _(x) }}{% if not loop.last %}; {% endif %}{% endfor %}</small>{% endif %}</td>
+    <td>{{ _(r.conviction) }}</td><td>{{ _(r.thesis_status) }}</td><td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td>
+    <td>{% if r.order %}{{ order_cell(r.order, c.currency) }}{% elif r.action != "HOLD" %}<small>no order before a deep dive</small>{% else %}—{% endif %}</td>
+    <td>{% if r.needs_deep_dive %}<a href="/research?ticker={{ r.ref }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<h3>Other positions</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Position</th><th>Weight %</th><th>Status</th><th>Note</th><th></th></tr></thead>
+  <tbody>{% for o in c.others %}<tr><td class="name">{{ o.name }}</td><td>{{ num(o.weight, "%.1f") }}</td><td><span class="tag {{ 'ok' if o.status == 'ok' else 'bad' }}">{{ _(o.status) }}</span></td><td class="name">{{ o.note }}</td>
+    <td>{% if o.status == "look" %}<a href="/research?ticker={{ o.ref }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<h3>The cash</h3>
+<p><strong>{{ _(c.cash.action) }}</strong> <small>{{ c.cash.why }}</small></p>
+{% if c.cash.action == "deploy" %}
+  {% if not c.cash.can_deploy %}<p class="error" role="status">The cash is below the minimum order.</p>{% endif %}
+  {% if c.cash.named %}<p>Candidates: {% for x in c.cash.named %}<a href="/research?ticker={{ x.ref }}">{{ x.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% endif %}
+
+<details><summary>Risks of the account and macro sensitivity</summary>
+  <h3>Risks</h3>
+  <ul>{% for r in c.risks %}<li><span class="tag {{ 'ok' if r.kind == 'fact' else '' }}">{{ _(r.kind) }}</span> {{ r.text }}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+  <p class="note">What the ETFs hold is the model's reading unless it cites the fund's document: the software does not look through them.</p>
+  <h3>Macro sensitivity</h3>
+  <ul>{% for m in c.macro %}<li>{{ m.scenario }}: {% for ref, v in m.impact.items() %}<span class="tag {{ 'ok' if v > 0 else 'bad' }}">{{ c.names.get(ref, ref) }} {{ "%+d"|format(v) }}</span> {% endfor %}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+</details>
+<details><summary>Sources and what is missing</summary>
+  <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published or "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
+  {% if not c.web_search_used %}<p class="error">The model says it did not search the web.</p>{% endif %}
+  {% if c.conflicts %}<h3>Differences with the pack</h3><ul>{% for x in c.conflicts %}<li><strong>{{ x.field }}</strong>: pack <strong>{{ x.pack_value }}</strong>, found <strong>{{ x.found_value }}</strong> <small>[{{ x.src }}]</small></li>{% endfor %}</ul>{% endif %}
+  {% if c.missing %}<h3>Not found by the model</h3><ul>{% for m in c.missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+</details>
+{% if a.warnings %}<p class="note">{% for w in a.warnings %}{{ w }}. {% endfor %}</p>{% endif %}

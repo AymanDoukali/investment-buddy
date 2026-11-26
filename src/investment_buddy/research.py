@@ -103,6 +103,18 @@ def ig_figures(conn: sqlite3.Connection, isin: str | None) -> dict | None:
     return indicators.figures(bars) if item is not None else None
 
 
+def pack_table(pack_text: str, title: str) -> list[list[str]]:
+    """The rows (cells) of the Markdown table under `## <title>...` of a stored pack, the header left out."""
+    m = re.search(r"^## " + re.escape(title) + r"[^\n]*\n(.*?)(?=^## |\Z)", pack_text, re.S | re.M)
+    lines = [line for line in (m.group(1).splitlines() if m else []) if line.startswith("|")]
+    return [[c.strip() for c in line.strip().strip("|").split("|")] for line in lines[2:]]  # the header and its rule come first
+
+
+def pack_refs(pack_text: str, title: str) -> list[str]:
+    """The refs (first column) of the positions or candidates of a portfolio pack."""
+    return [row[0] for row in pack_table(pack_text, title)]
+
+
 def pack_price(pack_text: str) -> tuple[float, str, str] | None:
     """(close, currency, day) of the price line of a stored pack: what the prices of an answer are judged against."""
     m = PRICE_LINE.search(pack_text)

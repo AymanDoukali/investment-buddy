@@ -351,6 +351,19 @@ class DeepDive(BaseModel):
     peer_fields: list[str]
 
 
+class PortfolioReview(BaseModel):
+    contract: str = Field(pattern=r"^[a-z_]+/\d+$")
+    model_hint: str
+    max_reviewed: int = Field(ge=1)
+    stale_analysis_days: int = Field(ge=1)
+    earnings_within_days: int = Field(ge=1)
+    max_snapshot_age_days: int = Field(ge=0)
+    screen_candidates: int = Field(ge=0)
+    fields: list[str]
+    etf_fields: list[str]
+    flag_weights: dict[str, int]
+
+
 class Guardrails(BaseModel):
     min_p_beat_benchmark: float = Field(ge=0, le=1)
     max_pack_age_days: int = Field(ge=1)
@@ -384,6 +397,7 @@ class Research(BaseModel):
     horizon_months: int = Field(ge=1, le=36)
     peers: int = Field(ge=0)
     deep_dive: DeepDive
+    portfolio_review: PortfolioReview
 
 
 class Config(BaseModel):
