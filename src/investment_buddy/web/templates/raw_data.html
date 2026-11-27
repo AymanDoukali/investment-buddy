@@ -21,7 +21,7 @@
     <label>Status <input name="status" size="4"></label>
     <button type="submit" class="secondary">Refresh list</button>
   </form>
-  <div id="list"></div>
+  <div id="list"><div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
   {% else %}
   <p class="empty">No capture yet. Click "Start exploration", log in to IG in the Edge window and browse the pages you want to observe.</p>
   {% endif %}

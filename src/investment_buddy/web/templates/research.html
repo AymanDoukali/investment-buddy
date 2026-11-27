@@ -58,7 +58,7 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ pack.name }} <small>{{ pack.ticker }} · {{ pack.isin or "n/a" }}</small></h2>
-    <button type="button" data-copy="#prompt" hx-post="/research/pack" hx-target="#copy-status" hx-swap="innerHTML"
+    <button type="button" class="primary-fixed" data-copy="#prompt" hx-post="/research/pack" hx-target="#copy-status" hx-swap="innerHTML"
             hx-vals='{{ {"ticker": pack.ticker, "isin": pack.isin or "", "profile": profile, "pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
   </div>
   <p id="copy-status" role="status"></p>

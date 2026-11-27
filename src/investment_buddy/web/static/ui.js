@@ -127,6 +127,17 @@
     if (button) columns(button, button.getAttribute('aria-pressed') !== 'true');
   });
 
+  // A page that is slow to come shows a bar at the top (the stylesheet shows it only after a short delay): the click on a link of this site, or a form sent.
+  const loading = () => document.body.classList.add('loading');
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank' || a.hasAttribute('download')) return;
+    const url = new URL(a.href, location);
+    if (url.origin === location.origin && (url.pathname !== location.pathname || url.search !== location.search)) loading();
+  });
+  document.addEventListener('submit', (e) => { if (!e.defaultPrevented && !e.target.hasAttribute('hx-post') && !e.target.hasAttribute('hx-get')) loading(); });
+  window.addEventListener('pageshow', () => document.body.classList.remove('loading')); // back to a page kept by the browser
+
   // An explanation in <details class="howto" data-howto="page"> is open on the first visit of that page, then folded: the owner has read it, and can open it again.
   document.querySelectorAll('details.howto').forEach((d) => {
     const seen = 'howto:' + d.dataset.howto;
@@ -149,9 +160,12 @@
     const el = document.createElement('div');
     el.className = 'toast ' + kind;
     el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+    const icon = document.createElement('span');
+    icon.className = 'toast-ico';
+    icon.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-' + (kind === 'bad' ? 'alert' : kind === 'info' ? 'info' : 'check') + '"/></svg>';
     const text = document.createElement('span');
     text.textContent = message;
-    el.append(text);
+    el.append(icon, text);
     if (link) { const a = document.createElement('a'); a.href = link.href; a.textContent = link.label; el.append(a); }
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'toast-close'; close.textContent = '×'; close.setAttribute('aria-label', tr('Close'));

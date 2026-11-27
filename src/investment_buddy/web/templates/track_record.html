@@ -20,5 +20,5 @@
     <p class="note">{{ _("The button contacts IG: it fetches the prices of each ticked stock whose prices of today are not stored yet (about a minute per stock, one after the other), then shows the evaluation. Nothing is kept.") }}</p>
   </form>
 {% endif %}
-<div id="track-eval" hx-get="/track-record/status" hx-trigger="load" hx-swap="outerHTML"></div>
+<div id="track-eval" hx-get="/track-record/status" hx-trigger="load" hx-swap="outerHTML"><div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
 {% endblock %}
