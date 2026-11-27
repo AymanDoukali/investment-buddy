@@ -71,18 +71,17 @@ def test_every_stock_is_sorted_exactly_once_and_the_number_of_picks_is_only_flag
     assert "s9" in _give(conn, pack, ghost, "Ghost")["errors"][0]
 
 
-def test_the_joint_opinion_keeps_what_most_models_keep_and_a_triage_has_no_decision(tmp_path):
+def test_the_joint_list_keeps_every_stock_a_model_kept_the_most_kept_first_and_a_triage_has_no_decision(tmp_path):
     conn, pack = _stored(tmp_path)
     a1 = _give(conn, pack, _obj(pack, ["NASDAQ:BBB", "NYSE:CCC"]), "Claude")
-    _give(conn, pack, _obj(pack, ["NASDAQ:BBB", "NYSE:DDD"], {"NASDAQ:AAA": "accounting"}), "GPT")
-    _give(conn, pack, _obj(pack, ["NASDAQ:BBB"], web_search_used=False), "Gemini")  # did not search the web: not counted
+    _give(conn, pack, _obj(pack, ["NYSE:DDD", "NASDAQ:BBB"], {"NASDAQ:AAA": "accounting"}), "GPT")
+    _give(conn, pack, _obj(pack, ["NASDAQ:BBB", "NYSE:CCC", "NYSE:DDD"], web_search_used=False), "Gemini")  # did not search the web: not counted
     j = research_answer.view(conn, pack["pack_id"])["consensus"]
     rows = {r["ref"]: r for r in j["rows"]}
-    assert j["n"] == 2 and j["kind"] == "triage" and [r["status"] for r in j["rows"]][0] == "pick"
-    assert rows["NASDAQ:BBB"]["status"] == "pick" and rows["NASDAQ:BBB"]["picked_by"] == ["Claude", "GPT"]
-    assert rows["NYSE:CCC"]["status"] == "contested" and rows["NYSE:DDD"]["status"] == "contested"  # one of two is not a majority
-    assert rows["NASDAQ:AAA"]["status"] == "dropped" and ("GPT", "accounting") in rows["NASDAQ:AAA"]["dropped_by"]
-    assert j["unused"] == [] or "Claude" not in j["unused"]
+    assert j["n"] == 2 and j["kind"] == "triage"
+    assert [r["ref"] for r in j["rows"]] == ["NASDAQ:BBB", "NYSE:DDD", "NYSE:CCC", "NASDAQ:AAA"]  # BBB kept twice; DDD (GPT's first) before CCC (Claude's second); AAA kept by none
+    assert rows["NASDAQ:BBB"]["picked_by"] == ["Claude", "GPT"] and [rows[r]["status"] for r in ("NYSE:CCC", "NYSE:DDD")] == ["pick", "pick"]  # one model is enough to be listed
+    assert rows["NASDAQ:AAA"]["status"] == "dropped" and ("GPT", "accounting") in rows["NASDAQ:AAA"]["dropped_by"] and rows["NASDAQ:AAA"]["picked_by"] == []
     with pytest.raises(ValueError):
         research_answer.record_decision(conn, a1["answer_id"], "done", "")
     with pytest.raises(ValueError):

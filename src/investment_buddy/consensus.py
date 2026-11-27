@@ -112,18 +112,19 @@ def aggregate_review(voters: list[dict]) -> dict:
 
 
 def aggregate_triage(voters: list[dict]) -> dict:
-    """The joint opinion on a triage, stock by stock: `pick` if a strict majority of the voters picked it, `contested` if some did but not a majority,
-    `dropped` if none did. Listed in that order, the most picked first, then by rank in the screen. The reasons of each model are kept, not merged.
-    voters: [{answer_id, model, card}], each card a research_answer.triage_card of the same pack."""
+    """The joint opinion on a triage (owner, 2026-11-27): the final list holds every stock that at least one voter picked (`pick`), the most picked first;
+    among the equally picked, the one whose pick came earlier in the lists of the models that kept it, then the better ranked in the screen. The
+    others are `dropped`, with the reason of each model. voters: [{answer_id, model, card}], each card a research_answer.triage_card of the same pack."""
     cards = [v["card"] for v in voters]
     n = len(voters)
     rows = []
     for ref, name in cards[0]["names"].items():  # the pack's order: best ranked first
         picked = [v["model"] for v, c in zip(voters, cards) if any(p["ref"] == ref for p in c["picks"])]
         dropped = [(v["model"], d["reason"]) for v, c in zip(voters, cards) for d in c["dropped"] if d["ref"] == ref]
+        places = [[p["ref"] for p in c["picks"]].index(ref) for c in cards if any(p["ref"] == ref for p in c["picks"])]
         rows.append({"ref": ref, "name": name, "rank": cards[0]["ranks"].get(ref), "picked_by": picked, "dropped_by": dropped,
-                     "status": "pick" if len(picked) * 2 > n else "contested" if picked else "dropped"})
-    rows.sort(key=lambda r: -len(r["picked_by"]))  # stable: the rank order stays inside each count
+                     "status": "pick" if picked else "dropped", "place": sum(places) / len(places) if places else None})
+    rows.sort(key=lambda r: (-len(r["picked_by"]), r["place"] if r["place"] is not None else 0))  # stable: the rank of the screen settles the rest
     return {"n": n, "rows": rows, "voters": [{"answer_id": v["answer_id"], "model": v["model"]} for v in voters],
             "comments": [{"model": v["model"], "text": c["comment"]} for v, c in zip(voters, cards)]}
 

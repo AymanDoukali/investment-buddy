@@ -1306,12 +1306,8 @@ The screen as a whole
 	{{ j.n }} comptés
 No answer counts yet: a model counts if it searched the web, and only its first answer.
 	Aucune réponse ne compte pour l'instant : un modèle compte s'il a cherché sur le web, et seulement sa première réponse.
-A stock is kept when more than half of the counted models keep it. One that only some models keep is contested: you may still analyse it.
-	Une action est gardée quand plus de la moitié des modèles comptés la gardent. Celle que seuls certains modèles gardent est contestée : vous pouvez quand même l'analyser.
-A model not asked yet could settle the contested ones:
-	Un modèle pas encore interrogé pourrait trancher les contestées :
-Joint
-	Avis croisé
+The list keeps every stock that at least one counted model kept, the most kept first. Between stocks kept as often, the one the models put earlier comes first.
+	La liste garde chaque action qu'au moins un modèle compté a gardée, les plus gardées d'abord. À égalité, celle que les modèles ont placée plus haut passe devant.
 Kept by
 	Gardée par
 Dropped by
@@ -1832,8 +1828,6 @@ weaker_than_peers
 	moins bonne que ses pairs
 pick
 	gardée
-contested
-	contestée
 dropped
 	écartée
 

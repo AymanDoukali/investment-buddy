@@ -422,14 +422,6 @@ def triage_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: da
             "web_search_used": data["web_search_used"], "sources": data["sources"], "conflicts": data["data_conflicts"], "missing": data["missing"]}
 
 
-def _joint_triage(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
-    """The joint opinion on a triage (consensus.aggregate_triage), and the models not asked yet when the voters are not unanimous."""
-    joint = consensus.aggregate_triage(voters)
-    asked = {consensus.key(a["model_label"]) for a in answers}
-    joint["unused"] = [m for m in models(conn) if consensus.key(m) not in asked] if any(r["status"] == "contested" for r in joint["rows"]) else []
-    return joint | {"decisions": decisions, "kind": "triage"}
-
-
 def _joint_review(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
     """The joint opinion on a review (consensus.aggregate_review) with the orders of its priorities and of its EXITs."""
     joint = consensus.aggregate_review(voters)
@@ -472,7 +464,7 @@ def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], hel
     if not voters:
         return {"n": 0, "decisions": decisions}
     if pack["contract"].startswith("triage/"):
-        return _joint_triage(conn, pack, answers, voters, decisions)
+        return consensus.aggregate_triage(voters) | {"decisions": decisions, "kind": "triage"}
     if pack["contract"].startswith("portfolio_review/"):
         return _joint_review(conn, pack, answers, voters, decisions)
     joint = consensus.aggregate(voters, held)
