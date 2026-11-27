@@ -343,3 +343,75 @@ Exemple : un fonds monde commence par les États-Unis.
 ### `etf_score` — Score et rang
 Compare les ETFs affichés : par défaut la moitié du score est le percentile des frais (le moins cher est le meilleur) et l'autre moitié le percentile de l'encours (le plus gros est le meilleur) ; les poids sont dans config.yaml. Le score est recalculé sur les lignes que la zone de filtre laisse : taper `S&P 500` classe les fonds S&P 500 entre eux. Il mesure le coût et la taille du fonds, pas ce dans quoi il investit, ni la fidélité avec laquelle il suit son indice. Avec une seule ligne il n'y a rien à comparer.
 Exemple : parmi les fonds S&P 500, le moins cher et le plus gros a un score proche de 100.
+
+## 8. Glossaire
+
+Définitions générales des termes employés dans les pages. Elles ne donnent aucun chiffre du système : les chiffres sont dans les pages.
+
+### `term_snapshot` — Relevé du compte
+Une photo de votre compte IG à un instant donné : positions, quantités, valeur et liquidités. Un relevé n'est jamais modifié ensuite ; l'historique du compte est la suite de ces photos.
+Exemple : chaque synchronisation enregistre un relevé.
+
+### `term_pnl` — Gain ou perte
+Ce que vaut un investissement maintenant moins ce que vous avez payé, taxe sur les transactions comprise. Il est latent tant que vous détenez la valeur et réalisé une fois vendue.
+Exemple : acheté 1 000 EUR et valant 1 100 EUR : un gain de 100 EUR, soit +10 %.
+
+### `term_twr` — Rendement pondéré par le temps
+La performance du compte lui-même, sans l'effet de vos versements et retraits. C'est le chiffre à comparer à un ETF ou à un autre investisseur.
+Exemple : un gros versement juste avant une baisse ne le change pas, car chaque période est enchaînée à la suivante.
+
+### `term_xirr` — Rendement pondéré par les flux (XIRR)
+Le taux annuel auquel l'argent que vous avez versé aurait grossi pour atteindre la valeur d'aujourd'hui, chaque versement étant compté depuis sa date. Il dépend du moment de vos versements. Sur une courte période, le chiffre annuel est extrapolé et peu fiable.
+Exemple : 5 % veut dire que vos versements ont grossi comme s'ils avaient rapporté 5 % par an.
+
+### `term_flat_tax` — Flat tax (PFU)
+En France, le taux unique qui taxe les gains de vente de titres et les dividendes d'un compte-titres ordinaire. La page Performance ne fait qu'une estimation, avec le taux de config.yaml : ce n'est pas une déclaration d'impôt.
+Exemple : un gain réalisé net de 1 000 EUR est taxé au taux unique, et une perte nette est reportée pour réduire les gains suivants.
+
+### `term_shadow` — Portefeuille témoin
+Ce que vaudraient aujourd'hui vos versements si chacun avait été placé, à la même date, dans un ETF de référence plutôt que dans vos propres choix. Il répond à la question : ne rien faire de malin aurait-il été mieux ?
+Exemple : si votre compte vaut moins que le portefeuille témoin, l'ETF a fait mieux.
+
+### `term_spread` — Spread
+L'écart entre le prix auquel vous pouvez acheter et celui auquel vous pouvez vendre au même instant. C'est un coût payé à chaque transaction.
+Exemple : acheté à 100,10 puis revendu juste après à 100,00 : le spread a coûté 0,10 par action.
+
+### `term_isin` — ISIN
+Le code international qui identifie un titre : deux lettres pour le pays, neuf caractères et une clé de contrôle. Il est le même sur toutes les places, il désigne donc la société ou le fonds, contrairement à un ticker.
+Exemple : une même action cotée sur deux places a deux tickers mais un seul ISIN.
+
+### `term_pack` — Dossier d'analyse
+Le fichier que Python prépare pour une analyse : vos positions, les chiffres de la valeur, ses prix et les règles. Il ne contient que des faits calculés par Python. Vous ne l'écrivez jamais vous-même.
+Exemple : le dossier d'une action contient son historique de prix, ses ratios et la taille de votre position.
+
+### `term_prompt` — Prompt
+Le texte que vous copiez dans ChatGPT ou Claude : les règles, la tâche, le format de la réponse et le dossier. Copiez-le tel quel, en entier.
+Exemple : le bouton Copier le prompt le place dans votre presse-papiers ; vous le collez dans la conversation du modèle.
+
+### `term_verdict` — Verdicts
+La décision proposée par le modèle. Pour une valeur que vous détenez : HOLD (garder), ADD (acheter plus), TRIM (vendre une partie), EXIT (tout vendre). Pour une valeur que vous ne détenez pas : BUY (acheter), WATCH (la suivre sans acheter), AVOID (éviter). Python applique ses propres règles avant d'afficher le verdict final, et vous passez l'ordre vous-même.
+Exemple : TRIM sur une valeur devenue une très grosse part du compte.
+
+### `term_conviction` — Conviction
+Le degré de certitude que le modèle déclare pour son verdict : faible, moyenne ou forte. C'est une déclaration du modèle, pas une probabilité mesurée.
+Exemple : une conviction forte doit quand même passer les règles de Python avant qu'un ordre soit dimensionné.
+
+### `term_thesis` — Thèse
+La raison de détenir ou d'acheter une valeur, en quelques phrases : ce que fait bien l'entreprise, pourquoi le cours devrait monter, et ce que le marché ne voit peut-être pas.
+Exemple : un leader de son secteur dont les marges progressent et que le cours ne reflète pas encore.
+
+### `term_kill` — Signal d'invalidation
+Un fait qui, s'il se produit, prouve que la thèse est fausse et demande de revoir la valeur, quoi que fasse le cours.
+Exemple : le chiffre d'affaires baisse deux trimestres de suite.
+
+### `term_entry` — Condition d'entrée
+Ce qui doit être vrai avant d'acheter une valeur seulement suivie : un prix, ou un événement comme de nouveaux résultats.
+Exemple : acheter si le cours passe sous 40.
+
+### `term_max_buy` — Prix d'achat maximal
+Le prix le plus haut auquel, selon l'analyse, acheter vaut encore la peine. Au-dessus, le conseil est d'attendre.
+Exemple : avec un prix d'achat maximal de 50, une action à 55 n'est pas encore un achat.
+
+### `term_p_beat` — Probabilité de battre la référence
+L'estimation du modèle lui-même que l'action fera mieux que l'ETF de référence sur l'horizon de l'analyse. C'est un avis du modèle, pas un résultat mesuré : la page Qualité des avis vérifie ensuite si ces avis étaient justes.
+Exemple : 60 % veut dire que le modèle juge plus probable qu'improbable que l'action batte l'ETF.

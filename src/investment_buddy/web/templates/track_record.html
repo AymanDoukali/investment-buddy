@@ -21,4 +21,5 @@
   </form>
 {% endif %}
 <div id="track-eval" hx-get="/track-record/status" hx-trigger="load" hx-swap="outerHTML"><div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
+{% from "_macros.html" import words %}{{ words("term_verdict", "term_conviction", "term_p_beat", "term_shadow") }}
 {% endblock %}

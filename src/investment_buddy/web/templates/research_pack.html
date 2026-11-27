@@ -66,4 +66,5 @@
 {% if data.consensus %}{% include ({"triage": "_research_triage_joint.html", "portfolio_review": "_research_review_joint.html"}.get(data.kind, "_research_consensus.html")) %}{% endif %}
 {% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_pack", "term_prompt", "term_verdict", "term_conviction", "term_thesis", "term_kill", "term_entry", "term_max_buy", "term_p_beat") }}
 {% endblock %}

@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num, execution, order_costs, verdict %}
+{% from "_macros.html" import sign, num, execution, order_costs, verdict, term %}
 {% set j = data.consensus %}
 <div class="card" id="consensus">
   <h2 class="card-title">Joint opinion of the models</h2>
@@ -7,12 +7,12 @@
   {% else %}
     {% if j.n == 1 %}<p class="note">Only one answer counts: it is not cross-checked.</p>{% endif %}
     <div class="stats">
-      <div class="stat"><div class="label">Decision of the models</div><div class="value">{{ verdict(j.action) }}</div><div class="sub">Conviction: <strong>{{ _(j.conviction) }}</strong> (the lowest of the models)</div></div>
+      <div class="stat"><div class="label">{{ term("term_verdict", _("Decision of the models")) }}</div><div class="value">{{ verdict(j.action) }}</div><div class="sub">{{ term("term_conviction") }}: <strong>{{ _(j.conviction) }}</strong> (the lowest of the models)</div></div>
       <div class="stat"><div class="label">After the rules of Python</div><div class="value">{{ j.python_action }}</div>
         <div class="sub">{% if j.reasons %}{% for r in j.reasons %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}No rule lowers the action.{% endif %}</div></div>
       <div class="stat"><div class="label">Expected return</div><div class="value {{ sign(j.expected_return.median) }}">{{ num(j.expected_return.median, "%+.1f") }} %</div>
         <div class="sub">From <strong>{{ num(j.expected_return.low, "%+.1f") }} %</strong> to <strong>{{ num(j.expected_return.high, "%+.1f") }} %</strong></div></div>
-      <div class="stat"><div class="label">Probability of beating the benchmark</div><div class="value">{{ "%.0f"|format(j.p_beat.median * 100) }} %</div>
+      <div class="stat"><div class="label">{{ term("term_p_beat", _("Probability of beating the benchmark")) }}</div><div class="value">{{ "%.0f"|format(j.p_beat.median * 100) }} %</div>
         <div class="sub">From <strong>{{ "%.0f"|format(j.p_beat.low * 100) }} %</strong> to <strong>{{ "%.0f"|format(j.p_beat.high * 100) }} %</strong></div></div>
       <div class="stat"><div class="label">Suggested order</div>
         <div class="value">{% if j.order.kind == "buy" %}{{ _("Buy") }} {{ "%.0f"|format(j.order.amount) }} <small>{{ currency }}</small>{% elif j.order.kind == "sell" %}{{ _("Sell") }} {{ "%.0f"|format(j.order.amount) }} <small>{{ currency }}</small>{% else %}—{% endif %}</div>

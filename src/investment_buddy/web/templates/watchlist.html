@@ -55,4 +55,5 @@
     <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
   </div>
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_isin", "term_entry", "term_kill", "term_thesis") }}
 {% endblock %}

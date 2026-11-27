@@ -118,7 +118,7 @@
 
       <h3 class="card-title">Valuation cap and warnings</h3>
       <div class="toolbar">
-        <label><span><input type="checkbox" name="valuation_on"{% if p.valuation.enabled %} checked{% endif %}> Reject the most expensive by {{ p.valuation.field }}</span>{{ hint("valuation_cap") }}</label>
+        <label><span><input type="checkbox" name="valuation_on"{% if p.valuation.enabled %} checked{% endif %}> Reject the most expensive by {{ (explain(p.valuation.field) or {}).title or p.valuation.field }}</span>{{ hint("valuation_cap") }}</label>
         <label>Percentile of the sector (%)<input type="number" min="1" max="100" step="any" name="valuation_percentile" value="{{ "%.0f"|format(p.valuation.max_percentile * 100) }}"></label>
         {% for f in p.flags %}<label>Warn if {{ f.field }} {{ f.op }}<input type="number" step="any" name="flag_{{ loop.index0 }}_value" value="{{ f.value }}">{{ hint(f.field) }}</label>{% endfor %}
       </div>

@@ -138,7 +138,7 @@ Start exploration
 Database
 	Base de données
 Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.
-	Transforme les captures du portefeuille ci-dessous en snapshots. Écrit dans data/investment.db, ne contacte jamais IG.
+	Transforme les captures du portefeuille ci-dessous en relevés. Écrit dans data/investment.db, ne contacte jamais IG.
 Import captures into the database
 	Importer les captures dans la base
 Captures
@@ -154,7 +154,7 @@ No capture yet. Click "Start exploration", log in to IG in the Edge window and b
 Import failed: {{ r.error }}
 	Échec de l'import : {{ r.error }}
 {{ r.imported }} new snapshot(s) stored, {{ r.already_present }} already present; {{ r.ledger_new }} new ledger entries; {{ r.history_new }} new value-history points.
-	{{ r.imported }} nouveau(x) snapshot(s) enregistré(s), {{ r.already_present }} déjà présent(s) ; {{ r.ledger_new }} nouvelle(s) écriture(s) du journal ; {{ r.history_new }} nouveau(x) point(s) d'historique de valeur.
+	{{ r.imported }} nouveau(x) relevé(s) enregistré(s), {{ r.already_present }} déjà présent(s) ; {{ r.ledger_new }} nouvelle(s) écriture(s) du journal ; {{ r.history_new }} nouveau(x) point(s) d'historique de valeur.
 View portfolio
 	Voir le portefeuille
 {{ r.problems|length }} problem(s), the affected captures were skipped:
@@ -184,7 +184,7 @@ status {{ entry.status }}, {{ entry.size }} bytes, sha256 {{ entry.sha256 }}, ca
 
 # Sync
 Last snapshot:
-	Dernier snapshot :
+	Dernier relevé :
 {{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago
 	{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, il y a {{ v.age_hours }} h
 none yet
@@ -194,7 +194,7 @@ unknown
 Run details
 	Détails du lancement
 Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }} (full range: {{ _("yes") if s.full_history_seen else _("no") }}), transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }}, new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }},
-	Début {{ s.started_at_utc[:19].replace("T", " ") }} UTC, fin {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Pages du portefeuille : {{ s.assets_pages }}, historique de valeur : {{ _("yes") if s.history_seen else _("no") }} (période complète : {{ _("yes") if s.full_history_seen else _("no") }}), transactions : {{ _("yes") if s.ledger_seen else _("no") }}, pages d'instruments : {{ s.instruments_visited }}, nouveaux snapshots : {{ s.snapshots_new }}, nouvelles écritures du journal : {{ s.ledger_new }},
+	Début {{ s.started_at_utc[:19].replace("T", " ") }} UTC, fin {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Pages du portefeuille : {{ s.assets_pages }}, historique de valeur : {{ _("yes") if s.history_seen else _("no") }} (période complète : {{ _("yes") if s.full_history_seen else _("no") }}), transactions : {{ _("yes") if s.ledger_seen else _("no") }}, pages d'instruments : {{ s.instruments_visited }}, nouveaux relevés : {{ s.snapshots_new }}, nouvelles écritures du journal : {{ s.ledger_new }},
 executed orders: {{ s.orders_pages }} of {{ s.orders_total_pages }} pages, {{ s.orders_new }} new.
 	ordres exécutés : {{ s.orders_pages }} pages sur {{ s.orders_total_pages }}, {{ s.orders_new }} nouveau(x).
 Daily bars (reference ETFs and watchlist): {{ s.benchmark_bars_new }} new.
@@ -206,7 +206,7 @@ Scheduled run, attempts: {{ s.attempts }}.
 No run yet.
 	Aucun lancement pour l'instant.
 One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day. An expired session is renewed with the login from .env. To watch a run or log in by hand, run
-	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un snapshot, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env. Pour suivre un lancement ou vous connecter à la main, exécutez
+	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un relevé, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env. Pour suivre un lancement ou vous connecter à la main, exécutez
 
 # Portfolio
 Total value
@@ -216,7 +216,7 @@ Positions value
 positions + cash, value history of {{ s.total_value_date }}
 	positions + liquidités, historique de valeur du {{ s.total_value_date }}
 no value history captured with this snapshot
-	aucun historique de valeur capturé avec ce snapshot
+	aucun historique de valeur capturé avec ce relevé
 Profit and loss on positions
 	Plus et moins-values sur les positions
 positions value {{ s.positions_value }} {{ s.currency }}
@@ -228,11 +228,11 @@ derived from the value history
 Derived: total value minus the positions value. Not an IG field.
 	Déduit : valeur totale moins valeur des positions. Ce n'est pas un champ IG.
 no value history was captured with this snapshot
-	aucun historique de valeur n'a été capturé avec ce snapshot
+	aucun historique de valeur n'a été capturé avec ce relevé
 Positions
 	Positions
 Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.
-	Trois sources, gardées séparées : la série quotidienne d'IG (value/history, la capture la plus récente l'emporte pour chaque jour), le total de chacun de nos snapshots, et vos versements cumulés tels que vous les avez classés. Une ligne est interrompue quand un jour n'a pas de données ; rien n'est interpolé.
+	Trois sources, gardées séparées : la série quotidienne d'IG (value/history, la capture la plus récente l'emporte pour chaque jour), le total de chacun de nos relevés, et vos versements cumulés tels que vous les avez classés. Une ligne est interrompue quand un jour n'a pas de données ; rien n'est interpolé.
 Chart of the total value over time
 	Graphique de la valeur totale dans le temps
 Positions view
@@ -248,7 +248,7 @@ Loss
 Gain
 	Gain
 Size = value · colour = P&amp;L % (full at ±{{ "%g"|format(chart.cap) if chart else "" }} %)
-	Taille = valeur · couleur = P&amp;L % (pleine à ±{{ "%g"|format(chart.cap) if chart else "" }} %)
+	Taille = valeur · couleur = Gain/perte % (pleine à ±{{ "%g"|format(chart.cap) if chart else "" }} %)
 Filter
 	Filtrer
 Ticker, name or ISIN
@@ -270,13 +270,13 @@ Last price
 Value
 	Valeur
 P&amp;L
-	P&amp;L
+	Gain/perte
 P&amp;L %
-	P&amp;L %
+	Gain/perte %
 Position updated
 	Position mise à jour
 IG field updatedAt. It does not move with the price; the price is as of the snapshot time.
-	Champ IG updatedAt. Il ne bouge pas avec le prix ; le prix est celui de l'heure du snapshot.
+	Champ IG updatedAt. Il ne bouge pas avec le prix ; le prix est celui de l'heure du relevé.
 Deposits, classified by you ({{ c.deposit.count }})
 	Versements, classés par vous ({{ c.deposit.count }})
 Other credits (bonus, small credits)
@@ -312,17 +312,17 @@ Value over time
 Chart of the portfolio value against the reference ETFs
 	Graphique de la valeur du portefeuille face aux ETF de référence
 Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF, priced up to its last closed day. The dashed step is the money you put in.
-	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point }}). Une ligne fantôme est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
+	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point }}). Une ligne témoin est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
 Portfolio against the shadow portfolios
-	Portefeuille face aux portefeuilles fantômes
+	Portefeuille face aux portefeuilles témoins
 Portfolio <small>{{ d.ref.end }}</small>
 	Portefeuille <small>{{ d.ref.end }}</small>
 Read on {{ d.ref.end }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.
-	Lu au {{ d.ref.end }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier snapshot.
+	Lu au {{ d.ref.end }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier relevé.
 The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ '%.2f %%'|format(d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until }}.
 	Les mêmes crédits aux mêmes dates placés dans cet ETF : chacun achète à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, coût de {{ '%.2f %%'|format(d.shadow_cost * 100) }} par achat. Valorisé à la clôture du {{ s.priced_until }}.
 Shadow {{ s.symbol.split(":")[-1] }}
-	Fantôme {{ s.symbol.split(":")[-1] }}
+	Témoin {{ s.symbol.split(":")[-1] }}
 Gain after estimated tax
 	Gain après impôt estimé
 Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point }}.
@@ -334,7 +334,7 @@ Yearly rate that makes the money in grow to today's value, each credit counted f
 Money-weighted return (XIRR, per year)
 	Rendement pondéré par les flux (XIRR, par an)
 Portfolio minus shadow (gain)
-	Portefeuille moins fantôme (gain)
+	Portefeuille moins témoin (gain)
 No reference prices yet: the next sync fetches them.
 	Pas encore de prix de référence : la prochaine synchronisation les récupère.
 {{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.
@@ -384,7 +384,7 @@ IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(",
 
 # Positions
 What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}
-	Ce que chaque instrument a rapporté au compte, du pire au meilleur. Lu au {{ d.at[:16].replace("T", " ") }} UTC, le snapshot le plus proche du dernier jour clôturé de {{ d.etf or _("the reference ETF") }}
+	Ce que chaque instrument a rapporté au compte, du pire au meilleur. Lu au {{ d.at[:16].replace("T", " ") }} UTC, le relevé le plus proche du dernier jour clôturé de {{ d.etf or _("the reference ETF") }}
 Total gain
 	Gain total
 matches the account
@@ -448,19 +448,19 @@ Price of the selected position with its average cost and quantity
 How to read this chart
 	Comment lire ce graphique
 The price has one point per snapshot, dated by the capture time (IG gives no price time); an instrument without snapshot (for example a sold one) shows no price. The average cost and the quantity are rebuilt from your executed orders: a buy adds its quantity and what you paid, tax included; a sale lowers the quantity at the current average. The dashed line is IG's own average price, which leaves the transaction tax out. Triangles are the orders, at the price paid per unit, and the thin line joins them: it is the price derived from your movements, not a market price.
-	Le prix a un point par snapshot, daté de l'heure de capture (IG ne donne pas l'heure du prix) ; un instrument sans snapshot (par exemple un instrument vendu) n'a pas de prix. Le coût moyen et la quantité sont reconstitués à partir de vos ordres exécutés : un achat ajoute sa quantité et ce que vous avez payé, taxe comprise ; une vente réduit la quantité au coût moyen du moment. La ligne en pointillés est le prix moyen propre à IG, qui exclut la taxe sur les transactions. Les triangles sont les ordres, au prix payé par unité, et la ligne fine les relie : c'est le prix déduit de vos mouvements, pas un prix de marché.
+	Le prix a un point par relevé, daté de l'heure de capture (IG ne donne pas l'heure du prix) ; un instrument sans relevé (par exemple un instrument vendu) n'a pas de prix. Le coût moyen et la quantité sont reconstitués à partir de vos ordres exécutés : un achat ajoute sa quantité et ce que vous avez payé, taxe comprise ; une vente réduit la quantité au coût moyen du moment. La ligne en pointillés est le prix moyen propre à IG, qui exclut la taxe sur les transactions. Les triangles sont les ordres, au prix payé par unité, et la ligne fine les relie : c'est le prix déduit de vos mouvements, pas un prix de marché.
 check
 	contrôle
 The rebuilt quantity equals IG's for {{ q.matching }} of {{ q.positions }} positions at the latest snapshot
-	La quantité reconstituée est égale à celle d'IG pour {{ q.matching }} positions sur {{ q.positions }} au dernier snapshot
+	La quantité reconstituée est égale à celle d'IG pour {{ q.matching }} positions sur {{ q.positions }} au dernier relevé
 (differs: {{ q.wrong|join(", ") }})
 	(diffère : {{ q.wrong|join(", ") }})
 Days without a snapshot
-	Jours sans snapshot
+	Jours sans relevé
 {{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots): {{ data.missing_days|join(", ") }}
-	{{ data.missing_days|length }} jour(s) entre le premier et le dernier snapshot ({{ data.snapshot_count }} snapshots) : {{ data.missing_days|join(", ") }}
+	{{ data.missing_days|length }} jour(s) entre le premier et le dernier relevé ({{ data.snapshot_count }} relevés) : {{ data.missing_days|join(", ") }}
 None between the first and the last of the {{ data.snapshot_count }} snapshots.
-	Aucun entre le premier et le dernier des {{ data.snapshot_count }} snapshots.
+	Aucun entre le premier et le dernier des {{ data.snapshot_count }} relevés.
 
 # Orders
 Filled orders
@@ -741,8 +741,8 @@ lower is better
 	plus bas est mieux
 Valuation cap and warnings
 	Plafond de valorisation et alertes
-Reject the most expensive by {{ p.valuation.field }}
-	Rejeter les plus chères selon {{ p.valuation.field }}
+Reject the most expensive by {{ (explain(p.valuation.field) or {}).title or p.valuation.field }}
+	Rejeter les plus chères selon {{ (explain(p.valuation.field) or {}).title or p.valuation.field }}
 Percentile of the sector (%)
 	Percentile du secteur (%)
 Warn if {{ f.field }} {{ f.op }}
@@ -902,8 +902,6 @@ Copy the repair prompt
 	Copier le prompt de correction
 Decision of the model
 	Décision du modèle
-Conviction:
-	Conviction :
 After the rules of Python
 	Après les règles de Python
 No rule lowers the action.
@@ -920,8 +918,8 @@ Reward / risk:
 	Gain / risque :
 Close now
 	Cours actuel
-· maximum buy price
-	· prix d'achat maximum
+maximum buy price
+	prix d'achat maximum
 · review by
 	· à revoir avant le
 The prices of the scenarios were set when the close was
@@ -1154,7 +1152,7 @@ Portfolio review
 Python reads your whole account, flags what deserves a look and prepares the pack and the prompt. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG.
 	Python lit tout ton compte, signale ce qui mérite un coup d'œil et prépare le dossier et le prompt. Tu colles le prompt dans ChatGPT ou Claude toi-même : rien n'est envoyé depuis cette page et rien n'est récupéré chez IG.
 The snapshot of the account is
-	Le snapshot du compte a
+	Le relevé du compte a
 days old: run a Sync first, or the weights may have moved.
 	jours : lance d'abord un Sync, sinon les poids ont pu bouger.
 The account, as Python sees it
@@ -1413,7 +1411,7 @@ Sort
 Nothing to do today ✓
 	Rien à faire aujourd'hui ✓
 Snapshot of {{ s.captured_at_utc|local }}.
-	Snapshot du {{ s.captured_at_utc|local }}.
+	Relevé du {{ s.captured_at_utc|local }}.
 The prompt to copy
 	Le prompt à copier
 The data it carries (the pack)
@@ -1599,7 +1597,7 @@ No screener capture for {h} h.
 Last sync: {outcome}{tries}. {message}
 	Dernière synchronisation : {outcome}{tries}. {message}
 No snapshot for {h} h.
-	Aucun snapshot depuis {h} h.
+	Aucun relevé depuis {h} h.
 Capture not found.
 	Capture introuvable.
 Example:
@@ -1638,7 +1636,7 @@ the close is above the maximum buy price
 the stock no longer passes the screen
 	l'action ne passe plus le screen
 a kill criterion is met: review the thesis
-	un critère d'invalidation est atteint : revoyez la thèse
+	un signal d'invalidation est atteint : revoyez la thèse
 an entry condition is met
 	une condition d'entrée est atteinte
 the pack is older than the maximum age: build a new one
@@ -1756,7 +1754,7 @@ no position to sell
 no order for this action
 	aucun ordre pour cette action
 no snapshot of the account yet
-	aucun snapshot du compte pour l'instant
+	aucun relevé du compte pour l'instant
 
 counted
 	compte
@@ -1792,7 +1790,7 @@ over the cap of a stock
 sector over its cap
 	secteur au-dessus de son plafond
 a kill criterion is met
-	un critère d'invalidation est atteint
+	un signal d'invalidation est atteint
 review date passed
 	date de revue dépassée
 results due soon
@@ -1808,7 +1806,7 @@ no sector known
 the account was captured again since this pack: its weights may have moved
 	le compte a été capturé à nouveau depuis ce dossier : ses poids ont pu bouger
 no snapshot of the account yet: run a Sync
-	aucun snapshot du compte pour l'instant : lance un Sync
+	aucun relevé du compte pour l'instant : lance un Sync
 
 an action other than HOLD is confirmed by a deep dive
 	une action autre que HOLD se confirme par une analyse approfondie
@@ -1881,7 +1879,7 @@ The ticked rows are the proposals of Python. Untick an order to leave it for lat
 Track record
 	Suivi des conseils
 No deep dive to follow yet.
-	Aucun deep dive à suivre pour l'instant.
+	Aucune analyse complète à suivre pour l'instant.
 {right} right out of {judged} judged so far.
 	{right} justes sur {judged} jugés pour l'instant.
 Too few to conclude: at least {n} are needed.
@@ -1907,13 +1905,13 @@ not judged
 no price
 	pas de prix
 Tick the deep dives to evaluate: each advice is compared with the world ETF since its date. The prices are IG's, in euros.
-	Cochez les deep dives à évaluer : chaque conseil est comparé à l'ETF monde depuis sa date. Les prix sont ceux d'IG, en euros.
+	Cochez les analyses complètes à évaluer : chaque conseil est comparé à l'ETF monde depuis sa date. Les prix sont ceux d'IG, en euros.
 Latest IG price
 	Dernier prix IG
 Evaluate this deep dive
-	Évaluer ce deep dive
+	Évaluer cette analyse complète
 Evaluate the ticked deep dives
-	Évaluer les deep dives cochés
+	Évaluer les analyses complètes cochées
 The button contacts IG: it fetches the prices of each ticked stock whose prices of today are not stored yet (about a minute per stock, one after the other), then shows the evaluation. Nothing is kept.
 	Le bouton contacte IG : il récupère les prix de chaque action cochée dont les prix du jour ne sont pas encore stockés (environ une minute par action, l'une après l'autre), puis affiche l'évaluation. Rien n'est conservé.
 Fetching IG's prices
@@ -1925,7 +1923,7 @@ Some prices could not be refreshed: the evaluation uses the latest ones stored (
 Nothing to evaluate.
 	Rien à évaluer.
 Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. This evaluation is not kept: tick the deep dives again to redo it.
-	Juste : un conseil d'achat dont l'action a battu l'ETF monde depuis, ou un conseil de vente ou d'évitement dont l'action a fait moins bien. HOLD et WATCH ne sont pas jugés. Avant {n} jours, le verdict est trop tôt. Cette évaluation n'est pas conservée : cochez à nouveau les deep dives pour la refaire.
+	Juste : un conseil d'achat dont l'action a battu l'ETF monde depuis, ou un conseil de vente ou d'évitement dont l'action a fait moins bien. HOLD et WATCH ne sont pas jugés. Avant {n} jours, le verdict est trop tôt. Cette évaluation n'est pas conservée : cochez à nouveau les analyses complètes pour la refaire.
 Tick at least one pack.
 	Cochez au moins un dossier.
 An evaluation is already running: wait for it to finish.
@@ -1963,11 +1961,11 @@ pick
 dropped
 	écartée
 The snapshot is {days} days old: the weights and prices may have moved.
-	Le snapshot a {days} jours : les poids et les prix ont pu bouger.
+	Le relevé a {days} jours : les poids et les prix ont pu bouger.
 close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %
 	cours {close} sous le maximum {max} {currency}, analyse d'il y a {days} jours, rendement attendu {ret} %
 since the snapshot of {date} UTC
-	depuis le snapshot du {date} UTC
+	depuis le relevé du {date} UTC
 Dates of the TradingView capture of {date}: a company may have moved its date.
 	Dates de la capture TradingView du {date} : une société a pu déplacer sa date.
 weekly
@@ -2324,6 +2322,12 @@ Press Prepare the pack: Python gathers the data of the stock and writes the ques
 	Appuyez sur Préparer le dossier : Python rassemble les données de la valeur et rédige la question pour le modèle.
 You then copy that question and ask ChatGPT or Claude yourself. Nothing is sent from this page.
 	Vous copiez ensuite cette question et la posez vous-même à ChatGPT ou Claude. Rien n'est envoyé depuis cette page.
+Glossary
+	Glossaire
+Words on this page:
+	Mots de cette page :
+What the words of the pages mean. A dotted word with a ? opens its definition on the spot.
+	Ce que veulent dire les mots des pages. Un mot en pointillés suivi d'un ? ouvre sa définition sur place.
 
 [js]
 Light mode
@@ -2331,7 +2335,7 @@ Light mode
 Dark mode
 	Mode sombre
 Price (our snapshots)
-	Prix (nos snapshots)
+	Prix (nos relevés)
 Average price (IG, tax not included)
 	Prix moyen (IG, taxe non incluse)
 Average cost (rebuilt, tax included)
@@ -2349,7 +2353,7 @@ Quantity
 units
 	unités
 No snapshot and no order for this instrument.
-	Aucun snapshot ni ordre pour cet instrument.
+	Aucun relevé ni ordre pour cet instrument.
 Money in
 	Argent investi
 In
@@ -2359,21 +2363,21 @@ Your portfolio
 You
 	Vous
 Shadow
-	Fantôme
+	Témoin
 IG daily value
 	Valeur quotidienne IG
 Our snapshots
-	Nos snapshots
+	Nos relevés
 Money in (deposits)
 	Argent investi (versements)
 No position in this snapshot.
-	Aucune position dans ce snapshot.
+	Aucune position dans ce relevé.
 Value
 	Valeur
 of positions
 	des positions
 P&L
-	P&L
+	Gain/perte
 Avg price
 	Prix moyen
 Last price

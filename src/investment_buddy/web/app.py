@@ -1,3 +1,4 @@
+import itertools
 import json
 import re
 import sqlite3
@@ -59,6 +60,7 @@ templates.set_global("language_cookie_days", _cfg.web.language_cookie_days)
 # a changed static file gets a new address, so that the browser never keeps an old script or stylesheet
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
+templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
 templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))
 
 @app.middleware("http")
@@ -1472,6 +1474,12 @@ def catalog_start(request: Request):
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     return _sync_panel(request)
+
+
+@app.get("/glossary")
+def glossary(request: Request):
+    terms = {k: v for k, v in explain.entries(i18n.lang.get()).items() if k.startswith("term_")}
+    return templates.TemplateResponse(request, "glossary.html", {"page": "glossary", "terms": terms})
 
 
 @app.get("/raw-data")

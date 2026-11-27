@@ -24,8 +24,8 @@
                      ("Find ideas", [("screening", "Screening"), ("etfs", "ETFs"), ("watchlist", "Watchlist")]),
                      ("Analyses", [("research", "LLM analysis"), ("results", "After the results"), ("briefings", "Briefings")]),
                      ("System results", [("performance", "Performance"), ("track_record", "Track record"), ("follow", "Follow-up")])] %}
-  {% set icons = {"Today": "today", "My portfolio": "portfolio", "Find ideas": "search", "Analyses": "chat", "System results": "trend", "sync": "refresh", "raw_data": "database"} %}
-  {% set tools = [("sync", "Sync"), ("raw_data", "Raw data")] %}
+  {% set icons = {"Today": "today", "My portfolio": "portfolio", "Find ideas": "search", "Analyses": "chat", "System results": "trend", "sync": "refresh", "raw_data": "database", "glossary": "info"} %}
+  {% set tools = [("sync", "Sync"), ("raw_data", "Raw data"), ("glossary", "Glossary")] %}
   {% set here = namespace(tabs=none) %}
   {% for name, tabs in sections %}{% for key, label in tabs %}{% if key == page %}{% set here.tabs = tabs %}{% set here.name = name %}{% endif %}{% endfor %}{% endfor %}
   <div class="shell">

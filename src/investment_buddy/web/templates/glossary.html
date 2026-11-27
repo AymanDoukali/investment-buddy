@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Glossary") }} · {% endblock %}
+{% block content %}
+<h1>{{ _("Glossary") }}</h1>
+<p class="lead">{{ _("What the words of the pages mean. A dotted word with a ? opens its definition on the spot.") }}</p>
+<div class="card">
+  <dl class="glossary">
+    {% for key, e in terms.items() %}
+    <dt id="{{ key }}">{{ e.title }}</dt>
+    <dd>{{ e.short }}<em>{{ _("Example:") }} {{ e.example }}</em></dd>
+    {% endfor %}
+  </dl>
+</div>
+{% endblock %}

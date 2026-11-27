@@ -104,4 +104,5 @@
   <script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>
   <script src="/static/performance.js?v={{ static_v('performance.js') }}"></script>
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_twr", "term_xirr", "term_shadow", "term_flat_tax", "term_pnl") }}
 {% endblock %}

@@ -83,4 +83,5 @@
 </div>
 {% endfor %}
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_pack", "term_prompt", "term_verdict", "term_conviction") }}
 {% endblock %}

@@ -8,6 +8,10 @@
 {% macro hint(key) %}{% set e = explain(key) %}{% if e %}<span class="hint">{{ e.short }}{% if e.example %} <em>{{ _("Example:") }} {{ e.example }}</em>{% endif %}</span>{% endif %}{% endmacro %}
 {# The same text as a tooltip, to put inside a tag: <th{{ tip("score") }}>. #}
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
+{# A word that explains itself: dotted, with a ? that opens its glossary text (docs/filters.md) in a native popover (click, Enter or touch; Esc or a click outside closes it). Once per key on a page. #}
+{% macro term(key, label=None) %}{% set e = explain(key) %}{% if e %}{% set uid = "term-" ~ key ~ "-" ~ term_id() %}<button type="button" class="term" popovertarget="{{ uid }}">{{ label or e.title }}<span class="term-q" aria-hidden="true">?</span></button><span id="{{ uid }}" popover class="term-pop"><strong>{{ e.title }}</strong>{{ e.short }}<em>{{ _("Example:") }} {{ e.example }}</em><a href="/glossary#{{ key }}">{{ _("Glossary") }}</a></span>{% else %}{{ label }}{% endif %}{% endmacro %}
+{# The words of a page that have a definition, in a line at its foot: words("term_pnl", "term_snapshot"). #}
+{% macro words() %}<p class="words">{{ _("Words on this page:") }} {% for key in varargs %}{{ term(key) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endmacro %}
 {# A verdict (HOLD, ADD, TRIM, EXIT, WATCH…) as a tag: the word is always written, the colour is a second cue (green to buy or add, amber to trim, red to exit or avoid, blue to watch). #}
 {% macro verdict(a) %}<span class="tag {{ {'BUY': 'ok', 'ADD': 'ok', 'TRIM': 'sell', 'EXIT': 'bad', 'AVOID': 'bad', 'WATCH': 'buy'}.get(a, '') }}">{{ a }}</span>{% endmacro %}
 {# An icon of the sprite of base.html, in the colour of the text around it. #}

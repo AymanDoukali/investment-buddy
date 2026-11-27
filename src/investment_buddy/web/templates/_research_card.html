@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num, execution, order_costs, verdict %}
+{% from "_macros.html" import sign, num, execution, order_costs, verdict, term %}
 <div class="card" id="answer-{{ a.answer_id }}">
   <div class="card-head">
     <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small>{% if a.vote %} <span class="tag {{ 'ok' if a.vote == 'counted' else '' }}">{{ _(a.vote) }}</span>{% endif %}</h2>
@@ -21,7 +21,7 @@
     {% set c = a.card %}
     {# What the owner needs to decide comes first; the figures and the reasoning are in the details below. #}
     <div class="stats">
-      <div class="stat"><div class="label">Decision of the model</div><div class="value">{{ verdict(c.action) }}</div><div class="sub">Conviction: <strong>{{ _(c.conviction) }}</strong></div></div>
+      <div class="stat"><div class="label">{{ term("term_verdict", _("Decision of the model")) }}</div><div class="value">{{ verdict(c.action) }}</div><div class="sub">{{ term("term_conviction") }}: <strong>{{ _(c.conviction) }}</strong></div></div>
       <div class="stat"><div class="label">After the rules of Python</div><div class="value">{{ verdict(c.python_action) }}</div>
         <div class="sub">{% if c.reasons %}{% for r in c.reasons %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}No rule lowers the action.{% endif %}</div></div>
       <div class="stat"><div class="label">Suggested order</div>
@@ -31,7 +31,7 @@
     {% if c.order.sector and c.order.sector_weight is not none %}<p class="note">Sector <strong>{{ c.order.sector }}</strong> weighs <strong>{{ num(c.order.sector_weight, "%.1f") }}</strong> % of the account (maximum <strong>{{ num(c.order.sector_max, "%.0f") }}</strong> %).</p>{% endif %}
     {% for f in c.flags %}<p class="error" role="status">{{ _(f) }}</p>{% endfor %}
     <p><strong>{{ c.why }}</strong></p>
-    <p>Close now <strong>{{ num(c.close, "%.2f") }}</strong> <small>{{ c.currency }}</small> · maximum buy price <strong>{{ num(c.max_buy_price, "%.2f") }}</strong> · review by <strong>{{ c.review_by }}</strong></p>
+    <p>Close now <strong>{{ num(c.close, "%.2f") }}</strong> <small>{{ c.currency }}</small> · {{ term("term_max_buy", _("maximum buy price")) }} <strong>{{ num(c.max_buy_price, "%.2f") }}</strong> · review by <strong>{{ c.review_by }}</strong></p>
     <h3>It is wrong if</h3>
     <ul>{% for t in c.kill %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %}</li>{% endfor %}</ul>
 
@@ -58,7 +58,7 @@
       <div class="stats">
         <div class="stat"><div class="label">Expected return</div><div class="value {{ sign(c.expected_return) }}">{{ num(c.expected_return, "%+.1f") }} %</div>
           <div class="sub">Worst case <strong>{{ num(c.scenarios[0].ret, "%+.1f") }} %</strong>, best case <strong>{{ num(c.scenarios[2].ret, "%+.1f") }} %</strong></div></div>
-        <div class="stat"><div class="label">Probability of beating the benchmark</div><div class="value">{{ "%.0f"|format(c.p_beat * 100) }} %</div>
+        <div class="stat"><div class="label">{{ term("term_p_beat", _("Probability of beating the benchmark")) }}</div><div class="value">{{ "%.0f"|format(c.p_beat * 100) }} %</div>
           <div class="sub">Reward / risk: <strong>{{ num(c.reward_risk, "%.1f") }}</strong></div></div>
       </div>
       <p>Fair value <strong>{{ num(c.fair_value.low, "%.2f") }}</strong> – <strong>{{ num(c.fair_value.high, "%.2f") }}</strong></p>

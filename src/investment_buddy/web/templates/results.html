@@ -38,4 +38,5 @@
   {% else %}<p class="empty">No update yet. When a stock has published, prepare one from the list above.</p>{% endif %}
 </div>
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_thesis", "term_kill", "term_conviction", "term_verdict") }}
 {% endblock %}

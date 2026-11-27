@@ -342,3 +342,75 @@ Example: a world fund starts with the United States.
 ### `etf_score` — Score and rank
 Compares the ETFs that are shown: by default half of the score is the fee percentile (the cheapest is best) and half is the size percentile (the largest is best); the weights are in config.yaml. The score is recalculated on the rows that the Filter box leaves, so typing `S&P 500` ranks the S&P 500 funds among themselves. It measures the cost and the size of the fund, not what it invests in, and not how closely it follows its index. With a single row there is nothing to compare.
 Example: among the S&P 500 funds, the cheapest and largest one gets a score close to 100.
+
+## 8. Glossary
+
+General definitions of the terms used on the pages. They give no figure of the system: the figures are on the pages themselves.
+
+### `term_snapshot` — Account snapshot
+A photo of your IG account at one moment: positions, quantities, value and cash. A snapshot is never changed afterwards; the history of the account is the series of these photos.
+Example: each sync stores one snapshot.
+
+### `term_pnl` — Gain or loss
+What an investment is worth now minus what you paid for it, transaction tax included. It is unrealized while you hold it and realized once you sell.
+Example: bought for 1,000 EUR and worth 1,100 EUR now: a gain of 100 EUR, or +10 %.
+
+### `term_twr` — Time-weighted return
+The performance of the account itself, with the effect of your own deposits and withdrawals removed. It is the figure to compare with an ETF or with another investor.
+Example: a large deposit just before a fall does not change it, because each period is chained to the next.
+
+### `term_xirr` — Money-weighted return (XIRR)
+The yearly rate at which the money you put in would have grown to reach today's value, each deposit counted from its own date. It depends on when you deposited. Over a short period the yearly figure is extrapolated and unreliable.
+Example: 5 % means your deposits grew as if they had earned 5 % a year.
+
+### `term_flat_tax` — Flat tax (PFU)
+In France, the single rate that taxes the gains from selling securities and the dividends of an ordinary securities account. The Performance page only estimates it, with the rate set in config.yaml: it is not a tax return.
+Example: a net realized gain of 1,000 EUR is taxed at the flat rate, and a net loss is carried forward to offset later gains.
+
+### `term_shadow` — Shadow portfolio
+What your deposits would be worth today if each had been put, on the same date, into a reference ETF instead of into your own choices. It answers: would doing nothing clever have been better?
+Example: if your account is worth less than the shadow portfolio, the ETF did better.
+
+### `term_spread` — Spread
+The gap between the price at which you can buy and the price at which you can sell at the same moment. It is a cost you pay at every trade.
+Example: bought at 100.10 and sold right after at 100.00: the spread cost 0.10 per share.
+
+### `term_isin` — ISIN
+The international code that identifies a security: two letters for the country, nine characters and a check digit. It is the same on every exchange, so it identifies the company or fund, unlike a ticker.
+Example: the same share listed on two exchanges has two tickers but a single ISIN.
+
+### `term_pack` — Analysis pack
+The file Python prepares for an analysis: your holdings, the figures of the stock, its prices and the rules. It holds only facts that Python computed. You never write it yourself.
+Example: the pack of a stock holds its price history, its ratios and the size of your position.
+
+### `term_prompt` — Prompt
+The text you copy into ChatGPT or Claude: the rules, the task, the format of the answer and the pack. Copy it as it is, in full.
+Example: pressing Copy the prompt puts it in your clipboard; you paste it in the chat of the model.
+
+### `term_verdict` — Verdicts
+The decision the model proposes. For a stock you hold: HOLD (keep), ADD (buy more), TRIM (sell part), EXIT (sell everything). For a stock you do not hold: BUY, WATCH (follow it without buying), AVOID. Python applies its own rules before showing the final verdict, and you place the order yourself.
+Example: TRIM on a stock that has become a very large share of the account.
+
+### `term_conviction` — Conviction
+How sure the model says it is of its verdict: low, medium or high. It is a statement of the model, not a measured probability.
+Example: a high conviction still has to pass Python's rules before an order is sized.
+
+### `term_thesis` — Thesis
+The reason for holding or buying a stock, in a few sentences: what the company does well, why the price should rise, and what the market may be missing.
+Example: a leader of its sector whose margins are growing and whose price does not yet show it.
+
+### `term_kill` — Invalidation signal
+A fact which, if it happens, proves the thesis wrong and calls for a new look at the stock, whatever the price does.
+Example: sales fall two quarters in a row.
+
+### `term_entry` — Entry condition
+What must be true before buying a stock that is only being watched: a price, or an event such as new results.
+Example: buy if the price falls below 40.
+
+### `term_max_buy` — Maximum buy price
+The highest price at which, according to the analysis, buying is still worth it. Above it, the advice is to wait.
+Example: with a maximum buy price of 50, a stock at 55 is not a purchase yet.
+
+### `term_p_beat` — Probability of beating the benchmark
+The model's own estimate that the stock will do better than the reference ETF over the horizon of the analysis. It is an opinion of the model, not a measured result: the Track record page checks afterwards whether such opinions were right.
+Example: 60 % means the model thinks the stock more likely than not to beat the ETF.

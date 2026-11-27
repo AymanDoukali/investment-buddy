@@ -121,4 +121,5 @@
 <script src="/static/portfolio.js?v={{ static_v('portfolio.js') }}"></script>
 {% endif %}
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_snapshot", "term_pnl", "term_isin") }}
 {% endblock %}

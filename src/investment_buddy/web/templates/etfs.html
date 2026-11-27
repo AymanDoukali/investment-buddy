@@ -50,4 +50,5 @@
 {% elif run and catalogue %}
   <p class="card empty">Nothing to show.</p>
 {% endif %}
+{% from "_macros.html" import words %}{{ words("term_isin", "term_spread") }}
 {% endblock %}
