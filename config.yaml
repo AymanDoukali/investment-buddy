@@ -259,6 +259,19 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
         stale_analysis: 1,
         never_analysed: 1,
       }
+  triage: # prompt P1: the best ranked stocks of a screen, sorted before any deep dive (docs/decisions.md, 2026-11-27)
+    contract: triage/1 # the active version; its text is prompts/triage_1.md
+    model_hint: a model with web search on
+    top_n: 15 # owner's choice: the best ranked stocks of the screen sent to the model, those already held left out
+    fields: [
+        market_cap_basic,
+        operating_margin_ttm,
+        return_on_invested_capital_fq,
+        total_revenue_yoy_growth_ttm,
+        price_earnings_ttm,
+        enterprise_value_to_ebit_ttm,
+        earnings_release_next_date,
+      ] # TradingView's fields shown for each stock
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)

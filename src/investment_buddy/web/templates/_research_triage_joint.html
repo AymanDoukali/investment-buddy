@@ -1,0 +1,20 @@
+{% set j = data.consensus %}
+<div class="card" id="consensus">
+  <div class="card-head"><h2 class="card-title">Joint opinion of the models <small>{{ j.n }} counted</small></h2></div>
+  {% if j.n == 0 %}<p class="empty">No answer counts yet: a model counts if it searched the web, and only its first answer.</p>
+  {% else %}
+    <p class="note">A stock is kept when more than half of the counted models keep it. One that only some models keep is contested: you may still analyse it.</p>
+    {% if j.unused %}<p class="note">A model not asked yet could settle the contested ones: <strong>{{ j.unused|join(", ") }}</strong>.</p>{% endif %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rank</th><th>Stock</th><th>Joint</th><th>Kept by</th><th>Dropped by</th><th></th></tr></thead>
+      <tbody>{% for r in j.rows %}<tr><td>{{ r.rank }}</td><td class="name">{{ r.name }} <small>{{ r.ref }}</small></td>
+        <td><span class="tag {{ 'ok' if r.status == 'pick' else ('bad' if r.status == 'contested' else '') }}">{{ _(r.status) }}</span></td>
+        <td class="name">{{ r.picked_by|join(", ") }}</td>
+        <td class="name">{% for m, why in r.dropped_by %}{{ m }}: {{ _(why) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+        <td>{% if r.status != "dropped" %}<a href="/research?{{ {'ticker': r.ref, 'profile': data.pack.profile}|urlencode }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <details><summary>The screen as a whole, by model</summary>
+      <ul>{% for c in j.comments %}<li><strong>{{ c.model }}</strong>: {{ c.text }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+</div>

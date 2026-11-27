@@ -73,6 +73,8 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
         errors.append(f"contract is {ans.contract}, expected {pack['contract']}")
     if ans.as_of.isoformat() != pack["as_of_utc"][:10]:
         errors.append(f"as_of is {ans.as_of}, expected {pack['as_of_utc'][:10]}")
+    if pack["contract"].startswith("triage/"):
+        return _check_triage(pack, ans, obj, out)
     if pack["contract"].startswith("portfolio_review/"):
         return _check_review(pack, ans, obj, out)
     r, forecast, decision = ans.result, ans.result.forecast, ans.result.decision
@@ -116,6 +118,32 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
                 out["warnings"].append(f"{key}: {t['field']} is not a field of the pack, kept as a manual reminder")
                 data["result"]["decision"][key][i] = {"manual": f"{t['field']} {t['op']} {t['value']:g}: {t['why']}"[:200]}
     out["parsed"] = data
+    return out
+
+
+def _check_triage(pack: sqlite3.Row, ans, obj: dict, out: dict) -> dict:
+    """The checks of a triage: every stock of the pack is sorted exactly once, and nothing else. The number of picks is flagged, never refused."""
+    errors, r = out["errors"], ans.result
+    ids = [s.id for s in ans.sources]
+    if len(set(ids)) != len(ids):
+        errors.append("two sources share the same id")
+    cited = {i for x in (*r.picks, *r.dropped) for i in x.src} | {c.src for c in ans.data_conflicts}
+    if cited - set(ids):
+        errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
+    want = research.pack_refs(pack["pack_text"], "Stocks to sort")
+    given = [x.ref for x in (*r.picks, *r.dropped)]
+    if len(set(given)) != len(given):
+        errors.append("a stock is sorted twice (in `picks` and `dropped`, or twice in one)")
+    if [x for x in want if x not in given]:
+        errors.append(f"not sorted: {', '.join(x for x in want if x not in given)}")
+    if set(given) - set(want):
+        errors.append(f"not a row of the pack's table: {', '.join(sorted(set(given) - set(want)))}")
+    if errors:
+        return out
+    out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]
+    if not 2 <= len(r.picks) <= 4:
+        out["warnings"].append(f"{len(r.picks)} stock(s) picked: two to four were asked")
+    out["parsed"] = ans.model_dump(mode="json")
     return out
 
 
@@ -192,6 +220,8 @@ def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note:
                        (answer_id,)).fetchone()
     if choice not in CHOICES or row is None or not row["valid"]:
         raise ValueError("a decision answers a valid answer, with one of: " + ", ".join(CHOICES))
+    if row["contract"].startswith("triage/"):
+        raise ValueError("a triage has no decision: analyse the stocks it keeps with a deep dive")
     review = row["contract"].startswith("portfolio_review/")
     if review != bool(subject) or (review and subject not in {x["ref"] for x in json.loads(row["parsed_json"])["result"]["priorities"]}):
         raise ValueError("a decision on a portfolio review is about one of its priorities, and a decision on a deep dive about none")
@@ -377,6 +407,29 @@ def review_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: da
             "conflicts": data["data_conflicts"], "missing": data["missing"]}
 
 
+def triage_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime | None = None) -> dict:
+    """The card of a valid triage: the stocks kept for a deep dive and those dropped with their reason, by name, next to the rank of the screen."""
+    now = now or datetime.now(timezone.utc)
+    table = research.pack_table(pack["pack_text"], "Stocks to sort")
+    names, ranks = {row[0]: row[1] for row in table}, {row[0]: row[4] for row in table}
+    res, flags = data["result"], []
+    if (now - datetime.fromisoformat(pack["as_of_utc"])).days > config.get().research.guardrails.max_pack_age_days:
+        flags.append("the pack is older than the maximum age: build a new one")
+    if data["data_conflicts"]:
+        flags.append("the answer disagrees with the pack on some figures: check them")
+    named = lambda xs: [{**x, "name": names.get(x["ref"], x["ref"]), "rank": ranks.get(x["ref"])} for x in xs]  # noqa: E731
+    return {"picks": named(res["picks"]), "dropped": named(res["dropped"]), "comment": res["screen_comment"], "flags": flags, "names": names, "ranks": ranks,
+            "web_search_used": data["web_search_used"], "sources": data["sources"], "conflicts": data["data_conflicts"], "missing": data["missing"]}
+
+
+def _joint_triage(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
+    """The joint opinion on a triage (consensus.aggregate_triage), and the models not asked yet when the voters are not unanimous."""
+    joint = consensus.aggregate_triage(voters)
+    asked = {consensus.key(a["model_label"]) for a in answers}
+    joint["unused"] = [m for m in models(conn) if consensus.key(m) not in asked] if any(r["status"] == "contested" for r in joint["rows"]) else []
+    return joint | {"decisions": decisions, "kind": "triage"}
+
+
 def _joint_review(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
     """The joint opinion on a review (consensus.aggregate_review) with the orders of its priorities and of its EXITs."""
     joint = consensus.aggregate_review(voters)
@@ -418,6 +471,8 @@ def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], hel
         "SELECT decision_id, choice, note, decided_at_utc, subject FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
     if not voters:
         return {"n": 0, "decisions": decisions}
+    if pack["contract"].startswith("triage/"):
+        return _joint_triage(conn, pack, answers, voters, decisions)
     if pack["contract"].startswith("portfolio_review/"):
         return _joint_review(conn, pack, answers, voters, decisions)
     joint = consensus.aggregate(voters, held)
@@ -439,6 +494,8 @@ def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: st
     if choice not in CHOICES or not joint or not joint["n"]:
         raise ValueError("a decision answers the joint opinion of at least one counted answer, with one of: " + ", ".join(CHOICES))
     pack = pack_row(conn, pack_id)
+    if joint.get("kind") == "triage":
+        raise ValueError("a triage has no decision: analyse the stocks it keeps with a deep dive")
     if joint.get("kind") == "portfolio_review":
         pr = next((x for x in joint["priorities"] if x["ref"] == subject), None)
         if pr is None:
@@ -465,13 +522,13 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     pack = pack_row(conn, pack_id)
     if pack is None:
         return None
-    kind = "portfolio_review" if pack["contract"].startswith("portfolio_review/") else "deep_dive"
+    kind = next((k for k in ("portfolio_review", "triage") if pack["contract"].startswith(k + "/")), "deep_dive")
     answers = []
     for r in conn.execute("SELECT * FROM research_response WHERE pack_id = ? ORDER BY answer_id DESC", (pack_id,)).fetchall():
         a = {k: r[k] for k in ("answer_id", "model_label", "received_at_utc", "valid")}
         a["errors"], a["warnings"] = json.loads(r["errors_json"]), json.loads(r["warnings_json"])
         if r["valid"]:
-            a["card"] = (review_card if kind == "portfolio_review" else card)(conn, pack, json.loads(r["parsed_json"]))
+            a["card"] = {"portfolio_review": review_card, "triage": triage_card}.get(kind, card)(conn, pack, json.loads(r["parsed_json"]))
             a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]], "execution": order_links.progress(conn, "answer", d["decision_id"])} for d in conn.execute(
                 "SELECT decision_id, choice, note, decided_at_utc, subject FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
         else:

@@ -15,6 +15,8 @@
     <button type="button" data-copy="#repair-{{ a.answer_id }}">Copy the repair prompt</button>
   {% elif data.kind == "portfolio_review" %}
     {% include "_research_review_card.html" %}
+  {% elif data.kind == "triage" %}
+    {% include "_research_triage_card.html" %}
   {% else %}
     {% set c = a.card %}
     <div class="stats">

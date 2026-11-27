@@ -42,6 +42,7 @@
       <button class="secondary">Load</button>
     </form>
   </div>
+  <p><a href="/research/triage?{{ {'profile': name}|urlencode }}">{{ _("Sort the best {n} of this screen with an LLM", n=triage_n) }}</a> <small>{{ _("Held stocks are left out. Nothing is fetched: the pack is built from the capture.") }}</small></p>
   {{ hint("profile_" ~ name) }}
   <p class="note">"default" (quality and growth), "value", "momentum" and "all-three" are the ready-made profiles of config.yaml; edit one and save it under a name of your own. Edited settings can be saved under a name; saving again under the same name adds a version, the latest one is used.</p>
   <div class="toolbar">

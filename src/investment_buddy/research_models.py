@@ -206,7 +206,34 @@ class PortfolioReviewAnswer(_Envelope):
     result: PortfolioReview
 
 
-CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer}  # the contract name (before the version) -> the model of its answer
+DropReason = Literal["one_off_earnings", "accounting", "pending_deal", "cyclical_peak", "litigation", "concentration", "recent_ipo", "data_error",
+                     "weaker_than_peers", "other"]
+
+
+class Pick(_Strict):  # a stock worth a deep dive
+    ref: _text(40)  # the ticker of the pack
+    why: _text(200)
+    src: list[str]
+
+
+class Dropped(_Strict):
+    ref: _text(40)
+    reason: DropReason
+    note: _text(150)
+    src: list[str]
+
+
+class Triage(_Strict):
+    picks: list[Pick] = _up_to(4)  # best first; two to four is asked, a different count is flagged and not refused
+    dropped: list[Dropped]
+    screen_comment: _text(300)
+
+
+class TriageAnswer(_Envelope):
+    result: Triage
+
+
+CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer, "triage": TriageAnswer}  # the contract name (before the version) -> the model of its answer
 
 
 def length_notes(model: type[BaseModel], obj: dict) -> list[str]:

@@ -377,6 +377,13 @@ class PortfolioReview(BaseModel):
     flag_weights: dict[str, int]
 
 
+class Triage(BaseModel):
+    contract: str = Field(pattern=r"^[a-z_]+/\d+$")
+    model_hint: str
+    top_n: int = Field(ge=2)  # the best ranked stocks of a screen that the model sorts (held stocks are left out)
+    fields: list[str]
+
+
 class Guardrails(BaseModel):
     min_p_beat_benchmark: float = Field(ge=0, le=1)
     max_pack_age_days: int = Field(ge=1)
@@ -412,6 +419,7 @@ class Research(BaseModel):
     peers: int = Field(ge=0)
     deep_dive: DeepDive
     portfolio_review: PortfolioReview
+    triage: Triage
 
 
 class Config(BaseModel):

@@ -1278,6 +1278,50 @@ Back to the portfolio review
 
 indicative: to confirm with a deep dive
 	indicatif : à confirmer par une analyse approfondie
+Triage ·
+	Tri ·
+Triage of a screen
+	Tri d'un screening
+Python takes the best ranked stocks of the screen, without the ones you hold, and prepares the pack and the prompt. The model keeps the few worth a full analysis and says why it drops the others. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG.
+	Python prend les actions les mieux classées du screening, sans celles que vous détenez, et prépare le dossier et le prompt. Le modèle garde le petit nombre qui mérite une analyse complète et dit pourquoi il écarte les autres. Vous collez vous-même le prompt dans ChatGPT ou Claude : rien n'est envoyé depuis cette page et rien n'est récupéré chez IG.
+Back to the Screening
+	Retour au Screening
+The stocks to sort
+	Les actions à trier
+screen {{ pack.profile }}
+	screening {{ pack.profile }}
+The best ranked stocks of the latest capture under this profile, those you hold left out. The model sorts them: every stock goes either to the stocks worth a full analysis or to the dropped, with a reason.
+	Les actions les mieux classées de la dernière capture avec ce profil, sans celles que vous détenez. Le modèle les trie : chaque action va soit parmi celles qui valent une analyse complète, soit parmi les écartées, avec un motif.
+The answer must end with one JSON block. After the copy, open the pack to paste the answer here. You may ask several models: their answers are shown together.
+	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le dossier pour coller la réponse ici. Vous pouvez interroger plusieurs modèles : leurs réponses sont montrées ensemble.
+Worth a full analysis
+	Vaut une analyse complète
+The model keeps no stock.
+	Le modèle ne garde aucune action.
+Dropped
+	Écartées
+The screen as a whole
+	Le screening dans son ensemble
+{{ j.n }} counted
+	{{ j.n }} comptés
+No answer counts yet: a model counts if it searched the web, and only its first answer.
+	Aucune réponse ne compte pour l'instant : un modèle compte s'il a cherché sur le web, et seulement sa première réponse.
+A stock is kept when more than half of the counted models keep it. One that only some models keep is contested: you may still analyse it.
+	Une action est gardée quand plus de la moitié des modèles comptés la gardent. Celle que seuls certains modèles gardent est contestée : vous pouvez quand même l'analyser.
+A model not asked yet could settle the contested ones:
+	Un modèle pas encore interrogé pourrait trancher les contestées :
+Joint
+	Avis croisé
+Kept by
+	Gardée par
+Dropped by
+	Écartée par
+The screen as a whole, by model
+	Le screening dans son ensemble, par modèle
+{{ p.as_of_utc[:16].replace("T", " ") }} UTC
+	{{ p.as_of_utc[:16].replace("T", " ") }} UTC
+Back to the triage
+	Retour au tri
 
 [strings]
 Capture the ETFs
@@ -1762,6 +1806,36 @@ A sync, a capture or the exploration is running and uses the same browser profil
 	Une synchronisation, une capture ou l'exploration est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
 dropped: the evaluation took too long
 	abandonné : l'évaluation a pris trop de temps
+Sort the best {n} of this screen with an LLM
+	Trier les {n} meilleures de ce screening avec un LLM
+Held stocks are left out. Nothing is fetched: the pack is built from the capture.
+	Les actions détenues sont écartées. Rien n'est récupéré : le dossier est construit à partir de la capture.
+no stock capture yet: capture one on the Screening page
+	aucune capture d'actions pour l'instant : faites-en une sur la page Screening
+one_off_earnings
+	résultat exceptionnel
+accounting
+	comptabilité
+pending_deal
+	opération en cours
+cyclical_peak
+	pic de cycle
+litigation
+	litige
+concentration
+	concentration
+recent_ipo
+	introduction récente
+data_error
+	erreur de donnée
+weaker_than_peers
+	moins bonne que ses pairs
+pick
+	gardée
+contested
+	contestée
+dropped
+	écartée
 
 [js]
 Light mode
