@@ -75,7 +75,7 @@ def cost_view(conn: sqlite3.Connection) -> dict:
     for o in orders:
         if o["direction"] != "BUY":
             continue
-        b = by_instrument.setdefault(o["instrument_id"], {"name": names[o["instrument_id"]], "orders": 0, "bought": ZERO, "fee": ZERO})
+        b = by_instrument.setdefault(o["instrument_id"], {"instrument_id": o["instrument_id"], "name": names[o["instrument_id"]], "orders": 0, "bought": ZERO, "fee": ZERO})
         b["orders"] += 1
         b["bought"] += Decimal(o["cash_amount"])
         b["fee"] += fees[o["order_id"]]["fee"] or ZERO

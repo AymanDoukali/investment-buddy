@@ -10,7 +10,7 @@ target (the table of BUY and ADD read the other way round). EXIT sells the whole
 import sqlite3
 from decimal import ROUND_DOWN, Decimal
 
-from investment_buddy import config, db, portfolio, screener
+from investment_buddy import config, db, order_costs, portfolio, screener
 
 ZERO = Decimal(0)
 SELLING = {"low": "high", "medium": "medium", "high": "low"}  # conviction of a TRIM -> the conviction whose target weight it aims at
@@ -90,4 +90,5 @@ def suggest(conn: sqlite3.Connection, isin: str | None, sector: str | None, acti
             out.update(kind="sell", amount=held.quantize(Decimal("0.01"), rounding=ROUND_DOWN), note="the whole position", weight_after=0.0)
     else:
         out["note"] = "no order for this action"
+    out["costs"] = order_costs.estimate(conn, isin, out)  # what the order costs: shown next to it, never a reason to change it
     return out

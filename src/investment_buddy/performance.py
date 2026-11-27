@@ -51,26 +51,49 @@ def xirr(flows: list[tuple[date, Decimal]], end: date, value: Decimal) -> float 
     return (lo + hi) / 2
 
 
-def tax_years(realized: dict[int, Decimal]) -> list[dict]:
+def tax_years(realized: dict[int, Decimal], dividends: dict[int, Decimal] | None = None) -> list[dict]:
     """Per year: net realized gain, losses of earlier years used against it, tax due (debit), losses still to carry
-    and the tax they could save later (credit). Gains and losses of one year offset each other first."""
+    and the tax they could save later (credit). Gains and losses of one year offset each other first. The dividends of
+    the year are taxed apart at the same rate (owner, 2026-11-27): a loss does not offset them."""
+    dividends = dividends or {}
     carry: list[list] = []  # [year of the loss, amount left], oldest first
     rows = []
-    for year in sorted(realized):
+    for year in sorted({*realized, *dividends}):
         carry = [c for c in carry if year - c[0] <= _T.loss_carryforward_years]
-        net, used = realized[year], ZERO
+        net, used = realized.get(year, ZERO), ZERO
         if net > 0:
             for c in carry:
                 take = min(c[1], net - used)
                 c[1] -= take
                 used += take
             carry = [c for c in carry if c[1] > 0]
-        else:
+        elif net < 0:
             carry.append([year, -net])
         left = sum((c[1] for c in carry), ZERO)
+        paid = dividends.get(year, ZERO)
         rows.append({"year": year, "net": net, "loss_used": used, "tax": (net - used) * _T.rate if net > 0 else ZERO,
-                     "loss_left": left, "credit_left": left * _T.rate})
+                     "loss_left": left, "credit_left": left * _T.rate, "dividends": paid, "dividend_tax": paid * _T.rate if paid > 0 else ZERO})
     return rows
+
+
+def realized_by_year(cv: dict, tz=None) -> dict[int, Decimal]:
+    """The realized gain of each calendar year, from the sales of the rebuilt positions (costs.cost_view)."""
+    realized: dict[int, Decimal] = {}
+    for events in cv["events"].values():
+        for e in events:
+            if e["gain"] is not None:
+                year = datetime.fromisoformat(e["at"]).astimezone(tz).year
+                realized[year] = realized.get(year, ZERO) + e["gain"]
+    return realized
+
+
+def dividends_by_year(conn: sqlite3.Connection, tz=None) -> dict[int, Decimal]:
+    """The dividends of the ledger, as credited, by calendar year."""
+    out: dict[int, Decimal] = {}
+    for r in conn.execute("SELECT booking_at_utc, amount FROM ledger_entry WHERE category = ?", (config.get().ledger.dividend_category,)):
+        year = datetime.fromisoformat(r["booking_at_utc"]).astimezone(tz).year
+        out[year] = out.get(year, ZERO) + Decimal(r["amount"])
+    return out
 
 
 def _shadow(conn: sqlite3.Connection, instrument_id: str, flows: list[tuple[date, Decimal]], dates: list[date], end: date) -> dict | None:
@@ -111,12 +134,7 @@ def _shadow(conn: sqlite3.Connection, instrument_id: str, flows: list[tuple[date
 
 
 def _tax_view(conn: sqlite3.Connection, cv: dict, tz=None) -> dict:
-    realized: dict[int, Decimal] = {}
-    for events in cv["events"].values():
-        for e in events:
-            if e["gain"] is not None:
-                year = datetime.fromisoformat(e["at"]).astimezone(tz).year
-                realized[year] = realized.get(year, ZERO) + e["gain"]
+    realized, dividends = realized_by_year(cv, tz), dividends_by_year(conn, tz)
     snap = db.latest_snapshot(conn)
     unrealized, no_cost = ZERO, []
     if snap:
@@ -128,9 +146,10 @@ def _tax_view(conn: sqlite3.Connection, cv: dict, tz=None) -> dict:
                 no_cost.append(p["name"])
             unrealized += Decimal(p["current_value"]) - cost
     year = datetime.fromisoformat(snap["snapshot"]["captured_at_utc"]).astimezone(tz).year if snap else date.today().year
-    rows = tax_years(realized)
-    now = tax_years({**realized, year: realized.get(year, ZERO) + unrealized})
-    due, due_if_sold = sum((r["tax"] for r in rows), ZERO), sum((r["tax"] for r in now), ZERO)
+    rows = tax_years(realized, dividends)
+    now = tax_years({**realized, year: realized.get(year, ZERO) + unrealized}, dividends)
+    due = sum((r["tax"] + r["dividend_tax"] for r in rows), ZERO)
+    due_if_sold = sum((r["tax"] + r["dividend_tax"] for r in now), ZERO)
     return {"rows": rows, "realized": sum(realized.values(), ZERO), "unrealized": unrealized, "year": year, "no_cost": no_cost,
             "due": due, "due_if_sold": due_if_sold, "rate": _T.rate, "years": _T.loss_carryforward_years,
             "carry_left": rows[-1]["loss_left"] if rows else ZERO, "credit_left": rows[-1]["credit_left"] if rows else ZERO}

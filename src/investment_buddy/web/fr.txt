@@ -401,8 +401,8 @@ What the carried loss could save later.
 	Ce que la moins-value reportée pourrait économiser plus tard.
 No sale yet.
 	Aucune vente pour l'instant.
-Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends excluded.
-	Estimation à {{ "%.1f %%"|format(t.rate * 100) }}, dividendes exclus.
+Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends included (taxed apart: a loss does not offset them; a tax already withheld abroad is not modelled).
+	Estimation à {{ "%.1f %%"|format(t.rate * 100) }}, dividendes inclus (imposés à part : une perte ne les compense pas ; un impôt déjà retenu à l'étranger n'est pas modélisé).
 IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.
 	Coût comptable d'IG utilisé pour {{ t.no_cost|length }} position(s) : {{ t.no_cost|join(", ") }}.
 
@@ -1412,6 +1412,10 @@ No order in the last 7 days.
 	Aucun ordre ces 7 derniers jours.
 To do
 	À faire
+Tax on dividends
+	Impôt sur les dividendes
+Dividends received in the year, taxed apart at the same rate: a loss does not offset them.
+	Dividendes reçus dans l'année, imposés à part au même taux : une perte ne les compense pas.
 
 [strings]
 Capture the ETFs
@@ -1996,6 +2000,14 @@ Decisions: {done} done, {not_done} not done, {disagree} disagreed with; {open} s
 	Décisions : {done} faite(s), {not_done} non faite(s), {disagree} en désaccord ; {open} encore suivie(s)
 Review date passed:
 	Date de revue dépassée :
+estimated gain {gain}, tax {tax}, cash left {net} {currency}
+	plus-value estimée {gain}, impôt {tax}, liquidités après impôt {net} {currency}
+IG's book cost
+	coût de revient d'IG
+transaction tax unknown before a first purchase
+	taxe de transaction inconnue avant un premier achat
+transaction tax about {fee} {currency} ({rate} % seen on {n} purchase(s))
+	taxe de transaction d'environ {fee} {currency} ({rate} % constaté sur {n} achat(s))
 
 [js]
 Light mode
