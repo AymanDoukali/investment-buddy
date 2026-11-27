@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Watchlist · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, empty_state %}
+{% from "_macros.html" import sign, problem, empty_state, colpicker %}
 {% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
 <h1>Watchlist</h1>
 <p class="lead">The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.</p>
@@ -27,25 +27,30 @@
     <div class="toolbar">
       <label for="filter-watch">Filter<input id="filter-watch" type="search" data-filter="#watch" data-count="#count-watch" placeholder="Name, ISIN, sector" autocomplete="off"></label>
       <span id="count-watch" class="count" aria-live="polite">{{ data["items"]|length }} rows</span>
+      {{ colpicker("watchlist") }}
     </div>
-    <div class="table-wrap tall">
+    <div class="table-wrap tall" data-colset="watchlist">
       <table id="watch" class="sortable sticky-first">
-        <thead><tr><th>Name</th><th>ISIN</th><th>Sector</th><th>Price</th><th>Day %</th><th>1M %</th><th>YTD %</th><th>1Y %</th>
-          {% for s in data.screens %}<th title="Rank in the latest evaluation of the followed screen {{ s }}">{{ s }}</th>{% endfor %}
-          <th>IG catalogue</th><th>On IG</th><th>IG close (EUR)</th><th>IG 1M %</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th>Name</th>
+          <th data-c="isin" data-g="{{ _('Identity') }}" data-x>ISIN</th><th data-c="sector" data-g="{{ _('Identity') }}" data-x>Sector</th><th data-c="industry" data-g="{{ _('Identity') }}" data-x>{{ _("Industry") }}</th><th data-c="country" data-g="{{ _('Identity') }}" data-x>{{ _("Country") }}</th><th data-c="exchange" data-g="{{ _('Identity') }}" data-x>{{ _("Exchange") }}</th>
+          <th data-c="price" data-g="{{ _('Performance') }}">Price</th><th data-c="day" data-g="{{ _('Performance') }}">Day %</th><th data-c="week" data-g="{{ _('Performance') }}" data-x>{{ _("Week %") }}</th><th data-c="m1" data-g="{{ _('Performance') }}">1M %</th><th data-c="m3" data-g="{{ _('Performance') }}" data-x>{{ _("3M %") }}</th><th data-c="m6" data-g="{{ _('Performance') }}" data-x>{{ _("6M %") }}</th><th data-c="ytd" data-g="{{ _('Performance') }}" data-x>YTD %</th><th data-c="y1" data-g="{{ _('Performance') }}">1Y %</th><th data-c="y5" data-g="{{ _('Performance') }}" data-x>{{ _("5Y %") }}</th>
+          <th data-c="cap" data-g="{{ _('Size and cost') }}" data-x>{{ _("Market cap (B)") }}</th><th data-c="aum" data-g="{{ _('Size and cost') }}" data-x>{{ _("AUM (M$)") }}</th><th data-c="fees" data-g="{{ _('Size and cost') }}" data-x>{{ _("Fees %") }}</th>
+          {% for s in data.screens %}<th data-c="rank{{ loop.index }}" data-g="{{ _('Ranking') }}" title="Rank in the latest evaluation of the followed screen {{ s }}">{{ s }}</th>{% endfor %}
+          <th data-c="catalogue" data-g="{{ _('IG') }}">IG catalogue</th><th data-c="ig" data-g="{{ _('IG') }}">On IG</th><th data-c="igclose" data-g="{{ _('IG') }}" data-x>IG close (EUR)</th><th data-c="ig1m" data-g="{{ _('IG') }}" data-x>IG 1M %</th><th data-c="added" data-g="{{ _('Identity') }}" data-x>Added</th><th></th></tr></thead>
         <tbody>
           {% for it in data["items"] %}
           <tr>
             <td class="name"><a href="/stock/{{ it.isin }}">{{ it.ig_name or it.name or it.tv.name or it.ticker or "n/a" }}</a>{% if not it.in_capture %} <span class="tag" title="Not in the latest capture: not in IG's catalogue, or captured before it was listed">no figures</span>{% endif %}</td>
-            <td>{{ it.isin }}</td><td>{{ it.tv.sector or "n/a" }}</td>
-            <td>{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
-            {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
-            {% if it.is_etf %}{% for s in data.screens %}<td>n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td>{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}
-            <td>{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at[:10] }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at[:10] }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
-            <td><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
-            <td>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
-            <td class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>
-            <td>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
+            <td data-c="isin" data-x>{{ it.isin }}</td><td data-c="sector" data-x>{{ it.tv.sector or "n/a" }}</td><td data-c="industry" data-x>{{ it.tv.industry or "n/a" }}</td><td data-c="country" data-x>{{ it.tv.country or "n/a" }}</td><td data-c="exchange" data-x>{{ it.tv.exchange or "n/a" }}</td>
+            <td data-c="price">{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
+            {% for c, k, x in (("day", "change", false), ("week", "Perf.W", true), ("m1", "Perf.1M", false), ("m3", "Perf.3M", true), ("m6", "Perf.6M", true), ("ytd", "Perf.YTD", true), ("y1", "Perf.Y", false), ("y5", "Perf.5Y", true)) %}<td data-c="{{ c }}"{% if x %} data-x{% endif %} class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
+            <td data-c="cap" data-x>{{ num(it.tv.market_cap_basic / 1e9 if it.tv.market_cap_basic is not none else none, "%.2f") }}</td><td data-c="aum" data-x>{{ num(it.tv.aum / 1e6 if it.tv.aum is not none else none, "%.0f") }}</td><td data-c="fees" data-x>{{ num(it.tv.expense_ratio, "%.2f") }}</td>
+            {% if it.is_etf %}{% for s in data.screens %}<td data-c="rank{{ loop.index }}">n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td data-c="rank{{ loop.index }}">{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}
+            <td data-c="catalogue">{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at[:10] }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at[:10] }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
+            <td data-c="ig"><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
+            <td data-c="igclose" data-x>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
+            <td data-c="ig1m" data-x class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>
+            <td data-c="added" data-x>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
             <td><form method="post" action="/watchlist/remove"><input type="hidden" name="isin" value="{{ it.isin }}"><button class="secondary" aria-label="Remove {{ it.isin }} from the watchlist">Remove</button></form></td>
           </tr>
           {% endfor %}

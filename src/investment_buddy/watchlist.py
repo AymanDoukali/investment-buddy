@@ -15,6 +15,7 @@ from investment_buddy import config, follow, ig_catalog, screener, screening
 
 ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 FIGURES = ("close", "change", "Perf.1M", "Perf.YTD", "Perf.Y")  # shown from the latest capture
+MORE_FIGURES = ("industry", "country", "exchange", "market_cap_basic", "Perf.W", "Perf.3M", "Perf.6M", "Perf.5Y", "aum", "expense_ratio")  # the "Columns" panel; an ETF has no industry, a stock no fees
 STATUSES = ("found", "not_found", "ambiguous")  # what a search can conclude; 'to_find' is the state before it
 _W = config.get().watchlist
 
@@ -137,7 +138,7 @@ def view(conn: sqlite3.Connection) -> dict:
         it["is_etf"] = row is None and _tv_row(etf_df, it["isin"], it["ticker"]) is not None
         row = _tv_row(etf_df, it["isin"], it["ticker"]) if it["is_etf"] else row
         it["in_capture"] = row is not None
-        it["tv"] = {k: (None if row is None or pd.isna(row.get(k)) else row.get(k)) for k in ("name", "sector", "currency", *FIGURES)}
+        it["tv"] = {k: (None if row is None or pd.isna(row.get(k)) else row.get(k)) for k in ("name", "sector", "currency", *FIGURES, *MORE_FIGURES)}
         it["ig"] = _ig_figures(conn, it["ig_instrument_id"])
         it["catalogue"] = at_ig(conn, it["isin"], it["ticker"])  # checked on read against the latest IG catalogue
         ticker = row["ticker"] if row else it["ticker"]

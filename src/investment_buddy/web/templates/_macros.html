@@ -8,6 +8,19 @@
 {% macro hint(key) %}{% set e = explain(key) %}{% if e %}<span class="hint">{{ e.short }}{% if e.example %} <em>{{ _("Example:") }} {{ e.example }}</em>{% endif %}</span>{% endif %}{% endmacro %}
 {# The same text as a tooltip, to put inside a tag: <th{{ tip("score") }}>. #}
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
+{# The "Columns" button of a table: its th and td carry data-c (data-x when they start hidden) and the table sits in data-colset="key"; ui.js fills the panel and keeps the choice in the browser. #}
+{% macro colpicker(key) %}<button type="button" class="secondary" popovertarget="colpop-{{ key }}">{{ _("Columns") }}</button><div id="colpop-{{ key }}" popover class="colpop" data-colpick="{{ key }}"></div>{% endmacro %}
+{# One cell of a choosable column of a table (table_columns.py): the format of the column says how its figure is written. #}
+{% macro cell(r, c) %}{% set v = r.get(c.key) %}<td data-c="{{ c.key }}"{% if not c.on %} data-x{% endif %}{% if c.fmt == "name" %} class="name"{% endif %}>
+{%- if c.fmt in ("text", "name") %}{{ v if v else "n/a" }}
+{%- elif c.fmt == "score" %}{% if c.key == "score" %}<strong>{{ pct(v) }}</strong>{% else %}{{ pct(v) }}{% endif %}
+{%- elif c.fmt == "etf_score" %}<strong>{{ num(v * 100 if v is not none else none, "%.0f") }}</strong>
+{%- elif c.fmt == "bn" %}{{ num(v / 1e9 if v is not none else none, "%.2f") }}
+{%- elif c.fmt == "m" %}{{ num(v / 1e6 if v is not none else none, "%.0f") }}
+{%- elif c.fmt == "dividend" %}{{ _(v) if v else "n/a" }}
+{%- elif c.fmt == "date" %}{{ v|epoch_date if v is not none else "n/a" }}
+{%- elif c.fmt == "ig" %}{% if v is none %}<span class="empty">?</span>{% elif v %}<span class="tag ok">In IG</span>{% else %}<span class="tag bad">Not in IG</span>{% endif %}
+{%- else %}{{ num(v, c.fmt) }}{% endif %}</td>{% endmacro %}
 {# A word that explains itself: dotted, with a ? that opens its glossary text (docs/filters.md) in a native popover (click, Enter or touch; Esc or a click outside closes it). Once per key on a page. #}
 {% macro term(key, label=None) %}{% set e = explain(key) %}{% if e %}{% set uid = "term-" ~ key ~ "-" ~ term_id() %}<button type="button" class="term" popovertarget="{{ uid }}">{{ label or e.title }}<span class="term-q" aria-hidden="true">?</span></button><span id="{{ uid }}" popover class="term-pop"><strong>{{ e.title }}</strong>{{ e.short }}<em>{{ _("Example:") }} {{ e.example }}</em><a href="/glossary#{{ key }}">{{ _("Glossary") }}</a></span>{% else %}{{ label }}{% endif %}{% endmacro %}
 {# The words of a page that have a definition, in a line at its foot: words("term_pnl", "term_snapshot"). #}

@@ -272,7 +272,7 @@ td.name { white-space: normal; min-width: 180px; max-width: 320px; }
 thead th { position: sticky; top: 0; z-index: 2; background: var(--head); font-weight: 600; font-size: .8125rem; color: var(--tag-ink); border-bottom: 1px solid var(--line-strong); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr:hover td { background: var(--surface-2); }
-table:not(.show-all) .col-more { display: none; } /* the columns of a table that the "All columns" button (data-cols) shows */
+[data-colset] [data-x] { display: none; } /* a column that starts hidden; the "Columns" panel of the table (ui.js) shows it */
 tfoot td { font-weight: 650; background: var(--head); border-top: 1px solid var(--line-strong); position: sticky; bottom: 0; }
 .sticky-first th:first-child, .sticky-first td:first-child { position: sticky; left: 0; z-index: 1; }
 .sticky-first thead th:first-child { z-index: 3; }
@@ -318,3 +318,13 @@ dl.glossary dd em { display: block; margin-top: var(--s1); color: var(--muted); 
 .checklist .check .icon { width: 16px; height: 16px; margin: 0; }
 .checklist li .btn { margin-top: var(--s2); }
 .checklist li.done strong { color: var(--muted); font-weight: 500; }
+
+/* The "Columns" panel of a table: a native popover, the columns in groups, scrolling when long. */
+.colpop { width: min(30rem, 92vw); max-height: 80vh; margin: auto; padding: var(--s4); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, .25); overflow: auto; }
+.colpop::backdrop { background: rgba(0, 0, 0, .25); }
+.colpop-body { columns: 2 12rem; column-gap: var(--s4); margin: var(--s3) 0; }
+.colpop fieldset { break-inside: avoid; margin: 0 0 var(--s3); padding: 0; border: 0; }
+.colpop legend { padding: 0; font-weight: 600; font-size: var(--fs-sm); color: var(--muted); }
+.colpop label { display: flex; flex-direction: row; align-items: center; gap: var(--s2); min-height: 28px; font-size: var(--fs-sm); font-weight: 400; text-align: left; }
+.colpop input[type=checkbox] { width: auto; margin: 0; flex: none; }
+.colpop-bar { display: flex; gap: var(--s2); flex-wrap: wrap; }

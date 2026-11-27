@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from investment_buddy.web import explain, i18n
+from investment_buddy.web import explain, i18n, table_columns
 from investment_buddy.web.i18n import tr
 from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, stock, todo, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
@@ -58,6 +58,7 @@ templates.set_global("currency", _cfg.general.currency)
 templates.set_global("language_cookie", _cfg.web.language_cookie)
 templates.set_global("language_cookie_days", _cfg.web.language_cookie_days)
 # a changed static file gets a new address, so that the browser never keeps an old script or stylesheet
+templates.set_global("etf_columns", table_columns.etf_columns())  # the columns of the ETF table
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
 templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
@@ -104,8 +105,14 @@ def _local(iso: str) -> str:
     return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
+def _epoch_date(seconds: float) -> str:
+    """A TradingView date (seconds since 1970, UTC) as a day."""
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%d")
+
+
 for _t in templates.by_lang.values():
     _t.env.filters["local"] = _local
+    _t.env.filters["epoch_date"] = _epoch_date
 
 # shortcut: the briefing takes about a third of a second and the menu badge needs it on every page, so it is kept until the database
 # changes or the day ends; something that moves without a write (a config edit) shows at the next change. Upgrade with a TTL if that bites.
@@ -500,6 +507,7 @@ def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = No
                 ctx.update(run=run, tables={w: _table(res, w) for w in _SEARCH}, n_ranked=int((res["status"] == "ranked").sum()),
                            n_rejected=int((res["status"] == "rejected").sum()), reasons=screening.reason_counts(res),
                            components=[n for n in ctx["p"].components if f"score_{n}" in res],
+                           columns=table_columns.stock_columns(ctx["p"].valuation.field, [n for n in ctx["p"].components if f"score_{n}" in res]),
                            capture_countries=list(seen.items()), unknown_countries=[c for c in ctx["p"].countries if c not in seen.index])
         finally:
             conn.close()
@@ -548,7 +556,8 @@ async def screening_table(request: Request):
         conn = db.connect(migrate=False)
         try:
             res = screener.evaluated(conn, int(form["run_id"]), p)
-            ctx.update(watched=watchlist.isins(conn), components=[n for n in p.components if f"score_{n}" in res])
+            themes = [n for n in p.components if f"score_{n}" in res]
+            ctx.update(watched=watchlist.isins(conn), components=themes, columns=table_columns.stock_columns(p.valuation.field, themes))
         finally:
             conn.close()
         page = int(form["page"]) if form.get("page", "").isdigit() else 0

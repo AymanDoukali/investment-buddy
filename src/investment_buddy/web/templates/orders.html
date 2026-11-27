@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Orders · {% endblock %}
 {% block content %}
-{% from "_macros.html" import pager, problem, empty_state %}
+{% from "_macros.html" import pager, problem, empty_state, colpicker %}
 <h1>Orders</h1>
 {% if data and data.to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=data.to_link) }}</a></p>{% endif %}
 {% if error %}
@@ -54,32 +54,33 @@
   </div>
   <div class="card">
     <h2 class="card-title">All orders</h2>
-    {% macro th(key, label, title=none) %}<th{% if title %} title="{{ title }}"{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ label }}</button></th>{% endmacro %}
+    {% macro th(key, label, title=none, g=none, x=false) %}<th{% if g %} data-c="{{ key }}" data-g="{{ _(g) }}"{% if x %} data-x{% endif %}{% endif %}{% if title %} title="{{ title }}"{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ label }}</button></th>{% endmacro %}
     <form method="get" action="/orders">
       <input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
       <div class="filters">
         <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
         <button type="submit">Filter orders</button>
+        {{ colpicker("orders") }}
       </div>
       <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
-    <div class="table-wrap">
+    <div class="table-wrap" data-colset="orders">
       <table class="sticky-first">
-        <thead><tr>{{ th("when", _("Date (UTC)")) }}{{ th("direction", _("Side")) }}{{ th("instrument_name", _("Instrument")) }}{{ th("size_n", _("Quantity")) }}{{ th("amount_n", _("Amount ({currency})", currency=currency)) }}
-          {{ th("unit_price", _("Unit price (derived)"), _("Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount.")) }}
-          {{ th("order_type", _("Type")) }}
-          {{ th("fee", _("Tax"), _("Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount.")) }}{{ th("fee_rate", _("Rate")) }}</tr></thead>
+        <thead><tr>{{ th("when", _("Date (UTC)")) }}{{ th("direction", _("Side"), none, "Order") }}{{ th("instrument_name", _("Instrument"), none, "Order") }}{{ th("size_n", _("Quantity"), none, "Order") }}{{ th("amount_n", _("Amount ({currency})", currency=currency), none, "Order") }}
+          {{ th("unit_price", _("Unit price (derived)"), _("Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount."), "Order", true) }}
+          {{ th("order_type", _("Type"), none, "Order", true) }}
+          {{ th("fee", _("Tax"), _("Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount."), "Cost") }}{{ th("fee_rate", _("Rate"), none, "Cost", true) }}{{ th("order_id", _("Order id"), none, "Order", true) }}</tr></thead>
         <tbody>
         {% for r in t.rows %}
         <tr>
-          <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td class="name">{{ r.instrument_name }}</td><td>{{ r.size }}</td>
-          <td>{{ r.cash_amount }}</td>
-          <td>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
-          <td>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
-          <td>{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else _("unknown") }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
-          <td>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td>
+          <td>{{ r.when }}</td><td data-c="direction"><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td data-c="instrument_name" class="name">{{ r.instrument_name }}</td><td data-c="size_n">{{ r.size }}</td>
+          <td data-c="amount_n">{{ r.cash_amount }}</td>
+          <td data-c="unit_price" data-x>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
+          <td data-c="order_type" data-x>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
+          <td data-c="fee">{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else _("unknown") }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
+          <td data-c="fee_rate" data-x>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td><td data-c="order_id" data-x>{{ r.order_id }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="9" class="empty">No order matches this filter.</td></tr>
+        <tr><td colspan="10" class="empty">No order matches this filter.</td></tr>
         {% endfor %}
         </tbody>
       </table>

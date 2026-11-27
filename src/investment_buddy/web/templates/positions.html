@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Gains per stock · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, empty_state %}
+{% from "_macros.html" import sign, problem, empty_state, colpicker %}
 <h1>Gains per stock</h1>
 {% if error %}
   {{ problem(error) }}
@@ -44,29 +44,32 @@
         <input id="filter" type="search" data-filter="#positions" data-count="#filter-count" placeholder="Name, held or sold" autocomplete="off">
       </label>
       <span id="filter-count" class="count" aria-live="polite">{{ d.rows|length }} rows</span>
+      {{ colpicker("positions") }}
     </div>
-    <div class="table-wrap tall">
+    <div class="table-wrap tall" data-colset="positions">
       <table id="positions" class="sortable sticky-first">
         <thead><tr>
-          <th>Instrument</th><th>Status</th><th>Bought</th><th>Sold</th><th>Realized</th><th>Unrealized</th><th>Dividends</th><th>Total</th>
-          <th title="Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.">Tax paid</th>
-          <th title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ etf }}</th>
+          <th>Instrument</th><th data-c="isin" data-g="{{ _('Identity') }}" data-x>ISIN</th><th data-c="status" data-g="{{ _('Identity') }}">Status</th>
+          <th data-c="bought" data-g="{{ _('Cash moved') }}" data-x>Bought</th><th data-c="sold" data-g="{{ _('Cash moved') }}" data-x>Sold</th>
+          <th data-c="realized" data-g="{{ _('Gain') }}">Realized</th><th data-c="unrealized" data-g="{{ _('Gain') }}">Unrealized</th><th data-c="dividends" data-g="{{ _('Gain') }}" data-x>Dividends</th><th data-c="total" data-g="{{ _('Gain') }}">Total</th>
+          <th data-c="tax" data-g="{{ _('Gain') }}" data-x title="Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.">Tax paid</th>
+          <th data-c="vs" data-g="{{ _('Gain') }}" title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ etf }}</th>
         </tr></thead>
         <tbody>
           {% for r in d.rows %}
           <tr>
-            <td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
-            <td>{{ "%.2f"|format(r.bought) }}</td><td>{{ "%.2f"|format(r.sold) }}</td>
-            <td class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
-            <td class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>
-            <td>{{ "%.2f"|format(r.tax) }}</td>
-            <td class="{{ sign(r.vs_etf) }}">{{ "%+.2f"|format(r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
+            <td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td data-c="isin" data-x>{{ r.isin or "n/a" }}</td><td data-c="status"><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
+            <td data-c="bought" data-x>{{ "%.2f"|format(r.bought) }}</td><td data-c="sold" data-x>{{ "%.2f"|format(r.sold) }}</td>
+            <td data-c="realized" class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td data-c="unrealized" class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td data-c="dividends" data-x>{{ "%.2f"|format(r.dividends) }}</td>
+            <td data-c="total" class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>
+            <td data-c="tax" data-x>{{ "%.2f"|format(r.tax) }}</td>
+            <td data-c="vs" class="{{ sign(r.vs_etf) }}">{{ "%+.2f"|format(r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><td>All</td><td></td><td>{{ "%.2f"|format(d.sum.bought) }}</td><td>{{ "%.2f"|format(d.sum.sold) }}</td>
-          <td>{{ "%+.2f"|format(d.sum.realized) }}</td><td>{{ "%+.2f"|format(d.sum.unrealized) }}</td><td>{{ "%.2f"|format(d.sum.dividends) }}</td>
-          <td>{{ "%+.2f"|format(d.total) }}</td><td>{{ "%.2f"|format(d.sum.tax) }}</td><td>{{ "%+.2f"|format(d.sum_vs_etf) }}</td></tr></tfoot>
+        <tfoot><tr><td>All</td><td data-c="isin" data-x></td><td data-c="status"></td><td data-c="bought" data-x>{{ "%.2f"|format(d.sum.bought) }}</td><td data-c="sold" data-x>{{ "%.2f"|format(d.sum.sold) }}</td>
+          <td data-c="realized">{{ "%+.2f"|format(d.sum.realized) }}</td><td data-c="unrealized">{{ "%+.2f"|format(d.sum.unrealized) }}</td><td data-c="dividends" data-x>{{ "%.2f"|format(d.sum.dividends) }}</td>
+          <td data-c="total">{{ "%+.2f"|format(d.total) }}</td><td data-c="tax" data-x>{{ "%.2f"|format(d.sum.tax) }}</td><td data-c="vs">{{ "%+.2f"|format(d.sum_vs_etf) }}</td></tr></tfoot>
       </table>
     </div>
     <details>

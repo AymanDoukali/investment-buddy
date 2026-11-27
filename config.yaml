@@ -461,6 +461,7 @@ screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scan
           expense_ratio,
           asset_class,
           close,
+          change,
           average_volume_30d_calc,
           nav_discount_premium,
           Perf.W,

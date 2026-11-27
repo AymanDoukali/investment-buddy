@@ -114,18 +114,55 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
-  // A button with data-cols="#table" shows or hides the columns of class col-more of that table; the choice is kept in this browser.
-  const columns = (button, on) => {
-    document.querySelector(button.dataset.cols).classList.toggle('show-all', on);
-    button.setAttribute('aria-pressed', String(on));
-    button.classList.toggle('off', !on);
-    localStorage.setItem('cols' + button.dataset.cols, on ? '1' : '');
+  // The "Columns" panel of a table (macro colpicker): the th/td of a choosable column carry data-c (and data-x when it starts hidden), the table sits in data-colset.
+  // What the owner changes from that start is kept in this browser, per table: {on: [columns shown], off: [columns hidden]}. A style sheet applies it, so a table that
+  // HTMX replaces keeps it. The panel is built when it opens, from the headers of the table as it is then.
+  const colState = (key) => { try { return JSON.parse(localStorage.getItem('cols:' + key)) || {}; } catch (e) { return {}; } };
+  const colStyle = (key) => {
+    let style = document.getElementById('colstyle-' + key);
+    if (!style) { style = document.createElement('style'); style.id = 'colstyle-' + key; document.head.append(style); }
+    const { on = [], off = [] } = colState(key);
+    const rule = (c, show) => `[data-colset="${key}"] :is(th, td)[data-c="${c}"]{display:${show ? 'table-cell' : 'none'}}`;
+    style.textContent = on.map((c) => rule(c, true)).join('') + off.map((c) => rule(c, false)).join('');
   };
-  document.querySelectorAll('[data-cols]').forEach((b) => columns(b, Boolean(localStorage.getItem('cols' + b.dataset.cols))));
-  document.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-cols]');
-    if (button) columns(button, button.getAttribute('aria-pressed') !== 'true');
-  });
+  const colSave = (key, state) => { localStorage.setItem('cols:' + key, JSON.stringify(state)); colStyle(key); };
+  const colPanel = (panel) => {
+    const key = panel.dataset.colpick;
+    const heads = [...document.querySelectorAll(`[data-colset="${key}"] thead th[data-c]`)];
+    const groups = new Map();
+    heads.forEach((th) => groups.set(th.dataset.g || '', [...(groups.get(th.dataset.g || '') || []), th]));
+    const make = (tag, text, attrs = {}) => Object.assign(document.createElement(tag), { textContent: text, ...attrs });
+    const bar = make('div', '', { className: 'colpop-bar' });
+    const reset = make('button', tr('Essential'), { type: 'button', className: 'secondary' });
+    const all = make('button', tr('All'), { type: 'button', className: 'secondary' });
+    const close = make('button', tr('Close'), { type: 'button', className: 'secondary' });
+    reset.onclick = () => { localStorage.removeItem('cols:' + key); colStyle(key); colPanel(panel); };
+    all.onclick = () => { colSave(key, { on: heads.filter((th) => th.hasAttribute('data-x')).map((th) => th.dataset.c), off: [] }); colPanel(panel); };
+    close.onclick = () => panel.hidePopover();
+    bar.append(reset, all, close);
+    const body = make('div', '', { className: 'colpop-body' });
+    groups.forEach((list, name) => {
+      const set = make('fieldset');
+      if (name) set.append(make('legend', name));
+      list.forEach((th) => {
+        const box = make('input', '', { type: 'checkbox', checked: getComputedStyle(th).display !== 'none' });
+        box.onchange = () => {
+          const state = colState(key), on = new Set(state.on), off = new Set(state.off), c = th.dataset.c;
+          on.delete(c); off.delete(c);
+          if (box.checked && th.hasAttribute('data-x')) on.add(c);
+          if (!box.checked && !th.hasAttribute('data-x')) off.add(c);
+          colSave(key, { on: [...on], off: [...off] });
+        };
+        const label = make('label');
+        label.append(box, ' ' + th.textContent.trim());
+        set.append(label);
+      });
+      body.append(set);
+    });
+    panel.replaceChildren(make('strong', tr('Columns shown')), body, bar);
+  };
+  document.querySelectorAll('[data-colpick]').forEach((p) => colStyle(p.dataset.colpick));
+  document.addEventListener('toggle', (e) => { if (e.newState === 'open' && e.target.matches('[data-colpick]')) colPanel(e.target); }, true);
 
   // A page that is slow to come shows a bar at the top (the stylesheet shows it only after a short delay): the click on a link of this site, or a form sent.
   const loading = () => document.body.classList.add('loading');

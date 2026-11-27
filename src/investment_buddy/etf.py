@@ -13,7 +13,7 @@ import pandas as pd
 from investment_buddy import config, ig_catalog, screener
 
 _cfg = config.get().screening.etf
-_TV = ["isin", "exchange", "currency", "aum", "expense_ratio", "asset_class", "close", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD",
+_TV = ["isin", "exchange", "currency", "aum", "expense_ratio", "asset_class", "close", "change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD",
        "Perf.Y", "Perf.3Y", "Perf.5Y", "Volatility.M", "beta_1_year", "average_volume_30d_calc", "nav_discount_premium"]
 _evaluations: dict = {}
 

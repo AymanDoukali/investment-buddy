@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Portfolio · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, range_buttons, problem, empty_state %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state, colpicker %}
 <h1>Portfolio</h1>
 {% if error %}
 {{ problem(error) }}
@@ -67,20 +67,20 @@
         <label for="filter">Filter
           <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
         </label>
-        <button type="button" class="off" data-cols="#holdings" aria-pressed="false">All columns</button>
+        {{ colpicker("holdings") }}
         <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
       </div>
-      <div class="table-wrap tall">
+      <div class="table-wrap tall" data-colset="holdings">
         <table id="holdings" class="sortable sticky-first">
-          <thead><tr><th>Name</th><th class="col-more">Ticker</th><th class="col-more">ISIN</th><th>Quantity</th><th class="col-more">Avg price</th><th class="col-more">Last price</th>
-              <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th class="col-more" title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
+          <thead><tr><th>Name</th><th data-c="ticker" data-g="{{ _('Identity') }}" data-x>Ticker</th><th data-c="isin" data-g="{{ _('Identity') }}" data-x>ISIN</th><th data-c="quantity" data-g="{{ _('Position') }}">Quantity</th><th data-c="avg" data-g="{{ _('Position') }}" data-x>Avg price</th><th data-c="last" data-g="{{ _('Position') }}" data-x>Last price</th><th data-c="book" data-g="{{ _('Position') }}" data-x>{{ _("Book cost") }}</th>
+              <th data-c="value" data-g="{{ _('Position') }}">Value</th><th data-c="pnl" data-g="{{ _('Gain') }}">P&amp;L</th><th data-c="pnlpct" data-g="{{ _('Gain') }}">P&amp;L %</th><th data-c="updated" data-g="{{ _('Position') }}" data-x title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
           <tbody>
           {% for p in data.positions %}
           <tr>
-            <td class="name">{% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td class="col-more">{{ p.ticker_code }}</td><td class="col-more empty">{{ p.isin or "" }}</td><td>{{ p.quantity }}</td>
-            <td class="col-more">{{ p.average_price }}</td><td class="col-more">{{ p.last_price }}</td><td>{{ p.current_value }}</td>
-            <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
-            <td class="col-more">{{ p.position_updated }}</td>
+            <td class="name">{% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td data-c="ticker" data-x>{{ p.ticker_code }}</td><td data-c="isin" data-x class="empty">{{ p.isin or "" }}</td><td data-c="quantity">{{ p.quantity }}</td>
+            <td data-c="avg" data-x>{{ p.average_price }}</td><td data-c="last" data-x>{{ p.last_price }}</td><td data-c="book" data-x>{{ p.book_cost }}</td><td data-c="value">{{ p.current_value }}</td>
+            <td data-c="pnl" class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td data-c="pnlpct" class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
+            <td data-c="updated" data-x>{{ p.position_updated }}</td>
           </tr>
           {% endfor %}
           </tbody>

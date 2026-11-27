@@ -21,6 +21,7 @@ def presets() -> dict[str, config.Profile]:
     """The other ready-made profiles of config.yaml (value, momentum, all-three): read-only, like the default one."""
     return config.get().screening.presets
 PERF_COLUMNS = ("change", "Perf.W", "Perf.1M", "Perf.3M", "Perf.6M", "Perf.YTD", "Perf.Y", "Perf.5Y")  # day, week, ... 5 years
+_NOT_SHOWN = ("description", "type", "is_primary", "fundamental_currency_code")  # capture columns with nothing to read in a table
 OPS = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 
 
@@ -145,6 +146,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
     out["age_days"] = age
     for col in PERF_COLUMNS:  # TradingView's own changes, in the listing's unit (no conversion at this stage)
         out[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan
+    for col in d.columns.difference(out.columns).difference(_NOT_SHOWN):  # the rest of the capture, only shown (the Columns panel of the table)
+        out[col] = d[col]
     return out.sort_values(["status", "score", "name"], ascending=[True, False, True], na_position="last").reset_index(drop=True)
 
 

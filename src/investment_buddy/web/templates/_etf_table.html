@@ -1,20 +1,17 @@
 {# The swappable part of a paged ETF table: the table and its pager (its form is in _etf_paged.html). #}
-{% from "_macros.html" import tip, num, pager %}
-{% macro th(key, label, tipkey=none) %}<th{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ _(label) }}</button></th>{% endmacro %}
+{% from "_macros.html" import tip, num, pager, cell %}
+{% macro th(key, label, tipkey=none, c=none) %}<th{% if c %} data-c="{{ key }}" data-g="{{ _(c.group) }}"{% if not c.on %} data-x{% endif %}{% endif %}{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ _(label) }}</button></th>{% endmacro %}
+{% set tips = {"score": "etf_score", "aum": "etf_aum", "expense_ratio": "etf_fee", "dividend": "etf_dividend", "first_country": "etf_countries"} %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% else %}
 <input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
 <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
 {% if t.rows %}
-<div class="table-wrap">
+<div class="table-wrap"{% if which == "kept" %} data-colset="etfs"{% endif %}>
   {% if which == "kept" %}
   <table class="sticky-first">
-    <thead><tr>{{ th("rank", "Rank", "etf_score") }}{{ th("score", "Score", "etf_score") }}{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("exchange", "Exchange") }}{{ th("currency", "Currency") }}{{ th("aum", "AUM (M$)", "etf_aum") }}{{ th("expense_ratio", "Fees %", "etf_fee") }}{{ th("dividend", "Dividends", "etf_dividend") }}{{ th("first_country", "First country (IG)", "etf_countries") }}
-      {{ th("Perf.1M", "1M %") }}{{ th("Perf.YTD", "YTD %") }}{{ th("Perf.Y", "1Y %") }}{{ th("Perf.3Y", "3Y %") }}{{ th("Perf.5Y", "5Y %") }}{{ th("Volatility.M", "Volatility %") }}<th{{ tip("watch") }}>Watch</th></tr></thead>
+    <thead><tr>{{ th("rank", "Rank", "etf_score") }}{% for c in etf_columns %}{{ th(c.key, c.label, tips.get(c.key), c) }}{% endfor %}<th{{ tip("watch") }}>Watch</th></tr></thead>
     <tbody>{% for r in t.rows %}
-      <tr><td>{{ num(r["rank"], "%.0f") }}</td><td><strong>{{ num(r.score * 100 if r.score is not none else none, "%.0f") }}</strong></td><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.exchange or "n/a" }}</td><td>{{ r.currency or "n/a" }}</td>
-        <td>{{ num(r.aum / 1e6 if r.aum is not none else none, "%.0f") }}</td><td>{{ num(r.expense_ratio, "%.2f") }}</td><td>{{ _(r.dividend) if r.dividend else "n/a" }}</td>
-        <td title="{{ r.countries }}">{{ r.first_country or "n/a" }}</td>
-        {% for k in ("Perf.1M", "Perf.YTD", "Perf.Y", "Perf.3Y", "Perf.5Y") %}<td>{{ num(r[k], "%+.1f") }}</td>{% endfor %}<td>{{ num(r["Volatility.M"]) }}</td>
+      <tr><td>{{ num(r["rank"], "%.0f") }}</td>{% for c in etf_columns %}{{ cell(r, c) }}{% endfor %}
         <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.tv_ticker, "name": r.name, "source": "etfs"}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table>

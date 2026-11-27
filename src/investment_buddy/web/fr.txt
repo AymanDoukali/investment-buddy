@@ -775,20 +775,10 @@ Name, sector, ticker
 	Nom, secteur, ticker
 Name, sector or reason
 	Nom, secteur ou raison
-Score
-	Score
-ROIC %
-	ROIC %
-Op. margin %
-	Marge op. %
 Market cap (B)
 	Capitalisation (Md)
 Week %
 	Semaine %
-Results age (days)
-	Âge des résultats (jours)
-Warnings
-	Alertes
 Watch
 	Watch
 watching
@@ -1404,8 +1394,6 @@ Pick the model from the list: only named models count in the joint opinion, and 
 	Choisissez le modèle dans la liste : seuls les modèles nommés comptent dans l'avis conjoint, et seulement la première réponse de chacun.
 Fair value
 	Valeur juste
-All columns
-	Toutes les colonnes
 How it works
 	Comment ça marche
 Reads your IG account and keeps a copy here.
@@ -2408,6 +2396,158 @@ Getting started
 	{done} sur {total} faits
 {n} credit(s) classified as deposits
 	{n} crédit(s) classé(s) comme versements
+12-1 momentum %
+	Élan 12-1 %
+200-day average
+	Moyenne 200 jours
+3M %
+	3 mois %
+3Y %
+	3 ans %
+50-day average
+	Moyenne 50 jours
+52-week high
+	Plus haut 52 semaines
+52-week low
+	Plus bas 52 semaines
+5Y %
+	5 ans %
+6M %
+	6 mois %
+Accruals
+	Accruals
+Altman Z score
+	Score Z d'Altman
+Amounts
+	Montants
+Asset growth %
+	Croissance des actifs %
+Average volume (30 days)
+	Volume moyen (30 jours)
+Beta (1 year)
+	Bêta (1 an)
+Book cost
+	Coût d'achat
+Buyback yield %
+	Rendement des rachats %
+Cash moved
+	Argent déplacé
+Columns
+	Colonnes
+Countries (IG)
+	Pays (IG)
+Country
+	Pays
+Current ratio
+	Ratio de liquidité
+Debt / equity
+	Dette / fonds propres
+Discount to net asset value %
+	Décote sur la valeur liquidative %
+Dividend yield %
+	Rendement du dividende %
+EBIT yield %
+	Rendement EBIT %
+EPS growth %
+	Croissance du bénéfice par action %
+EV / EBIT
+	VE / EBIT
+Earnings yield %
+	Rendement des bénéfices %
+Free cash flow (B)
+	Flux de trésorerie libre (Md)
+Free cash flow margin %
+	Marge de flux de trésorerie libre %
+Free cash flow yield %
+	Rendement du flux de trésorerie libre %
+Gross margin %
+	Marge brute %
+Gross profit (B)
+	Bénéfice brut (Md)
+Gross profit / assets
+	Bénéfice brut / actifs
+Gross profit growth %
+	Croissance du bénéfice brut %
+Growth
+	Croissance
+IG
+	IG
+Identity
+	Identité
+Industry
+	Industrie
+Last results
+	Derniers résultats
+Net income (B)
+	Résultat net (Md)
+Net margin %
+	Marge nette %
+Next results
+	Prochains résultats
+Operating cash flow (B)
+	Flux de trésorerie d'exploitation (Md)
+Order id
+	Identifiant de l'ordre
+P/E
+	PER
+PEG
+	PEG
+Performance
+	Performance
+Piotroski score
+	Score de Piotroski
+Price / 52-week high
+	Cours / plus haut 52 semaines
+Price / free cash flow
+	Cours / flux de trésorerie libre
+Profitability
+	Rentabilité
+Quality
+	Qualité
+RSI
+	RSI
+Return on assets %
+	Rentabilité des actifs %
+Return on equity %
+	Rentabilité des fonds propres %
+Risk
+	Risque
+Safety
+	Solidité
+Earnings quality
+	Qualité des résultats
+Sales (B)
+	Chiffre d'affaires (Md)
+Sales growth %
+	Croissance du chiffre d'affaires %
+Sales growth, 5 years %
+	Croissance du chiffre d'affaires, 5 ans %
+Shareholder yield %
+	Rendement actionnaire %
+Size and cost
+	Taille et coûts
+Size and price
+	Taille et cours
+Technical
+	Technique
+Total assets (B)
+	Total des actifs (Md)
+Valuation
+	Valorisation
+Volatility (1 month) %
+	Volatilité (1 mois) %
+Volume
+	Volume
+Score
+	Score
+ROIC %
+	ROIC %
+Op. margin %
+	Marge op. %
+Results age (days)
+	Âge des résultats (jours)
+Warnings
+	Alertes
 
 [js]
 Light mode
@@ -2476,3 +2616,9 @@ See the result
 	Voir le résultat
 Close
 	Fermer
+Essential
+	Essentiel
+All
+	Tout
+Columns shown
+	Colonnes affichées
