@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, watchlist
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -220,6 +220,22 @@ async def order_links_action(request: Request):
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
     return _back(form, "/research", error)
+
+
+@app.get("/track-record")
+def track_record_page(request: Request):
+    data = error = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = track_record.view(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            error = str(e)
+    return templates.TemplateResponse(request, "track_record.html", {"page": "track_record", "data": data, "error": error, "min_days": _cfg.track_record.min_days,
+                                                                     "min_judged": _cfg.track_record.min_judged})
 
 
 @app.get("/history")

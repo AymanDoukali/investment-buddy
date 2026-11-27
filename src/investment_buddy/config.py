@@ -187,6 +187,11 @@ class OrderLinks(BaseModel):
     over_tolerance_pct: Decimal = Field(ge=0)  # executed above the suggested amount by more than this is flagged
 
 
+class TrackRecord(BaseModel):
+    min_days: int = Field(ge=0)  # an advice younger than this (days between its price and the latest IG price) is "too early" to judge
+    min_judged: int = Field(ge=1)  # below this many advice judged, the page says there are too few to conclude
+
+
 class Costs(BaseModel):
     pairing_before_seconds: int
     pairing_after_days: int
@@ -420,6 +425,7 @@ class Config(BaseModel):
     history: History
     costs: Costs
     order_links: OrderLinks
+    track_record: TrackRecord
     benchmark: Benchmark
     tax: Tax
     probe: Probe

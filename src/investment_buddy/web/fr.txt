@@ -1706,6 +1706,38 @@ The ticked rows are the proposals of Python. Untick an order to leave it for lat
 	{n} ancien(s) ordre(s), créé(s) avant le {date}, font partie de l'historique : on ne vous demande jamais de les rattacher.
 {n} order(s) to link to a decision
 	{n} ordre(s) à rattacher à une décision
+Track record
+	Suivi des conseils
+Each advice of a deep dive against the world ETF since its date. The prices are IG's, in euros: the price of the pack, and the latest bar stored by the Sync.
+	Chaque conseil d'un deep dive face à l'ETF monde depuis sa date. Les prix sont ceux d'IG, en euros : le prix du pack et la dernière barre stockée par la synchronisation.
+No deep dive to follow yet.
+	Aucun deep dive à suivre pour l'instant.
+{right} right out of {judged} judged so far.
+	{right} justes sur {judged} jugés pour l'instant.
+Too few to conclude: at least {n} are needed.
+	Trop peu pour conclure : il en faut au moins {n}.
+Advice
+	Conseil
+Stock %
+	Action %
+World ETF %
+	ETF monde %
+Gap (points)
+	Écart (points)
+Verdict
+	Verdict
+right
+	juste
+wrong
+	faux
+too early
+	trop tôt
+not judged
+	non jugé
+no price
+	pas de prix
+Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. The price now is the latest bar the Sync stored: run a Sync to refresh it.
+	Juste : un conseil d'achat dont l'action a battu l'ETF monde depuis, ou un conseil de vente ou d'évitement dont l'action a fait moins bien. HOLD et WATCH ne sont pas jugés. Avant {n} jours, le verdict est trop tôt. Le prix actuel est la dernière barre stockée par la synchronisation : lancez une synchronisation pour le rafraîchir.
 
 [js]
 Light mode

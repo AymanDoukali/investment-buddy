@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Track record") }} · {% endblock %}
+{% block content %}
+{% from "_macros.html" import sign, num %}
+<h1>{{ _("Track record") }}</h1>
+<p class="lead">{{ _("Each advice of a deep dive against the world ETF since its date. The prices are IG's, in euros: the price of the pack, and the latest bar stored by the Sync.") }}</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>
+{% elif not data or not data.rows %}
+  <p class="card empty">{{ _("No deep dive to follow yet.") }} <a href="/research">{{ _("LLM analysis") }}</a></p>
+{% else %}
+  <p class="card">{{ _("{right} right out of {judged} judged so far.", right=data.right, judged=data.judged) }}{% if not data.enough %} <strong>{{ _("Too few to conclude: at least {n} are needed.", n=min_judged) }}</strong>{% endif %}</p>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>{{ _("Date") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Advice") }}</th><th>{{ _("Conviction") }}</th><th>{{ _("Price then") }}</th><th>{{ _("Price now") }}</th>
+      <th>{{ _("Stock %") }}</th><th>{{ _("World ETF %") }}</th><th>{{ _("Gap (points)") }}</th><th>{{ _("Verdict") }}</th></tr></thead>
+    <tbody>{% for r in data.rows %}<tr>
+      <td>{{ r.date }}</td><td class="name"><a href="/research/pack/{{ r.pack_id }}">{{ r.ticker }}</a>{% if r.done %} <span class="tag ok">{{ _("Done") }}</span>{% endif %}</td>
+      <td>{{ r.action }}</td><td>{{ _(r.conviction) }}</td>
+      <td>{{ num(r.then, "%.2f") }}</td><td>{{ num(r.now, "%.2f") }}{% if r.now_day %} <small>{{ r.now_day }}</small>{% endif %}</td>
+      <td class="{{ sign(r.stock) }}">{{ num(r.stock, "%+.1f") }}</td><td class="{{ sign(r.world) }}">{{ num(r.world, "%+.1f") }}</td><td class="{{ sign(r.gap) }}">{{ num(r.gap, "%+.1f") }}</td>
+      <td><span class="tag {{ 'ok' if r.verdict == 'right' else ('bad' if r.verdict == 'wrong' else '') }}">{{ _(r.verdict) }}</span></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">{{ _("Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. The price now is the latest bar the Sync stored: run a Sync to refresh it.", n=min_days) }}</p></div>
+{% endif %}
+{% endblock %}
