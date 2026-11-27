@@ -369,6 +369,7 @@ web:
   language_cookie: lang # name of the cookie that keeps the interface language (en or fr)
   language_cookie_days: 365
   page_size: 20 # rows per page of the long tables (Screening, raw captures); decided by the owner on 2026-11-25
+  toast_seconds: 5 # how long a confirmation message (a toast) stays on screen; an error stays until it is closed
 
 screening: # phase 2 (docs/decisions.md, 2026-11-25). Source: TradingView's scanner through tradingview-screener (unofficial endpoint)
   source: tradingview-screener

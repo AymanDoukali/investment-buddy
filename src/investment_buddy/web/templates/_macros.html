@@ -10,6 +10,24 @@
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
 {# A verdict (HOLD, ADD, TRIM, EXIT, WATCH…) as a tag: the word is always written, the colour is a second cue (green to buy or add, amber to trim, red to exit or avoid, blue to watch). #}
 {% macro verdict(a) %}<span class="tag {{ {'BUY': 'ok', 'ADD': 'ok', 'TRIM': 'sell', 'EXIT': 'bad', 'AVOID': 'bad', 'WATCH': 'buy'}.get(a, '') }}">{{ a }}</span>{% endmacro %}
+{# A run in progress, as a card: a spinner, what it does now and for how long (the page counts the seconds), the steps with what is done, on and next,
+   and a bar (`done` of `total` when the run counts its items, else a moving one). `op` is app._op; `hint` is one sentence of reassurance. #}
+{% macro operation(title, op, hint, done=none, total=none) %}
+<div class="op" role="status" aria-live="polite">
+  <div class="op-head"><span class="spinner" aria-hidden="true"></span>
+    <div><h2 class="card-title">{{ title }}</h2><p class="op-sub">{{ op.headline }}{% if op.started %} · <span data-since="{{ op.started }}"></span>{% endif %}</p></div></div>
+  {% if op.waiting_for_you %}<p class="op-attention"><strong>{{ _("IG asks you to log in.") }}</strong> {{ _("Log in in the Edge window that opened (and give the code if IG asks for it). The run goes on by itself afterwards.") }}</p>{% endif %}
+  {% if op.steps %}<ol class="op-steps">{% for s in op.steps %}<li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.label }}{% if s.detail %} <small>{{ s.detail }}</small>{% endif %}</li>{% endfor %}</ol>{% endif %}
+  <div class="bar{{ ' fixed' if total }}" role="progressbar" aria-label="{{ title }}"{% if total %} aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}" style="--p: {{ (done / total * 100)|round|int }}%"{% endif %}><span></span></div>
+  <p class="note flush">{{ hint }}</p>
+</div>{% endmacro %}
+{# The same card once the run is over: a tick or a cross, what happened, and what the owner can do next (`next` is an optional {href, label}). #}
+{% macro outcome(ok, title, message, next=none) %}
+<div class="op {{ 'done-ok' if ok else 'done-bad' }}" role="{{ 'status' if ok else 'alert' }}">
+  <div class="op-head"><span class="op-icon {{ 'ok' if ok else 'bad' }}" aria-hidden="true">{{ "✓" if ok else "!" }}</span>
+    <div><h2 class="card-title">{{ title }}</h2><p class="op-sub">{{ message }}</p></div></div>
+  {% if next %}<p class="flush"><a class="btn" href="{{ next.href }}">{{ next.label }}</a></p>{% endif %}
+</div>{% endmacro %}
 {# The four steps of an analysis (prepare, copy, paste the answer, decide), the current one marked and the ones before it ticked; `last` names the fourth. #}
 {% macro steps(current, last="Decide") %}<ol class="stepper" aria-label="{{ _('Steps of an analysis') }}">
 {% for label in ["Prepare", "Copy the prompt", "Paste the answer", last] %}<li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="done"{% endif %}>{{ _(label) }}</li>{% endfor %}

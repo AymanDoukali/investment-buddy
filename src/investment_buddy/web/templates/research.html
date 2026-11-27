@@ -9,7 +9,7 @@
 {% if to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=to_link) }}</a></p>{% endif %}
 
 <div class="card">
-  <form method="post" action="/research/prepare" class="toolbar">
+  <form method="post" action="/research/prepare" class="toolbar" data-busy-label="{{ _('Preparing…') }}">
     <label>Ticker or ISIN <input name="ticker" value="{{ ticker }}" placeholder="AAPL, NASDAQ:AAPL or an ISIN" required></label>
     <label>Screen profile <select name="profile"><option value=""{% if not profile %} selected{% endif %}>{{ _("No screen") }}</option>{% for n in profiles %}<option value="{{ n }}"{% if n == profile %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
     <button>Prepare the pack</button>
@@ -29,7 +29,7 @@
   <h2 class="card-title">{{ prepare.name }} <small>{{ prepare.row.ticker }} · {{ prepare.row.isin or "n/a" }}</small></h2>
   <p>IG lists it as <strong>{{ prepare.presence.name or prepare.row.ticker }}</strong>{% if prepare.presence.at %} <small>({{ prepare.presence.at[:10] }})</small>{% endif %}.</p>
   <p>IG's prices: {% if prepare.last %}last fetched on <strong>{{ prepare.last }}</strong>{% else %}never fetched{% endif %}. Press Prepare the pack to fetch today's.</p>
-  <form method="post" action="/research/prepare"><input type="hidden" name="ticker" value="{{ prepare.row.ticker }}"><input type="hidden" name="profile" value="{{ profile }}"><button>Prepare the pack</button></form>
+  <form method="post" action="/research/prepare" data-busy-label="{{ _('Preparing…') }}"><input type="hidden" name="ticker" value="{{ prepare.row.ticker }}"><input type="hidden" name="profile" value="{{ profile }}"><button>Prepare the pack</button></form>
 </div>
 {% endif %}
 

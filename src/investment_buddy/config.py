@@ -265,6 +265,7 @@ class Web(BaseModel):
     language_cookie: str
     language_cookie_days: int
     page_size: int = Field(ge=1)
+    toast_seconds: int = Field(ge=1)  # how long a confirmation message stays on screen (an error stays until it is closed)
 
 
 class Capture(BaseModel):

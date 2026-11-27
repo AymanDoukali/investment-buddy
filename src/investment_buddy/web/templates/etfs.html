@@ -8,7 +8,7 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">Capture</h2>
-    <form method="post" action="/etfs/capture"><button>{{ _("Capture the ETFs again") if run else _("Capture the ETFs") }}</button></form>
+    <form method="post" action="/etfs/capture" data-busy-label="{{ _('Capturing…') }}" data-busy="{{ _('Asking TradingView for the ETFs. Keep this page open: the list appears when it is done.') }}"><button>{{ _("Capture the ETFs again") if run else _("Capture the ETFs") }}</button></form>
   </div>
   {% if run %}
     <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.</p>

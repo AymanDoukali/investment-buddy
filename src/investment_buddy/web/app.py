@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape as html_escape
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, quote, urlencode
 
 import pandas as pd
 import yaml
@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, results, screener, screening, todo, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, todo, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -71,6 +71,7 @@ async def set_language(request: Request, call_next):
 proc: subprocess.Popen | None = None
 sync_proc: subprocess.Popen | None = None  # same shortcut as above
 catalog_proc: subprocess.Popen | None = None  # the IG catalogue capture: same browser profile, so never together with the two above
+catalog_started: str | None = None  # when it started, for the clock of its card (the capture writes no status file)
 
 
 def _tail(text: str) -> str:
@@ -147,6 +148,7 @@ def todo_count() -> int:
 
 
 templates.set_global("todo_count", todo_count)
+templates.set_global("toast_seconds", _cfg.web.toast_seconds)  # how long a confirmation message stays on screen
 
 
 @app.get("/")
@@ -298,7 +300,8 @@ async def order_links_action(request: Request):
             conn.close()
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
-    return _back(form, "/research", error)
+    done = tr("Order unlinked") if form.get("do") == "unlink" else tr("Decision closed")
+    return _back(form, "/research", error) if error else _flash(_back(form, "/research", error), done)
 
 
 # The evaluation of the ticked packs: the short IG run of each stock whose prices are not fresh, one after the other (they share the browser profile),
@@ -627,7 +630,10 @@ async def screening_track(request: Request):
             conn.close()
     except (ValueError, RuntimeError, sqlite3.Error) as e:
         error = str(e)
-    return templates.TemplateResponse(request, "screening.html", _screening_view(name if not error else screening.DEFAULT, error=error))
+    page = templates.TemplateResponse(request, "screening.html", _screening_view(name if not error else screening.DEFAULT, error=error))
+    if error:
+        return page
+    return _flash(page, tr("This screen is now followed every day") if form.get("on") == "1" else tr("This screen is no longer followed"))
 
 
 def _watchlist_page(request: Request, error: str | None = None):
@@ -667,8 +673,9 @@ async def watchlist_add(request: Request):
     """The Watch button of the ranking (htmx): answers with the small tag that replaces the button."""
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.add_checked(c, f["isin"], f.get("ticker"), f.get("name"), f.get("source", "manual")))
-    html = f'<span class="tag ok">{tr("watching")}</span>' if not error else f'<span class="tag bad" title="{html_escape(error)}">{tr("not added")}</span>'
-    return HTMLResponse(html)
+    if error:
+        return _toast(HTMLResponse(f'<span class="tag bad" title="{html_escape(error)}">{tr("not added")}</span>'), error, "bad")
+    return _toast(HTMLResponse(f'<span class="tag ok">{tr("watching")}</span>'), tr("Added to your watchlist"))
 
 
 @app.post("/watchlist/manual")
@@ -731,7 +738,8 @@ def instrument_state() -> dict | None:
     mine = (status.get("instrument_id") == instrument_job["id"]
             and datetime.fromisoformat(status.get("started_at_utc", "1970-01-01T00:00:00+00:00")) >= datetime.fromisoformat(instrument_job["started"]))
     if _running(instrument_proc):
-        return {"state": "running", "step": status["step"] if mine else "starting", "ok": False, "message": ""}
+        step = status["step"] if mine else "starting"
+        return {"state": "running", "step": step, "ok": False, "message": "", "op": _op(step, INSTRUMENT_STEPS, instrument_job["started"])}
     if mine and status.get("state") == "finished":
         return {"state": "done", "step": "done", "ok": status["outcome"] == "ok", "message": status["message"]}
     log = captures.INSTRUMENT_LOG_FILE.read_text(encoding="utf-8", errors="replace") if captures.INSTRUMENT_LOG_FILE.exists() else ""
@@ -876,21 +884,24 @@ def research_pack_page(request: Request, pack_id: str, error: str = "", copied: 
 @app.post("/research/answer")
 async def research_answer_post(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
-    pack_id, error, answer_id, brief = form.get("pack_id", ""), "", None, False
+    pack_id, error, answer_id, brief, accepted = form.get("pack_id", ""), "", None, False, False
     try:
         conn = db.connect(migrate=False)
         try:
             answer_id = research_answer.store_answer(conn, pack_id, form.get("text", ""), form.get("model_label", ""))
             row = research_answer.pack_row(conn, pack_id)
             brief = bool(row and row["contract"].startswith("market_brief/"))
+            accepted = bool(conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (answer_id,)).fetchone()[0])
         finally:
             conn.close()
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
+    said = (tr("Answer accepted"), "ok") if accepted else (tr("Answer not accepted: the problems found are listed below it"), "bad")
     if brief and answer_id:  # a briefing shows one answer at a time: go to the one just pasted, not to the first
-        return RedirectResponse(f"/briefings/{pack_id}?answer={answer_id}#answer-{answer_id}", status_code=303)
+        return _flash(RedirectResponse(f"/briefings/{pack_id}?answer={answer_id}#answer-{answer_id}", status_code=303), *said)
     query = f"?{urlencode({'error': error})}" if error else ""
-    return RedirectResponse(f"/research/pack/{pack_id}{query}" + (f"#answer-{answer_id}" if answer_id else ""), status_code=303)
+    done = RedirectResponse(f"/research/pack/{pack_id}{query}" + (f"#answer-{answer_id}" if answer_id else ""), status_code=303)
+    return _flash(done, *said) if answer_id else done
 
 
 @app.post("/research/answer/delete")
@@ -905,7 +916,8 @@ async def research_answer_delete(request: Request):
             conn.close()
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
-    return RedirectResponse(f"/research/pack/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
+    done = RedirectResponse(f"/research/pack/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
+    return done if error else _flash(done, tr("Answer deleted"))
 
 
 @app.post("/research/pack/delete")
@@ -922,7 +934,7 @@ async def research_pack_delete(request: Request):
             conn.close()
     except (RuntimeError, sqlite3.Error) as e:
         return RedirectResponse(f"/research/pack/{form.get('pack_id', '')}?{urlencode({'error': str(e)})}", status_code=303)
-    return RedirectResponse(back, status_code=303)
+    return _flash(RedirectResponse(back, status_code=303), tr("Pack deleted"))
 
 
 @app.post("/research/decision")
@@ -938,7 +950,8 @@ async def research_decision(request: Request):
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
     query = f"?{urlencode({'error': error})}" if error else ""
-    return RedirectResponse(f"/research/pack/{pack_id}{query}#answer-{form.get('answer_id', '')}", status_code=303)
+    done = RedirectResponse(f"/research/pack/{pack_id}{query}#answer-{form.get('answer_id', '')}", status_code=303)
+    return done if error else _flash(done, tr("Your decision is recorded"))
 
 
 @app.get("/research/review")
@@ -1158,7 +1171,8 @@ async def research_consensus_decision(request: Request):
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
     query = f"?{urlencode({'error': error})}" if error else ""
-    return RedirectResponse(f"/research/pack/{pack_id}{query}#consensus", status_code=303)
+    done = RedirectResponse(f"/research/pack/{pack_id}{query}#consensus", status_code=303)
+    return done if error else _flash(done, tr("Your decision is recorded"))
 
 
 @app.get("/follow")
@@ -1223,7 +1237,8 @@ def cash_flow_role(request: Request, reference_id: str, role: str):
             conn.close()
     except (ValueError, RuntimeError, sqlite3.Error) as e:
         action_error = str(e)
-    return templates.TemplateResponse(request, "_credits.html", {**_credits_context(), "action_error": action_error})
+    page = templates.TemplateResponse(request, "_credits.html", {**_credits_context(), "action_error": action_error})
+    return _toast(page, action_error, "bad") if action_error else _toast(page, tr("Classified as {role}", role=tr(role.capitalize())))
 
 
 @app.post("/raw-data/import")
@@ -1241,6 +1256,43 @@ def import_captures(request: Request):
 
 def _running(p: subprocess.Popen | None) -> bool:
     return p is not None and p.poll() is None
+
+
+# The steps a run reports (collect.py, `report(...)`), in the order it goes through them, with what the owner reads. A run skips what it already has,
+# so a step passed is "done or not needed". Login steps are not in the lists: they are sentences of their own.
+SYNC_STEPS = [("portfolio", "Reading your portfolio"), ("full value history", "Reading the value history"), ("transactions", "Reading your transactions"),
+              ("executed orders", "Reading your executed orders"), ("instrument", "Reading the pages of new instruments"),
+              ("IG search", "Looking up the watchlist on IG"), ("benchmark chart", "Fetching the reference prices"), ("importing", "Saving what was read")]
+INSTRUMENT_STEPS = [("instrument page", "Opening the page of the stock on IG"), ("daily bars", "Reading its daily prices"), ("importing", "Saving the prices")]
+LOGIN_STEPS = {"starting": "Starting the browser", "opening the login page": "Opening IG's login page", "logging in": "Logging in to IG",
+               "waiting for you to log in": "Waiting for you to log in, in the Edge window"}
+
+
+def _op(step: str, order: list[tuple[str, str]], started: str | None) -> dict:
+    """What the card of a run in progress shows: the steps, the sentence about the one that is on, when the run started (the page counts the time)
+    and whether it waits for the owner (to log in to IG in the Edge window)."""
+    rows = progress.steps([(name, tr(label)) for name, label in order], step)
+    now = next((r for r in rows if r["state"] == "current"), None)
+    if step in LOGIN_STEPS:
+        headline = tr(LOGIN_STEPS[step])
+    elif now:
+        headline = now["label"] + (f" ({now['detail']})" if now["detail"] else "")
+    else:
+        headline = tr("Working…")
+    return {"steps": rows, "headline": headline, "started": started, "waiting_for_you": step == "waiting for you to log in"}
+
+
+def _read_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # missing, or caught while being replaced: the next poll reads it
+        return None
+
+
+def _sync_now() -> tuple[str, str | None]:
+    """(the step, the start time) of the sync that is running; ("starting", None) until it has written its status."""
+    s = _read_json(captures.SYNC_STATUS_FILE)
+    return (s["step"], s["started_at_utc"]) if s and s.get("state") == "running" else ("starting", None)
 
 
 def sync_view() -> dict:
@@ -1276,7 +1328,9 @@ def sync_view() -> dict:
     cat_done = catalog_proc is not None and not cat_running and not cat_died
     cat_flags = "\n".join(l for l in captures.CATALOG_LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines() if " ignored," in l) \
         if cat_done and captures.CATALOG_LOG_FILE.exists() else ""
-    return {"running": running, "status": status, "died": died, "log": log, "last_snapshot_at": last, "age_hours": age,
+    step, started = _sync_now()
+    return {"running": running, "status": status, "died": died, "log": log, "last_snapshot_at": last, "age_hours": age, "op": _op(step, SYNC_STEPS, started) if running else None,
+            "catalog_started": catalog_started,
             "stale": bool(status and status["state"] == "running" and sync_proc is None),
             "catalog": catalog, "catalog_running": cat_running, "catalog_died": cat_died, "catalog_log": cat_log,
             "catalog_done": cat_done, "catalog_flags": cat_flags}
@@ -1313,6 +1367,50 @@ def alert() -> str | None:
 
 
 templates.set_global("alert", alert)
+
+
+def activity() -> list[dict]:
+    """The runs going on, for the menu: {key, label, headline, href, started}. Cheap on purpose (it is asked every few seconds from every page):
+    it reads the process handles and the status files, never the database."""
+    jobs = []
+    if _running(sync_proc):
+        step, started = _sync_now()
+        jobs.append({"key": "sync", "label": tr("Sync"), "headline": _op(step, SYNC_STEPS, started)["headline"], "href": "/sync", "started": started})
+    if _running(catalog_proc):
+        jobs.append({"key": "catalog", "label": tr("IG catalogue"), "headline": tr("Reading IG's list of instruments"), "href": "/sync", "started": catalog_started})
+    if _running(instrument_proc) and instrument_job:
+        c = instrument_state() or {}
+        op = c.get("op") or {}
+        jobs.append({"key": "instrument", "label": tr("IG prices of {ticker}", ticker=instrument_job["ticker"]), "headline": op.get("headline", tr("Working…")),
+                     "href": "/research?" + urlencode({"ticker": instrument_job["ticker"], "profile": instrument_job["profile"]}), "started": instrument_job["started"]})
+    if eval_batch and not eval_batch["done"]:
+        jobs.append({"key": "evaluation", "label": tr("Track record"), "headline": tr("Stock {n} of {total}", n=eval_batch["total"] - len(eval_batch["queue"]), total=eval_batch["total"]),
+                     "href": "/track-record", "started": eval_batch["started"].isoformat()})
+    if _running(proc):
+        jobs.append({"key": "exploration", "label": tr("Exploration"), "headline": tr("Recording the pages you visit"), "href": "/raw-data", "started": None})
+    return jobs
+
+
+templates.set_global("activity_jobs", activity)
+
+
+@app.get("/activity")
+def activity_pill(request: Request):
+    """The menu's list of runs in progress (htmx polls it from every page); the page compares two answers to say that a run has finished."""
+    return templates.TemplateResponse(request, "_activity.html", {"jobs": activity()})
+
+
+def _flash(response, message: str, kind: str = "ok"):
+    """A message to show once on the next page (a form that redirects has no other way to say that it worked): a short-lived cookie that the page
+    reads, shows as a toast and deletes. It holds the text only, nothing about the account."""
+    response.set_cookie("flash", quote(json.dumps({"m": message, "k": kind})), max_age=60, path="/", samesite="lax")
+    return response
+
+
+def _toast(response, message: str, kind: str = "ok"):
+    """The same for an htmx answer: the browser fires a `toast` event with this text."""
+    response.headers["HX-Trigger"] = json.dumps({"toast": {"m": message, "k": kind}})
+    return response
 
 
 def _sync_panel(request: Request, note: str | None = None):
@@ -1358,10 +1456,11 @@ def sync_start(request: Request):
 @app.post("/sync/catalog")
 def catalog_start(request: Request):
     """The IG catalogue capture (a few dozen requests, by hand only): a subprocess like the sync, on the same browser profile."""
-    global catalog_proc
+    global catalog_proc, catalog_started
     if _running(proc) or _running(sync_proc) or _running(instrument_proc):
         return _sync_panel(request, tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish."))
     if not _running(catalog_proc):
+        catalog_started = datetime.now(timezone.utc).isoformat()
         captures.DATA_DIR.mkdir(exist_ok=True)
         log = captures.CATALOG_LOG_FILE.open("w", encoding="utf-8")
         catalog_proc = subprocess.Popen(

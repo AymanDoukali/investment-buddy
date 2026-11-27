@@ -127,6 +127,72 @@
     if (button) columns(button, button.getAttribute('aria-pressed') !== 'true');
   });
 
+  // The time a run has lasted: every [data-since="ISO time"] shows m:ss and the clock runs by itself, also in what htmx swaps in.
+  const tick = () => document.querySelectorAll('[data-since]').forEach((el) => {
+    const start = Date.parse(el.dataset.since);
+    if (start) { const s = Math.max(0, Math.round((Date.now() - start) / 1000)); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  });
+  setInterval(tick, 1000);
+  document.addEventListener('htmx:afterSwap', tick);
+  tick();
+
+  // Toasts: a short message in a corner. A confirmation leaves by itself after data-seconds, an error stays until it is closed.
+  const area = document.getElementById('toasts');
+  const toast = (message, kind = 'ok', link = null) => {
+    const el = document.createElement('div');
+    el.className = 'toast ' + kind;
+    el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+    const text = document.createElement('span');
+    text.textContent = message;
+    el.append(text);
+    if (link) { const a = document.createElement('a'); a.href = link.href; a.textContent = link.label; el.append(a); }
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'toast-close'; close.textContent = '×'; close.setAttribute('aria-label', tr('Close'));
+    close.addEventListener('click', () => el.remove());
+    el.append(close);
+    area.append(el);
+    if (kind !== 'bad') {
+      let timer = setTimeout(() => el.remove(), area.dataset.seconds * 1000);
+      el.addEventListener('mouseenter', () => clearTimeout(timer));
+      el.addEventListener('mouseleave', () => { timer = setTimeout(() => el.remove(), area.dataset.seconds * 1000); });
+    }
+  };
+  document.addEventListener('toast', (e) => toast(e.detail.m, e.detail.k)); // an htmx answer says so with the HX-Trigger header
+  const flash = document.cookie.split('; ').find((c) => c.startsWith('flash=')); // a redirect says so with a cookie, read once
+  if (flash) {
+    document.cookie = 'flash=; path=/; max-age=0';
+    try { const f = JSON.parse(decodeURIComponent(flash.slice(6))); toast(f.m, f.k); } catch { /* an unreadable message is dropped */ }
+  }
+
+  // A run that was in the menu and is gone has finished: say so, unless the page of that run is the one open (it shows the result itself).
+  const jobsOf = () => JSON.parse(document.getElementById('activity').dataset.jobs);
+  let running = jobsOf();
+  document.addEventListener('htmx:afterSwap', (e) => {
+    if (e.target.id !== 'activity') return;
+    const now = jobsOf();
+    running.filter((j) => !now.some((n) => n.key === j.key) && new URL(j.href, location).pathname !== location.pathname)
+      .forEach((j) => toast(tr('{label} is finished').replace('{label}', j.label), 'ok', {href: j.href, label: tr('See the result')}));
+    running = now;
+  });
+
+  // A form with data-busy-label (and a note in data-busy) shows at once that it was sent: its button turns into a spinner and the note appears.
+  document.addEventListener('submit', (e) => {
+    const form = e.target, button = form.querySelector('button');
+    if (!form.dataset.busyLabel || form.dataset.sent || !button) return;
+    form.dataset.sent = '1';
+    button.classList.add('busy');
+    button.textContent = form.dataset.busyLabel;
+    setTimeout(() => { button.disabled = true; }, 0); // after the browser has read the form
+    if (form.dataset.busy) {
+      const note = document.createElement('p');
+      note.className = 'op-inline'; note.setAttribute('role', 'status');
+      note.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span> <span data-since="' + new Date().toISOString() + '"></span>';
+      note.children[1].textContent = form.dataset.busy;
+      form.after(note);
+      tick();
+    }
+  });
+
   document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));
   enhance(document);
 })();

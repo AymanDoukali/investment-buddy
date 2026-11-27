@@ -195,14 +195,8 @@ Last snapshot:
 	{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, il y a {{ v.age_hours }} h
 none yet
 	aucun pour l'instant
-Step: {{ v.status.step if v.status else _("starting") }}. It runs in the background.
-	Étape : {{ v.status.step if v.status else _("starting") }}. Elle s'exécute en arrière-plan.
-The collector stopped unexpectedly:
-	Le collecteur s'est arrêté de façon inattendue :
 unknown
 	inconnu
-A run was in progress when the server restarted, its state is unknown. See data/sync.log.
-	Un lancement était en cours quand le serveur a redémarré, son état est inconnu. Voir data/sync.log.
 Run details
 	Détails du lancement
 Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }} (full range: {{ _("yes") if s.full_history_seen else _("no") }}), transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }}, new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }},
@@ -898,12 +892,6 @@ never captured
 	jamais capturé
 capture it
 	à capturer
-The catalogue is being captured in the background.
-	Le catalogue est en cours de capture en arrière-plan.
-The catalogue capture stopped (nothing is stored for the type that failed):
-	La capture du catalogue s'est arrêtée (rien n'est enregistré pour le type qui a échoué) :
-Catalogue captured.
-	Catalogue capturé.
 Ignored by the capture (no ticker code or no name, so they cannot be matched):
 	Ignorés par la capture (sans code ni nom, donc impossibles à rapprocher) :
 In IG
@@ -1096,18 +1084,10 @@ never fetched
 	jamais récupérés
 . Press Prepare the pack to fetch today's.
 	. Appuyez sur Préparer le dossier pour récupérer ceux du jour.
-Capture of IG's prices
-	Capture des cours d'IG
 No capture is running.
 	Aucune capture en cours.
-Fetching the prices from IG:
-	Récupération des cours chez IG :
-. It takes about a minute: keep this page open, the pack appears when it is done.
-	. Cela prend environ une minute : gardez cette page ouverte, le dossier apparaît quand c'est terminé.
 done
 	terminé
-The capture failed:
-	La capture a échoué :
 Nothing was recorded for this stock. You can press Prepare the pack again.
 	Rien n'a été enregistré pour cette action. Vous pouvez appuyer à nouveau sur Préparer le dossier.
 IG catalogue
@@ -2156,6 +2136,118 @@ Triage
 	Tri
 Delete the pack of {ticker} and all its answers?
 	Supprimer le dossier de {ticker} et toutes ses réponses ?
+Reading your portfolio
+	Lecture de votre portefeuille
+Reading the value history
+	Lecture de l'historique de valeur
+Reading your transactions
+	Lecture de vos transactions
+Reading your executed orders
+	Lecture de vos ordres exécutés
+Reading the pages of new instruments
+	Lecture des pages des nouveaux instruments
+Looking up the watchlist on IG
+	Recherche de votre liste de suivi chez IG
+Fetching the reference prices
+	Récupération des cours de référence
+Saving what was read
+	Enregistrement de ce qui a été lu
+Opening the page of the stock on IG
+	Ouverture de la page de la valeur chez IG
+Reading its daily prices
+	Lecture de ses cours quotidiens
+Saving the prices
+	Enregistrement des cours
+Starting the browser
+	Démarrage du navigateur
+Opening IG's login page
+	Ouverture de la page de connexion d'IG
+Logging in to IG
+	Connexion à IG
+Waiting for you to log in, in the Edge window
+	En attente de votre connexion, dans la fenêtre Edge
+Working…
+	En cours…
+Reading IG's list of instruments
+	Lecture de la liste des instruments d'IG
+IG prices of {ticker}
+	Cours IG de {ticker}
+Stock {n} of {total}
+	Valeur {n} sur {total}
+Recording the pages you visit
+	Enregistrement des pages que vous visitez
+Added to your watchlist
+	Ajouté à votre liste de suivi
+Classified as {role}
+	Classé comme {role}
+This screen is now followed every day
+	Ce screen est maintenant suivi chaque jour
+This screen is no longer followed
+	Ce screen n'est plus suivi
+Order unlinked
+	Ordre délié
+Decision closed
+	Décision clôturée
+Answer accepted
+	Réponse acceptée
+Answer not accepted: the problems found are listed below it
+	Réponse refusée : les problèmes trouvés sont listés en dessous
+Answer deleted
+	Réponse supprimée
+Pack deleted
+	Dossier supprimé
+Your decision is recorded
+	Votre décision est enregistrée
+IG asks you to log in.
+	IG vous demande de vous connecter.
+Log in in the Edge window that opened (and give the code if IG asks for it). The run goes on by itself afterwards.
+	Connectez-vous dans la fenêtre Edge qui s'est ouverte (et saisissez le code si IG le demande). L'opération continue ensuite toute seule.
+Fetching the prices from IG
+	Récupération des cours chez IG
+It takes about a minute. Keep this page open: the analysis file appears when it is done.
+	Cela prend environ une minute. Gardez cette page ouverte : le dossier d'analyse apparaît à la fin.
+Prices fetched
+	Cours récupérés
+The capture failed
+	La capture a échoué
+Sync in progress
+	Synchronisation en cours
+It runs in the background: you can leave this page, the menu shows its progress and tells you when it is done.
+	Elle tourne en arrière-plan : vous pouvez quitter cette page, le menu montre sa progression et vous prévient à la fin.
+The sync stopped unexpectedly
+	La synchronisation s'est arrêtée de façon inattendue
+The collector stopped before the end. Its last lines are below; run the sync again.
+	Le collecteur s'est arrêté avant la fin. Ses dernières lignes sont ci-dessous ; relancez la synchronisation.
+The state of the last sync is unknown
+	L'état de la dernière synchronisation est inconnu
+A run was in progress when the server restarted. See data/sync.log, then run the sync again.
+	Une exécution était en cours au redémarrage du serveur. Voir data/sync.log, puis relancez la synchronisation.
+Last sync: {outcome}
+	Dernière synchronisation : {outcome}
+IG catalogue in progress
+	Catalogue IG en cours
+About 36 requests, a minute or two. You can leave this page: the menu shows its progress.
+	Environ 36 requêtes, une à deux minutes. Vous pouvez quitter cette page : le menu montre sa progression.
+The catalogue capture stopped
+	La capture du catalogue s'est arrêtée
+Nothing is stored for the type that failed. Its last lines are below; capture it again.
+	Rien n'est enregistré pour le type qui a échoué. Ses dernières lignes sont ci-dessous ; capturez-le à nouveau.
+Catalogue captured
+	Catalogue capturé
+The Screening and ETFs pages use the new list.
+	Les pages Screening et ETFs utilisent la nouvelle liste.
+Stock {n} of {total}: {ticker}
+	Valeur {n} sur {total} : {ticker}
+About a minute each: keep this page open, the evaluation appears when the last one is done.
+	Environ une minute chacune : gardez cette page ouverte, l'évaluation apparaît à la fin de la dernière.
+Capturing…
+	Capture en cours…
+Preparing…
+	Préparation…
+Asking TradingView for the stocks. Keep this page open: the ranking appears when it is done.
+	Demande des actions à TradingView. Gardez cette page ouverte : le classement apparaît à la fin.
+Asking TradingView for the ETFs. Keep this page open: the list appears when it is done.
+	Demande des ETFs à TradingView. Gardez cette page ouverte : la liste apparaît à la fin.
 
 [js]
 Light mode
@@ -2218,3 +2310,9 @@ Copied ✓
 	Copié ✓
 Copy failed: select the text yourself
 	Copie impossible : sélectionnez le texte vous-même
+{label} is finished
+	{label} : terminé
+See the result
+	Voir le résultat
+Close
+	Fermer

@@ -28,6 +28,7 @@
     <nav class="side" aria-label="Main">
       <span class="brand">Investment Buddy</span>
       <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      {% with jobs = activity_jobs() %}{% include "_activity.html" %}{% endwith %}
       <div id="nav-links" class="nav-links">
         {% set n = todo_count() %}
         {% for name, tabs in sections %}<a href="{{ url(tabs[0][0]) }}"{% if name == here.name %} aria-current="page"{% endif %}>{{ _(name) }}{% if name == "Today" and n %}<span class="badge" aria-label="{{ _('{n} to do', n=n) }}">{{ n }}</span>{% endif %}</a>{% endfor %}
@@ -47,5 +48,6 @@
       </main>
     </div>
   </div>
+  <div id="toasts" data-seconds="{{ toast_seconds }}"></div>
 </body>
 </html>

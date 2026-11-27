@@ -21,7 +21,7 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">Capture</h2>
-    <form method="post" action="/screening/capture"><button>{{ _("Capture again") if run else _("Capture now") }}</button></form>
+    <form method="post" action="/screening/capture" data-busy-label="{{ _('Capturing…') }}" data-busy="{{ _('Asking TradingView for the stocks. Keep this page open: the ranking appears when it is done.') }}"><button>{{ _("Capture again") if run else _("Capture now") }}</button></form>
   </div>
   {% if run %}
     <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>

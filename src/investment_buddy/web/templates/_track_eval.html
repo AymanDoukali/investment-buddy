@@ -1,9 +1,10 @@
-{% from "_macros.html" import sign, num, verdict %}
+{% from "_macros.html" import sign, num, verdict, operation %}
 <div id="track-eval"{% if b and not b.done %} hx-get="/track-record/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %} role="status">
 {% if b %}
   {% if not b.done %}
-    <div class="card"><h2 class="card-title">{{ _("Fetching IG's prices") }}</h2>
-      <p>{{ _("Stock {n} of {total}: {ticker}. About a minute each: keep this page open, the evaluation appears when the last one is done.", n=b.total - b.queue|length, total=b.total, ticker=b.current.row.ticker if b.current else "") }}</p></div>
+    {% set n = b.total - b.queue|length %}
+    <div class="card">{{ operation(_("Fetching IG's prices"), {"headline": _("Stock {n} of {total}: {ticker}", n=n, total=b.total, ticker=b.current.row.ticker if b.current else ""), "started": b.started.isoformat(), "steps": [], "waiting_for_you": false},
+      _("About a minute each: keep this page open, the evaluation appears when the last one is done."), [n - 1, 0]|max, b.total) }}</div>
   {% endif %}
   {% if b.failed %}<div class="card error"><p>{{ _("Some prices could not be refreshed: the evaluation uses the latest ones stored (their date is shown).") }}</p>
     <ul>{% for t, why in b.failed %}<li>{{ t }}{% if why %}: {{ why }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}

@@ -1,3 +1,4 @@
+{% from "_macros.html" import operation, outcome %}
 <div id="sync" class="card" hx-get="/sync/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
   <p><strong>Last snapshot:</strong>
@@ -5,15 +6,15 @@
     {% else %}<span class="empty">none yet</span>{% endif %}</p>
 
   {% if v.running %}
-    <p aria-live="polite"><span class="tag">running</span> Step: {{ v.status.step if v.status else _("starting") }}. It runs in the background.</p>
+    {{ operation(_("Sync in progress"), v.op, _("It runs in the background: you can leave this page, the menu shows its progress and tells you when it is done.")) }}
   {% elif v.died %}
-    <p class="error"><span class="tag bad">stopped</span> The collector stopped unexpectedly:</p>
+    {{ outcome(false, _("The sync stopped unexpectedly"), _("The collector stopped before the end. Its last lines are below; run the sync again.")) }}
     <pre>{{ v.log }}</pre>
   {% elif v.stale %}
-    <p class="error"><span class="tag bad">unknown</span> A run was in progress when the server restarted, its state is unknown. See data/sync.log.</p>
+    {{ outcome(false, _("The state of the last sync is unknown"), _("A run was in progress when the server restarted. See data/sync.log, then run the sync again.")) }}
   {% elif v.status %}
     {% set s = v.status %}
-    <p class="{{ '' if s.outcome == 'success' else 'error' }}"><span class="tag {{ 'ok' if s.outcome == 'success' else 'bad' }}">{{ _(s.outcome) }}</span> {{ s.message }}</p>
+    {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), s.message) }}
     <details>
       <summary>Run details</summary>
       <p class="note">Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC.
@@ -37,12 +38,13 @@
       {% if c.at %}{{ c.rows }} instruments, captured {{ c.at[:10] }} ({{ c.days }} days ago){% if c.due %} <span class="tag bad">capture again</span>{% endif %}
       {% else %}<span class="empty">never captured</span> <span class="tag bad">capture it</span>{% endif %}</li>
   {% endfor %}</ul>
-  {% if v.catalog_running %}<p aria-live="polite"><span class="tag">running</span> The catalogue is being captured in the background.</p>
-  {% elif v.catalog_died %}<p class="error"><span class="tag bad">stopped</span> The catalogue capture stopped (nothing is stored for the type that failed):</p><pre>{{ v.catalog_log }}</pre>
-  {% elif v.catalog_done %}<p><span class="tag ok">{{ _("success") }}</span> Catalogue captured.</p>
+  {% if v.catalog_running %}
+    {{ operation(_("IG catalogue in progress"), {"headline": _("Reading IG's list of instruments"), "started": v.catalog_started, "steps": [], "waiting_for_you": false}, _("About 36 requests, a minute or two. You can leave this page: the menu shows its progress.")) }}
+  {% elif v.catalog_died %}{{ outcome(false, _("The catalogue capture stopped"), _("Nothing is stored for the type that failed. Its last lines are below; capture it again.")) }}<pre>{{ v.catalog_log }}</pre>
+  {% elif v.catalog_done %}{{ outcome(true, _("Catalogue captured"), _("The Screening and ETFs pages use the new list.")) }}
     {% if v.catalog_flags %}<p class="note"><span class="tag bad">ignored</span> Ignored by the capture (no ticker code or no name, so they cannot be matched):</p><pre>{{ v.catalog_flags }}</pre>{% endif %}{% endif %}
-  <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
+  <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.catalog_running }}" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
 
   <hr>
-  <button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" {{ "disabled" if v.running or v.catalog_running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button>
+  <button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.running }}" {{ "disabled" if v.running or v.catalog_running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button>
 </div>

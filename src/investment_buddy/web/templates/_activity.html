@@ -1,0 +1,4 @@
+{# The runs in progress, in the menu, from every page: htmx asks for this again every few seconds, and ui.js says "finished" when one is gone. #}
+<div id="activity" class="activity" hx-get="/activity" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML" data-jobs='{{ jobs|tojson }}'>
+  {%- for j in jobs %}<a class="job" href="{{ j.href }}"><span class="spinner" aria-hidden="true"></span><span><strong>{{ j.label }}</strong><small>{{ j.headline }}{% if j.started %} · <span data-since="{{ j.started }}"></span>{% endif %}</small></span></a>{% endfor -%}
+</div>
