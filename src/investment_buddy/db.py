@@ -11,7 +11,7 @@ from investment_buddy.parsing import Parsed, Problem, parse_captures, to_utc_tex
 
 _cfg = config.get()
 DB_PATH = _cfg.path("database")
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 # v2 adds snapshot.total_value / total_value_date (value history paired with the snapshot).
 MIGRATE_1_TO_2 = """
 ALTER TABLE snapshot ADD COLUMN total_value TEXT;
@@ -265,6 +265,37 @@ CREATE TABLE IF NOT EXISTS consensus_decision (
 """
 
 
+# v18: what became of a decision the owner carried out ("done"): the order Python suggested next to it (`execution`), the IG orders that carried
+# it out (`order_link`, an order may be split between several decisions) and its closing. Working notes of the owner, not records of IG: the
+# owner may remove a link, and deleting an answer or a pack deletes its executions.
+ORDER_LINK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS execution (
+  execution_id INTEGER PRIMARY KEY,
+  decision_kind TEXT NOT NULL CHECK (decision_kind IN ('answer', 'joint')),
+  decision_id INTEGER NOT NULL,
+  ref TEXT NOT NULL,
+  name TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('BUY', 'SELL')),
+  suggested_amount TEXT NOT NULL,
+  opened_at_utc TEXT NOT NULL,
+  UNIQUE (decision_kind, decision_id)
+);
+CREATE TABLE IF NOT EXISTS execution_close (
+  execution_id INTEGER PRIMARY KEY REFERENCES execution,
+  reason TEXT NOT NULL CHECK (reason IN ('complete', 'abandoned')),
+  note TEXT NOT NULL,
+  closed_at_utc TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS order_link (
+  link_id INTEGER PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES executed_order,
+  execution_id INTEGER REFERENCES execution,
+  amount TEXT NOT NULL,
+  confirmed_at_utc TEXT NOT NULL
+);
+"""
+
+
 def _migrate_16_to_17(conn: sqlite3.Connection) -> None:
     """A decision on a portfolio review is about one position (its `subject`: the ISIN, or the ticker code if IG gave none)."""
     for table in ("decision", "consensus_decision"):
@@ -318,7 +349,7 @@ def _migrate_12_to_13(conn: sqlite3.Connection) -> None:
 
 MIGRATIONS = {1: MIGRATE_1_TO_2, 2: LEDGER_SCHEMA, 3: ROLE_SCHEMA, 4: _migrate_4_to_5, 5: ORDERS_SCHEMA, 6: BENCHMARK_SCHEMA,
               7: SCREENING_SCHEMA, 8: FOLLOW_SCHEMA, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: CATALOG_SCHEMA, 12: _migrate_12_to_13,
-              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15, 15: CONSENSUS_SCHEMA, 16: _migrate_16_to_17}
+              13: RESEARCH_SCHEMA, 14: _migrate_14_to_15, 15: CONSENSUS_SCHEMA, 16: _migrate_16_to_17, 17: ORDER_LINK_SCHEMA}
 SCHEMA = """
 CREATE TABLE instrument (
   instrument_id TEXT PRIMARY KEY,
@@ -354,7 +385,7 @@ CREATE TABLE position (
   position_updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (snapshot_id, instrument_id)
 );
-""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA + ANSWER_SCHEMA + CONSENSUS_SCHEMA
+""" + LEDGER_SCHEMA + ROLE_SCHEMA + HISTORY_SCHEMA + ORDERS_SCHEMA + PRICE_SCHEMA + SCREENING_SCHEMA + FOLLOW_SCHEMA + WATCHLIST_SCHEMA + CATALOG_SCHEMA + RESEARCH_SCHEMA + ANSWER_SCHEMA + CONSENSUS_SCHEMA + ORDER_LINK_SCHEMA
 
 
 def connect(path=None, migrate: bool = True) -> sqlite3.Connection:

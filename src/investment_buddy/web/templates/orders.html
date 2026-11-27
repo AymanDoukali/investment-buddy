@@ -3,6 +3,7 @@
 {% block content %}
 {% from "_macros.html" import pager %}
 <h1>Orders</h1>
+{% if data and data.to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=data.to_link) }}</a></p>{% endif %}
 {% if error %}
   <p class="card error">{{ error }}</p>
 {% elif not data or not data.check.stored %}

@@ -1640,6 +1640,72 @@ no snapshot of the account yet: run a Sync
 
 an action other than HOLD is confirmed by a deep dive
 	une action autre que HOLD se confirme par une analyse approfondie
+{done} of {suggested} {currency} carried out in {n} order(s)
+	{done} sur {suggested} {currency} exécutés en {n} ordre(s)
+{left} {currency} left
+	reste {left} {currency}
+closed: complete
+	clos : terminé
+closed: abandoned
+	clos : abandonné
+above the suggested amount
+	au-dessus du montant suggéré
+followed for {days} days: close it if nothing more is to be done
+	suivi depuis {days} jours : clôturez-le s'il n'y a plus rien à faire
+{n} order(s) to link
+	{n} ordre(s) à rattacher
+Orders and closing
+	Ordres et clôture
+Unlink this order from the decision?
+	Détacher cet ordre de la décision ?
+Unlink
+	Détacher
+No order linked yet.
+	Aucun ordre rattaché pour l'instant.
+Nothing more to do
+	Plus rien à faire
+Give it up
+	Abandonner
+Orders to link
+	Ordres à rattacher
+Python proposes the decision each order belongs to (same instrument, same side, placed after the decision). Nothing is linked until you confirm.
+	Python propose la décision à laquelle chaque ordre appartient (même instrument, même sens, passé après la décision). Rien n'est rattaché avant votre confirmation.
+No order stored yet.
+	Aucun ordre enregistré pour l'instant.
+No order waits to be linked.
+	Aucun ordre n'attend d'être rattaché.
+Link
+	Rattacher
+Amount left ({currency})
+	Montant restant ({currency})
+Belongs to
+	Appartient à
+Link this order
+	Rattacher cet ordre
+of {amount}
+	sur {amount}
+Decision
+	Décision
+{done} of {suggested} carried out
+	{done} sur {suggested} exécutés
+other instrument
+	autre instrument
+No decision (my own initiative)
+	Aucune décision (mon initiative)
+Split between several decisions
+	Répartir entre plusieurs décisions
+Type the amount of each part. Leave empty to give everything to the choice above.
+	Saisissez le montant de chaque part. Laissez vide pour tout donner au choix ci-dessus.
+No decision
+	Aucune décision
+Confirm the ticked orders
+	Confirmer les ordres cochés
+The ticked rows are the proposals of Python. Untick an order to leave it for later.
+	Les lignes cochées sont les propositions de Python. Décochez un ordre pour le laisser pour plus tard.
+{n} older order(s), created before {date}, are history: they are never asked to be linked.
+	{n} ancien(s) ordre(s), créé(s) avant le {date}, font partie de l'historique : on ne vous demande jamais de les rattacher.
+{n} order(s) to link to a decision
+	{n} ordre(s) à rattacher à une décision
 
 [js]
 Light mode

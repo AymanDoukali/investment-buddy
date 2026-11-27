@@ -124,6 +124,11 @@ history: # the charts (Portfolio, History, Performance)
     loss: "#d1453b"
     neutral: "#2b3650"
 
+order_links: # the decisions the owner carried out, linked to the IG orders that carried them out
+  legacy_before: 2026-11-27 # orders created before this day are history: never asked to be linked
+  open_alert_days: 30 # a decision still followed after this many days is flagged
+  over_tolerance_pct: 5 # executed more than this above the suggested amount is flagged
+
 costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
   pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)
   pairing_after_days: 30 # a limit order can be filled weeks after its creation (observed: 16 days)

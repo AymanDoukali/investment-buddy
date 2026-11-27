@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Orders to link") }} · {% endblock %}
+{% block content %}
+<h1>{{ _("Orders to link") }}</h1>
+<p class="lead">{{ _("Python proposes the decision each order belongs to (same instrument, same side, placed after the decision). Nothing is linked until you confirm.") }}</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if not data %}
+  <p class="card empty">{{ _("No order stored yet.") }} <a href="/orders">{{ _("Orders") }}</a></p>
+{% else %}
+  {% if not data.rows %}
+    <p class="card empty">{{ _("No order waits to be linked.") }}</p>
+  {% else %}
+  <form method="post" action="/orders/link" class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>{{ _("Link") }}</th><th>{{ _("Date (UTC)") }}</th><th>{{ _("Side") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Amount left ({currency})", currency=currency) }}</th><th>{{ _("Belongs to") }}</th></tr></thead>
+      <tbody>{% for r in data.rows %}
+      <tr>
+        <td><input type="checkbox" name="confirm" value="{{ r.order_id }}"{% if r.proposed %} checked{% endif %} aria-label="{{ _('Link this order') }}"></td>
+        <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.side == 'BUY' else 'sell' }}">{{ _(r.side) }}</span></td><td class="name">{{ r.name }}</td>
+        <td>{{ "%.2f"|format(r.remaining) }}{% if r.remaining != r.amount %} <small>{{ _("of {amount}", amount="%.2f"|format(r.amount)) }}</small>{% endif %}</td>
+        <td><select name="to_{{ r.order_id }}" aria-label="{{ _('Decision') }}">
+          {% for o in r.options %}<option value="{{ o.execution_id }}"{% if o.execution_id == r.proposed %} selected{% endif %}>{{ o.name }} · {{ o.decided }} · {{ _("{done} of {suggested} carried out", done="%.0f"|format(o.executed), suggested="%.0f"|format(o.suggested)) }}{% if not o.match %} ({{ _("other instrument") }}){% endif %}</option>{% endfor %}
+          <option value="none"{% if not r.proposed %} selected{% endif %}>{{ _("No decision (my own initiative)") }}</option>
+        </select>
+        <details><summary>{{ _("Split between several decisions") }}</summary>
+          <p class="note">{{ _("Type the amount of each part. Leave empty to give everything to the choice above.") }}</p>
+          {% for o in r.options %}<label>{{ o.name }} · {{ o.decided }} <input name="part_{{ r.order_id }}_{{ o.execution_id }}" inputmode="decimal" size="8" autocomplete="off"></label> {% endfor %}
+          <label>{{ _("No decision") }} <input name="part_{{ r.order_id }}_none" inputmode="decimal" size="8" autocomplete="off"></label>
+        </details></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="toolbar"><button>{{ _("Confirm the ticked orders") }}</button></div>
+    <p class="note">{{ _("The ticked rows are the proposals of Python. Untick an order to leave it for later.") }}</p>
+  </form>
+  {% endif %}
+  {% if data.legacy %}<p class="note">{{ _("{n} older order(s), created before {date}, are history: they are never asked to be linked.", n=data.legacy, date=cutoff) }}</p>{% endif %}
+{% endif %}
+{% endblock %}

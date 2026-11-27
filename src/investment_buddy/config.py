@@ -1,6 +1,7 @@
 """config.yaml (all non-secret settings), validated once, and .env (secrets only)."""
 
 import re
+from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -178,6 +179,12 @@ class History(BaseModel):
     def palette(self) -> dict:
         """Both themes, as the charts read them: the page picks one at draw time."""
         return {"light": self.colors.model_dump(), "dark": self.colors_dark.model_dump()}
+
+
+class OrderLinks(BaseModel):
+    legacy_before: date  # an order created before this day is history: never asked to be linked to a decision
+    open_alert_days: int = Field(ge=1)  # a decision followed for longer than this is flagged, so that it does not catch an unrelated order
+    over_tolerance_pct: Decimal = Field(ge=0)  # executed above the suggested amount by more than this is flagged
 
 
 class Costs(BaseModel):
@@ -412,6 +419,7 @@ class Config(BaseModel):
     redaction: Redaction
     history: History
     costs: Costs
+    order_links: OrderLinks
     benchmark: Benchmark
     tax: Tax
     probe: Probe

@@ -19,3 +19,24 @@
 </div>{% endmacro %}
 {# The suggested order of a position of a portfolio review: the amount, why that amount, the weight before and after, and for a sale IG's gain on the position (for the owner only). #}
 {% macro order_cell(o, currency) %}{% if o and o.kind in ("buy", "sell") %}<strong>{{ _("Buy") if o.kind == "buy" else _("Sell") }} {{ "%.0f"|format(o.amount) }}</strong> <small>{{ currency }}</small><br><small>{{ _(o.note) }}</small><br><small>indicative: to confirm with a deep dive</small>{% if o.weight_now is not none %}<br><small>{{ num(o.weight_now, "%.1f") }} % → {{ num(o.weight_after, "%.1f") }} %</small>{% endif %}{% if o.pnl_amount is defined %}<br><small>IG's gain on this position: <strong>{{ "%+.0f"|format(o.pnl_amount|float) }}</strong> {{ currency }}</small>{% endif %}{% elif o %}<small>{{ _(o.note) }}</small>{% else %}—{% endif %}{% endmacro %}
+{# What became of a decision answered "Done": suggested and executed amounts, the orders linked to it (each can be unlinked), and the closing. `back` is the path to return to. #}
+{% macro execution(x, back) %}{% if x %}
+<div class="note">
+  <span class="tag {{ 'buy' if x.side == 'BUY' else 'sell' }}">{{ _(x.side) }}</span>
+  {{ _("{done} of {suggested} {currency} carried out in {n} order(s)", done="%.0f"|format(x.executed), suggested="%.0f"|format(x.suggested), currency=currency, n=x.orders|length) }}{% if not x.closed and x.left %} · {{ _("{left} {currency} left", left="%.0f"|format(x.left), currency=currency) }}{% endif %}
+  {% if x.closed %}<span class="tag ok">{{ _("closed: complete") if x.closed.reason == "complete" else _("closed: abandoned") }}</span> <small>{{ x.closed.date }} {{ x.closed.note }}</small>{% endif %}
+  {% if x.over %}<span class="tag bad">{{ _("above the suggested amount") }}</span>{% endif %}
+  {% if x.stale %}<span class="tag bad">{{ _("followed for {days} days: close it if nothing more is to be done", days=x.age_days) }}</span>{% endif %}
+  {% if x.waiting and not x.closed %}<a href="/orders/link">{{ _("{n} order(s) to link", n=x.waiting) }}</a>{% endif %}
+  <details><summary>{{ _("Orders and closing") }}</summary>
+    <ul>{% for o in x.orders %}<li>{{ o.when }} · {{ "%.2f"|format(o.amount) }} {{ currency }}
+      <form method="post" action="/orders/link/action" class="toolbar" data-confirm="{{ _('Unlink this order from the decision?') }}"><input type="hidden" name="do" value="unlink"><input type="hidden" name="link_id" value="{{ o.link_id }}"><input type="hidden" name="back" value="{{ back }}"><button class="secondary">{{ _("Unlink") }}</button></form></li>
+    {% else %}<li class="empty">{{ _("No order linked yet.") }}</li>{% endfor %}</ul>
+    {% if not x.closed %}<form method="post" action="/orders/link/action" class="toolbar">
+      <input type="hidden" name="do" value="close"><input type="hidden" name="execution_id" value="{{ x.execution_id }}"><input type="hidden" name="back" value="{{ back }}">
+      <label>{{ _("Your note") }} <input name="note" maxlength="300" autocomplete="off"></label>
+      <button name="reason" value="complete">{{ _("Nothing more to do") }}</button><button name="reason" value="abandoned" class="secondary">{{ _("Give it up") }}</button>
+    </form>{% endif %}
+  </details>
+</div>
+{% endif %}{% endmacro %}

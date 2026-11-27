@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, paging, performance, positions_pnl, research, research_answer, screener, screening, watchlist
+from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, watchlist
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -146,6 +146,7 @@ def orders_page(request: Request, q: str = "", sort: str = "", cur_sort: str = "
             try:
                 data = db.orders_view(conn, q)
                 data["costs"] = costs.cost_view(conn)
+                data["to_link"] = len(order_links.proposals(conn)["rows"])
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:
@@ -161,6 +162,64 @@ def orders_page(request: Request, q: str = "", sort: str = "", cur_sort: str = "
         t = paging.page_of(pd.DataFrame(data["rows"]), _cfg.web.page_size, sort=sort, ascending=ascending, page=page)
         t["total"] = data["check"]["stored"]  # the filter by name is the server's (orders_view): the total is every stored order
     return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q, "t": t})
+
+
+@app.get("/orders/link")
+def order_links_page(request: Request, error: str = ""):
+    """The orders not yet linked to a decision, each with the decision Python proposes. Nothing is linked before the owner confirms."""
+    data = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = order_links.proposals(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = error or str(e)
+    return templates.TemplateResponse(request, "order_links.html", {"page": "orders", "data": data, "error": error or None,
+                                                                    "cutoff": _cfg.order_links.legacy_before.isoformat()})
+
+
+def _back(form: dict, default: str, error: str = "") -> RedirectResponse:
+    """Back to the page of the click (`back`, a path of this site), with the error if any."""
+    back = form.get("back", "")
+    path = back if back.startswith("/") and not back.startswith("//") else default
+    return RedirectResponse(path + (("&" if "?" in path else "?") + urlencode({"error": error}) if error else ""), status_code=303)
+
+
+@app.post("/orders/link")
+async def order_links_confirm(request: Request):
+    form = parse_qs((await request.body()).decode(), keep_blank_values=True)
+    error = ""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            order_links.confirm_form(conn, form)
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    return _back({"back": "/orders/link"}, "/orders/link", error)
+
+
+@app.post("/orders/link/action")
+async def order_links_action(request: Request):
+    """Unlink an order from a decision, or close a decision (the owner's clicks on the card of the decision)."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    error = ""
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            if form.get("do") == "unlink":
+                order_links.unlink(conn, int(form.get("link_id", "0") or 0))
+            else:
+                order_links.close(conn, int(form.get("execution_id", "0") or 0), form.get("reason", ""), form.get("note", ""))
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    return _back(form, "/research", error)
 
 
 @app.get("/history")
@@ -501,7 +560,7 @@ def instrument_state() -> dict | None:
 
 def _research_ctx(ticker: str = "", isin: str = "", profile: str = "") -> dict:
     return {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT],
-            "stored": [], "no_ig": None, "prepare": None, "capture": None}
+            "stored": [], "no_ig": None, "prepare": None, "capture": None, "to_link": 0}
 
 
 @app.get("/research")
@@ -514,6 +573,7 @@ def research_page(request: Request, ticker: str = "", isin: str = "", profile: s
             try:
                 ctx["profiles"] = screening.list_profiles(conn)
                 ctx["stored"] = research_answer.packs(conn)
+                ctx["to_link"] = len(order_links.proposals(conn)["rows"])
                 if ticker.strip() or isin.strip():
                     plan = research.plan(conn, *_normalize(ticker, isin))
                     if plan["fresh"]:

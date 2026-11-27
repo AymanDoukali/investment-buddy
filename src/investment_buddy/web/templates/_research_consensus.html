@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num %}
+{% from "_macros.html" import sign, num, execution %}
 {% set j = data.consensus %}
 <div class="card" id="consensus">
   <h2 class="card-title">Joint opinion of the models</h2>
@@ -41,5 +41,5 @@
       <button name="choice" value="disagree" class="secondary">I disagree</button>
     </form>
   {% endif %}
-  {% if j.decisions %}<ul>{% for d in j.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}</li>{% endfor %}</ul>{% endif %}
+  {% if j.decisions %}<ul>{% for d in j.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#consensus") }}</li>{% endfor %}</ul>{% endif %}
 </div>

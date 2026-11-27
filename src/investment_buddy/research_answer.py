@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from investment_buddy import config, consensus, indicators, portfolio, research, research_models, screener, screening, sizing
+from investment_buddy import config, consensus, indicators, order_links, portfolio, research, research_models, screener, screening, sizing
 
 FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\n(.*?)\n[ \t]*```", re.S | re.I)
 CHOICES = {"done": "Done", "not_done": "Not done", "disagree": "I disagree"}
@@ -188,16 +188,26 @@ def repair_prompt(errors: list[str]) -> str:
 def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note: str, subject: str | None = None) -> None:
     """The owner's reply to a valid answer. Insert-only: a later reply does not erase the earlier one. On a portfolio review the reply is
     about one of its priorities (`subject`: the ref of the position); on a deep dive there is no subject."""
-    row = conn.execute("SELECT r.valid, r.parsed_json, p.contract FROM research_response r JOIN research_pack p USING (pack_id) WHERE r.answer_id = ?",
+    row = conn.execute("SELECT r.valid, r.parsed_json, r.pack_id, p.contract FROM research_response r JOIN research_pack p USING (pack_id) WHERE r.answer_id = ?",
                        (answer_id,)).fetchone()
     if choice not in CHOICES or row is None or not row["valid"]:
         raise ValueError("a decision answers a valid answer, with one of: " + ", ".join(CHOICES))
     review = row["contract"].startswith("portfolio_review/")
     if review != bool(subject) or (review and subject not in {x["ref"] for x in json.loads(row["parsed_json"])["result"]["priorities"]}):
         raise ValueError("a decision on a portfolio review is about one of its priorities, and a decision on a deep dive about none")
+    followed = None  # what a "Done" asks of the owner: the order Python suggested, to be linked to the orders that carry it out
+    if choice == "done":
+        pack, data = pack_row(conn, row["pack_id"]), json.loads(row["parsed_json"])
+        if review:
+            p = next(x for x in review_card(conn, pack, data)["priorities"] if x["ref"] == subject)
+            followed = (subject, p["name"], p["order"])
+        else:
+            followed = (pack["isin"] or pack["ticker"], pack["ticker"], card(conn, pack, data)["order"])
     with conn:
-        conn.execute("INSERT INTO decision (answer_id, choice, note, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?)",
-                     (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat(), subject or None))
+        decision_id = conn.execute("INSERT INTO decision (answer_id, choice, note, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?)",
+                                   (answer_id, choice, note.strip()[:300], datetime.now(timezone.utc).isoformat(), subject or None)).lastrowid
+        if followed:
+            order_links.open_execution(conn, "answer", decision_id, *followed)
 
 
 def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
@@ -207,6 +217,7 @@ def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
     if row is None:
         return None
     with conn:
+        order_links.forget(conn, "answer", [r[0] for r in conn.execute("SELECT decision_id FROM decision WHERE answer_id = ?", (answer_id,))])
         conn.execute("DELETE FROM decision WHERE answer_id = ?", (answer_id,))
         conn.execute("DELETE FROM research_response WHERE answer_id = ?", (answer_id,))
     return row["pack_id"]
@@ -215,6 +226,9 @@ def delete_answer(conn: sqlite3.Connection, answer_id: int) -> str | None:
 def delete_pack(conn: sqlite3.Connection, pack_id: str) -> bool:
     """Remove a pack with all its answers and decisions. True if the pack existed."""
     with conn:
+        order_links.forget(conn, "joint", [r[0] for r in conn.execute("SELECT decision_id FROM consensus_decision WHERE pack_id = ?", (pack_id,))])
+        order_links.forget(conn, "answer", [r[0] for r in conn.execute(
+            "SELECT decision_id FROM decision WHERE answer_id IN (SELECT answer_id FROM research_response WHERE pack_id = ?)", (pack_id,))])
         conn.execute("DELETE FROM consensus_decision WHERE pack_id = ?", (pack_id,))
         conn.execute("DELETE FROM decision WHERE answer_id IN (SELECT answer_id FROM research_response WHERE pack_id = ?)", (pack_id,))
         conn.execute("DELETE FROM research_response WHERE pack_id = ?", (pack_id,))
@@ -400,8 +414,8 @@ def _joint(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], hel
         if a["valid"]:
             a["vote"] = status[a["answer_id"]]
     voters = [{"answer_id": a["answer_id"], "model": a["model_label"], "card": a["card"]} for a in reversed(answers) if a["valid"] and a["vote"] == consensus.COUNTED]  # oldest first
-    decisions = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
-        "SELECT choice, note, decided_at_utc, subject FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
+    decisions = [dict(d) | {"label": CHOICES[d["choice"]], "execution": order_links.progress(conn, "joint", d["decision_id"])} for d in conn.execute(
+        "SELECT decision_id, choice, note, decided_at_utc, subject FROM consensus_decision WHERE pack_id = ? ORDER BY decision_id DESC", (pack["pack_id"],))]
     if not voters:
         return {"n": 0, "decisions": decisions}
     if pack["contract"].startswith("portfolio_review/"):
@@ -424,21 +438,26 @@ def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: st
     joint = data and data["consensus"]
     if choice not in CHOICES or not joint or not joint["n"]:
         raise ValueError("a decision answers the joint opinion of at least one counted answer, with one of: " + ", ".join(CHOICES))
+    pack = pack_row(conn, pack_id)
     if joint.get("kind") == "portfolio_review":
         pr = next((x for x in joint["priorities"] if x["ref"] == subject), None)
         if pr is None:
             raise ValueError("a decision on a portfolio review is about one of the joint priorities")
+        followed = (subject, pr["name"], pr["order"])
         snapshot = {"subject": subject, "name": pr["name"], "action": pr["action"], "models": pr["models"], "answers": [v["answer_id"] for v in joint["voters"]],
                     "order": {k: pr["order"][k] for k in ("kind", "amount", "note")} if pr["order"] else None, "disagreement": joint["disagreement"]}
     elif subject:
         raise ValueError("a decision on a deep dive is about no position")
     else:
+        followed = (pack["isin"] or pack["ticker"], pack["ticker"], joint["order"])
         snapshot = {"action": joint["action"], "python_action": joint["python_action"], "reasons": joint["reasons"], "conviction": joint["conviction"],
                 "max_buy_price": joint["max_buy_price"], "order": {k: joint["order"][k] for k in ("kind", "amount", "note")},
                 "answers": [v["answer_id"] for v in joint["voters"]], "models": [v["model"] for v in joint["voters"]], "disagreement": joint["disagreement"]}
     with conn:
-        conn.execute("INSERT INTO consensus_decision (pack_id, choice, note, snapshot_json, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?, ?)",
-                     (pack_id, choice, note.strip()[:300], json.dumps(snapshot, default=str), datetime.now(timezone.utc).isoformat(), subject or None))
+        decision_id = conn.execute("INSERT INTO consensus_decision (pack_id, choice, note, snapshot_json, decided_at_utc, subject) VALUES (?, ?, ?, ?, ?, ?)",
+                                   (pack_id, choice, note.strip()[:300], json.dumps(snapshot, default=str), datetime.now(timezone.utc).isoformat(), subject or None)).lastrowid
+        if choice == "done":
+            order_links.open_execution(conn, "joint", decision_id, *followed)
 
 
 def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
@@ -453,8 +472,8 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
         a["errors"], a["warnings"] = json.loads(r["errors_json"]), json.loads(r["warnings_json"])
         if r["valid"]:
             a["card"] = (review_card if kind == "portfolio_review" else card)(conn, pack, json.loads(r["parsed_json"]))
-            a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]]} for d in conn.execute(
-                "SELECT choice, note, decided_at_utc, subject FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
+            a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]], "execution": order_links.progress(conn, "answer", d["decision_id"])} for d in conn.execute(
+                "SELECT decision_id, choice, note, decided_at_utc, subject FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
         else:
             a["repair"] = repair_prompt(a["errors"])
         answers.append(a)
