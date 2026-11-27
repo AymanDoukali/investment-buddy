@@ -112,3 +112,18 @@ def test_migration_from_15_adds_the_table_of_the_joint_decisions(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert conn.execute("SELECT COUNT(*) FROM consensus_decision").fetchone()[0] == 0
+
+
+def test_without_a_counted_answer_each_answer_keeps_its_decision_buttons_and_the_pack_goes_from_waiting_to_done(tmp_path):
+    conn, pack, obj = _stored(tmp_path)
+    pid = pack["pack_id"]
+    assert research_answer.packs(conn)[0]["status"] == "waiting"
+    first = _opinion(conn, pack, obj, "Claude", "BUY", web=False)
+    _opinion(conn, pack, obj, "GPT", "BUY", web=False)  # two valid answers, neither searched the web: none counts
+    data = research_answer.view(conn, pid)
+    assert data["consensus"]["n"] == 0 and not data["joint_decides"]
+    assert research_answer.packs(conn)[0]["status"] == "to_decide"
+    research_answer.record_decision(conn, first, "done", "")
+    assert research_answer.packs(conn)[0]["status"] == "done"
+    _opinion(conn, pack, obj, "Gemini", "BUY")  # one answer counts: the joint opinion decides from now on
+    assert research_answer.view(conn, pid)["joint_decides"]

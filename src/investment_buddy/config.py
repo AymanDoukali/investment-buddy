@@ -439,6 +439,7 @@ class Research(BaseModel):
     indicators: Indicators
     guardrails: Guardrails
     language: Literal["fr", "en"]
+    models: list[str]  # the names offered when the owner says which model gave a reply, so that the answers of one model are recognised
     horizon_months: int = Field(ge=1, le=36)
     peers: int = Field(ge=0)
     deep_dive: DeepDive

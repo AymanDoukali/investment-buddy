@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}After the results · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>After the results</h1>
 <p class="lead">Python takes the latest advice on this stock and the data of today, and prepares the prompt that asks the model what the results changed. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/research">Back to the LLM analysis</a></p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if pack %}
+{{ steps(2) }}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ pack.name }} <small>{{ pack.ticker }} · {{ pack.isin or "n/a" }}</small></h2>
@@ -16,9 +18,9 @@
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
   <p class="note">The TradingView capture may not hold the new results yet: capture the stocks again on the Screening page for fresher figures. The model searches the web for the results themselves.</p>
-  <h3>The pack</h3>
-  <pre>{{ pack.text }}</pre>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+  <h3>The prompt to copy</h3>
+  <pre id="prompt" class="prompt">{{ pack.prompt }}</pre>
+  <details><summary>The data it carries (the pack)</summary><pre>{{ pack.text }}</pre></details>
 </div>
 {% endif %}
 {% endblock %}

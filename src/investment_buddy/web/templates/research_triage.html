@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Triage · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>Triage of a screen</h1>
 <p class="lead">Python takes the best ranked stocks of the screen, without the ones you hold, and prepares the pack and the prompt. The model keeps the few worth a full analysis and says why it drops the others. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/screening?{{ {'profile': profile}|urlencode }}">Back to the Screening</a></p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if pack %}
+{{ steps(2, "Read") }}
 <div class="card">
   <h2 class="card-title">The stocks to sort <small>screen {{ pack.profile }}</small></h2>
   <div class="table-wrap"><table>
@@ -25,10 +27,10 @@
   <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.</p>{% endif %}
-  <p class="note">The answer must end with one JSON block. After the copy, open the pack to paste the answer here. You may ask several models: their answers are shown together.</p>
-  <h3>The pack</h3>
-  <pre>{{ pack.text }}</pre>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+  <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer. You may ask several models: their answers are shown together.</p>
+  <h3>The prompt to copy</h3>
+  <pre id="prompt" class="prompt">{{ pack.prompt }}</pre>
+  <details><summary>The data it carries (the pack)</summary><pre>{{ pack.text }}</pre></details>
 </div>
 {% endif %}
 {% endblock %}

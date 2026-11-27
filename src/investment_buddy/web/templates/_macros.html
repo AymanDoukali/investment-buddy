@@ -10,6 +10,10 @@
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
 {# A verdict (HOLD, ADD, TRIM, EXIT, WATCH…) as a tag: the word is always written, the colour is a second cue (green to buy or add, amber to trim, red to exit or avoid, blue to watch). #}
 {% macro verdict(a) %}<span class="tag {{ {'BUY': 'ok', 'ADD': 'ok', 'TRIM': 'sell', 'EXIT': 'bad', 'AVOID': 'bad', 'WATCH': 'buy'}.get(a, '') }}">{{ a }}</span>{% endmacro %}
+{# The four steps of an analysis (prepare, copy, paste the answer, decide), the current one marked and the ones before it ticked; `last` names the fourth. #}
+{% macro steps(current, last="Decide") %}<ol class="stepper" aria-label="{{ _('Steps of an analysis') }}">
+{% for label in ["Prepare", "Copy the prompt", "Paste the answer", last] %}<li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="done"{% endif %}>{{ _(label) }}</li>{% endfor %}
+</ol>{% endmacro %}
 {# Numbers of the Screening tables: a percentile score as 0-100, a plain figure, "n/a" when missing. #}
 {% macro pct(x) %}{{ "%.0f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
 {% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}

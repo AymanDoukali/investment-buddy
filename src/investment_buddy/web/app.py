@@ -753,6 +753,22 @@ def _research_ctx(ticker: str = "", isin: str = "", profile: str = "") -> dict:
             "stored": [], "no_ig": None, "prepare": None, "capture": None, "to_link": 0}
 
 
+def _stored_packs(conn: sqlite3.Connection) -> list[dict]:
+    """The packs of the "My analyses" table: the ones that wait for the owner first (an answer to paste, then a decision), the newest first in each group."""
+    return sorted(research_answer.packs(conn), key=lambda p: research_answer.STATUS_ORDER.index(p["status"]))
+
+
+def _stored(pack_id: str, page: str = "/research/pack") -> HTMLResponse:
+    """What a Copy button answers once its pack is stored: the browser goes on to the next step, pasting the answer."""
+    return HTMLResponse("", headers={"HX-Redirect": f"{page}/{pack_id}?copied=1"})
+
+
+def _model_names(data: dict | None) -> list[str]:
+    """The names offered for the model of a reply: the configured ones first (so one model is always spelt the same), then the ones already used."""
+    named = list(_cfg.research.models)
+    return named + [m for m in (data or {}).get("models", []) if m.casefold() not in {n.casefold() for n in named}]
+
+
 @app.get("/research")
 def research_page(request: Request, ticker: str = "", isin: str = "", profile: str = ""):
     """The pack of one stock, built on read when IG's prices of today are stored; otherwise the Prepare button, which fetches them."""
@@ -762,7 +778,7 @@ def research_page(request: Request, ticker: str = "", isin: str = "", profile: s
             conn = db.connect(migrate=False)
             try:
                 ctx["profiles"] = screening.list_profiles(conn)
-                ctx["stored"] = research_answer.packs(conn)
+                ctx["stored"] = _stored_packs(conn)
                 ctx["to_link"] = len(order_links.proposals(conn)["rows"])
                 if ticker.strip() or isin.strip():
                     plan = research.plan(conn, *_normalize(ticker, isin))
@@ -791,7 +807,7 @@ async def research_prepare(request: Request):
         conn = db.connect(migrate=False)
         try:
             ctx["profiles"] = screening.list_profiles(conn)
-            ctx["stored"] = research_answer.packs(conn)
+            ctx["stored"] = _stored_packs(conn)
             plan = research.plan(conn, *_normalize(ticker, isin))
         finally:
             conn.close()
@@ -835,13 +851,12 @@ async def research_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
-                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+    return _stored(pack["pack_id"])
 
 
 @app.get("/research/pack/{pack_id}")
-def research_pack_page(request: Request, pack_id: str, error: str = ""):
-    """A stored pack with the box to paste the model's reply, and every reply received for it."""
+def research_pack_page(request: Request, pack_id: str, error: str = "", copied: str = ""):
+    """A stored pack with the box to paste the model's reply, and every reply received for it. `copied` is set by the Copy buttons."""
     data = None
     if db.DB_PATH.exists() and re.fullmatch(r"[0-9a-f]{16}", pack_id):  # a page load never creates nor migrates the database
         try:
@@ -854,21 +869,26 @@ def research_pack_page(request: Request, pack_id: str, error: str = ""):
             error = error or str(e)
     if data and data["kind"] == "market_brief":  # a briefing has its own page, with the answers one at a time
         return RedirectResponse(f"/briefings/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
-    return templates.TemplateResponse(request, "research_pack.html", {"page": "research", "data": data, "error": error or None})
+    return templates.TemplateResponse(request, "research_pack.html", {"page": "research", "data": data, "error": error or None, "copied": bool(copied),
+                                                                       "model_names": _model_names(data)})
 
 
 @app.post("/research/answer")
 async def research_answer_post(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
-    pack_id, error, answer_id = form.get("pack_id", ""), "", None
+    pack_id, error, answer_id, brief = form.get("pack_id", ""), "", None, False
     try:
         conn = db.connect(migrate=False)
         try:
             answer_id = research_answer.store_answer(conn, pack_id, form.get("text", ""), form.get("model_label", ""))
+            row = research_answer.pack_row(conn, pack_id)
+            brief = bool(row and row["contract"].startswith("market_brief/"))
         finally:
             conn.close()
     except (RuntimeError, ValueError, sqlite3.Error) as e:
         error = str(e)
+    if brief and answer_id:  # a briefing shows one answer at a time: go to the one just pasted, not to the first
+        return RedirectResponse(f"/briefings/{pack_id}?answer={answer_id}#answer-{answer_id}", status_code=303)
     query = f"?{urlencode({'error': error})}" if error else ""
     return RedirectResponse(f"/research/pack/{pack_id}{query}" + (f"#answer-{answer_id}" if answer_id else ""), status_code=303)
 
@@ -954,8 +974,7 @@ async def research_review_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
-                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+    return _stored(pack["pack_id"])
 
 
 @app.get("/research/earnings")
@@ -991,8 +1010,7 @@ async def research_earnings_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
-                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+    return _stored(pack["pack_id"])
 
 
 @app.get("/research/triage")
@@ -1028,8 +1046,7 @@ async def research_triage_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
-                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+    return _stored(pack["pack_id"])
 
 
 @app.get("/results")
@@ -1101,12 +1118,11 @@ async def briefing_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
-                        f'<a href="/briefings/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+    return _stored(pack["pack_id"], "/briefings")
 
 
 @app.get("/briefings/{pack_id}")
-def briefing_page(request: Request, pack_id: str, answer: int = 0, error: str = ""):
+def briefing_page(request: Request, pack_id: str, answer: int = 0, error: str = "", copied: str = ""):
     """One briefing: the box to paste a reply, and its valid answers one at a time (the first by default, arrows to the others)."""
     data = shown = None
     valid, invalid = [], []
@@ -1126,7 +1142,7 @@ def briefing_page(request: Request, pack_id: str, answer: int = 0, error: str = 
         invalid = [a for a in data["answers"] if not a["valid"]]
         shown = next((i for i, a in enumerate(valid) if a["answer_id"] == answer), 0) if valid else None
     return templates.TemplateResponse(request, "briefing_pack.html", {"page": "briefings", "data": data, "error": error or None, "valid": valid,
-                                                                       "invalid": invalid, "shown": shown})
+                                                                       "invalid": invalid, "shown": shown, "copied": bool(copied), "model_names": _model_names(data)})
 
 
 @app.post("/research/consensus/decision")

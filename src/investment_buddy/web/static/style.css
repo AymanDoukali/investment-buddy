@@ -125,6 +125,16 @@ summary:hover { color: var(--ink); }
 .tag.buy { background: var(--buy-bg); color: var(--buy-ink); }
 .tag.sell { background: var(--sell-bg); color: var(--sell-ink); }
 .stat .value .tag { font-size: var(--fs-md); padding: 2px var(--s3); } /* a verdict shown as the figure of a tile */
+/* The steps of an analysis: a number, ticked once done, the current one filled */
+.stepper { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); list-style: none; margin: 0 0 var(--s5); padding: 0; counter-reset: step; }
+.stepper li { counter-increment: step; display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
+.stepper li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line-strong); border-radius: 50%; font-weight: 600; }
+.stepper li.done::before { content: "\2713"; background: var(--pos-bg); border-color: transparent; color: var(--pos); }
+.stepper li[aria-current] { color: var(--ink); font-weight: 600; }
+.stepper li[aria-current]::before { background: var(--accent); border-color: var(--accent); color: #0f1b33; }
+.card.ok { border-left: 4px solid var(--pos); }
+pre.prompt { max-height: 16rem; } /* the text the Copy button copies: visible, but a fixed height */
+
 /* Today: the freshness strip and the to-do list (a line of text, its action on the right) */
 .strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
 .strip p { margin: 0; flex: 1 1 280px; }

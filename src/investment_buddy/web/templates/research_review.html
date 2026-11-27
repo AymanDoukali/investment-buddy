@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from "_macros.html" import num %}
+{% from "_macros.html" import num, steps %}
 {% block title %}Portfolio review · {% endblock %}
 {% block content %}
 <h1>Portfolio review</h1>
 <p class="lead">Python reads your whole account, flags what deserves a look and prepares the pack and the prompt. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/research">Back to the LLM analysis</a></p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if pack %}
+{{ steps(2) }}
 {% set r = pack.radiography %}
 {% if pack.old_snapshot %}<p class="card error" role="status">The snapshot of the account is <strong>{{ pack.snapshot_age_days }}</strong> days old: run a Sync first, or the weights may have moved.</p>{% endif %}
 
@@ -46,10 +47,10 @@
   <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.</p>{% endif %}
-  <p class="note">The answer must end with one JSON block. After the copy, open the pack to paste the answer here.</p>
-  <h3>The pack</h3>
-  <pre>{{ pack.text }}</pre>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+  <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer.</p>
+  <h3>The prompt to copy</h3>
+  <pre id="prompt" class="prompt">{{ pack.prompt }}</pre>
+  <details><summary>The data it carries (the pack)</summary><pre>{{ pack.text }}</pre></details>
 </div>
 {% endif %}
 {% endblock %}

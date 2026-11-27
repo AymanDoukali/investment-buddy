@@ -972,8 +972,6 @@ Close now
 	Cours actuel
 · maximum buy price
 	· prix d'achat maximum
-· fair value
-	· valeur juste
 · review by
 	· à revoir avant le
 The prices of the scenarios were set when the close was
@@ -1068,18 +1066,14 @@ Check the answer
 	Vérifier la réponse
 The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.
 	La réponse est conservée telle que reçue, même refusée. Une réponse refusée vient avec les problèmes trouvés et un prompt pour la faire corriger.
-Stored packs
-	Dossiers enregistrés
 Stock
 	Action
 Answers
 	Réponses
-Accepted
-	Acceptées
 Open
 	Ouvrir
-The answer must end with one JSON block. After the copy, open the pack to paste the answer here.
-	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le dossier pour y coller la réponse.
+The answer must end with one JSON block. The copy takes you to the page where you paste the answer.
+	La réponse doit se terminer par un bloc JSON. La copie vous emmène sur la page où coller la réponse.
 
 Delete the answer
 	Supprimer la réponse
@@ -1288,8 +1282,8 @@ screen {{ pack.profile }}
 	screening {{ pack.profile }}
 The best ranked stocks of the latest capture under this profile, those you hold left out. The model sorts them: every stock goes either to the stocks worth a full analysis or to the dropped, with a reason.
 	Les actions les mieux classées de la dernière capture avec ce profil, sans celles que vous détenez. Le modèle les trie : chaque action va soit parmi celles qui valent une analyse complète, soit parmi les écartées, avec un motif.
-The answer must end with one JSON block. After the copy, open the pack to paste the answer here. You may ask several models: their answers are shown together.
-	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le dossier pour coller la réponse ici. Vous pouvez interroger plusieurs modèles : leurs réponses sont montrées ensemble.
+The answer must end with one JSON block. The copy takes you to the page where you paste the answer. You may ask several models: their answers are shown together.
+	La réponse doit se terminer par un bloc JSON. La copie vous emmène sur la page où coller la réponse. Vous pouvez interroger plusieurs modèles : leurs réponses sont montrées ensemble.
 Worth a full analysis
 	Vaut une analyse complète
 The model keeps no stock.
@@ -1354,8 +1348,8 @@ The pack holds what your account holds and where it is exposed; the model brings
 	Le dossier contient ce que détient votre compte et ses expositions ; le modèle apporte l'actualité. Vous collez vous-même le prompt dans ChatGPT ou Claude : rien n'est envoyé depuis cette page et rien n'est récupéré.
 {{ pack.lines }} lines
 	{{ pack.lines }} lignes
-The answer must end with one JSON block. After the copy, open the briefing to paste the answer here. The first valid answer is shown; you may ask several models and browse their answers.
-	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le briefing pour coller la réponse ici. La première réponse valide est affichée ; vous pouvez interroger plusieurs modèles et parcourir leurs réponses.
+The answer must end with one JSON block. The copy takes you to the page where you paste the answer. The first valid answer is shown; you may ask several models and browse their answers.
+	La réponse doit se terminer par un bloc JSON. La copie vous emmène sur la page où coller la réponse. La première réponse valide est affichée ; vous pouvez interroger plusieurs modèles et parcourir leurs réponses.
 This briefing is not stored. Prepare it on the
 	Ce briefing n'est pas enregistré. Préparez-le sur la page
 Event
@@ -1486,6 +1480,30 @@ Nothing to do today ✓
 	Rien à faire aujourd'hui ✓
 Snapshot of {{ s.captured_at_utc|local }}.
 	Snapshot du {{ s.captured_at_utc|local }}.
+The prompt to copy
+	Le prompt à copier
+The data it carries (the pack)
+	Les données qu'il contient (le dossier)
+My analyses
+	Mes analyses
+What waits for you comes first: an answer to paste, then a decision to take.
+	Ce qui vous attend passe en premier : une réponse à coller, puis une décision à prendre.
+Valid answers
+	Réponses valides
+Decide
+	Décider
+Details of the analysis
+	Détails de l'analyse
+Prompt copied ✓
+	Prompt copié ✓
+Paste it into ChatGPT or Claude, then bring the reply back here.
+	Collez-le dans ChatGPT ou Claude, puis rapportez la réponse ici.
+Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.
+	Choisissez le modèle dans la liste : seuls les modèles nommés comptent dans l'avis conjoint, et seulement la première réponse de chacun.
+Fair value
+	Valeur juste
+All columns
+	Toutes les colonnes
 
 [strings]
 Capture the ETFs
@@ -1656,12 +1674,8 @@ LLM analysis of this stock
 	Analyse LLM de cette action
 not held
 	non détenu
-copied
-	copié
 not stored
 	non enregistré
-pack {id} stored
-	dossier {id} enregistré
 The data changed since the page was opened: reload it and copy again.
 	Les données ont changé depuis l'ouverture de la page : rechargez-la et copiez à nouveau.
 
@@ -2128,6 +2142,20 @@ results published on {date}
 	{n} événement(s)
 {n} to do
 	{n} à faire
+Prepare
+	Préparer
+Read
+	Lire
+Steps of an analysis
+	Étapes d'une analyse
+Waiting for an answer
+	En attente de réponse
+To decide
+	À décider
+Triage
+	Tri
+Delete the pack of {ticker} and all its answers?
+	Supprimer le dossier de {ticker} et toutes ses réponses ?
 
 [js]
 Light mode

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block title %}LLM answer · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>LLM answer</h1>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if not data %}
   <p class="empty">This pack is not stored. Build it on the <a href="/research">LLM analysis</a> page and copy its prompt first.</p>
 {% else %}
 {% set p = data.pack %}
+{{ steps(4 if data.answers|selectattr("valid")|list else 3, "Read" if data.kind == "triage" else "Decide") }}
+{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> Paste it into ChatGPT or Claude, then bring the reply back here.</p>{% endif %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
@@ -26,8 +29,9 @@
   <h2 class="card-title">Paste the answer</h2>
   <form method="post" action="/research/answer">
     <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
-      <datalist id="models">{% for m in data.models %}<option value="{{ m }}">{% endfor %}</datalist></div>
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"{% if copied %} autofocus{% endif %}></label>
+      <datalist id="models">{% for m in model_names %}<option value="{{ m }}">{% endfor %}</datalist></div>
+    <p class="note flush">Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.</p>
     <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
     <button>Check the answer</button>
   </form>

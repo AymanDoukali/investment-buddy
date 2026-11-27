@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Briefings · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>Briefing</h1>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if not data %}
   <p class="empty">This briefing is not stored. Prepare it on the <a href="/briefings">Briefings</a> page and copy its prompt first.</p>
 {% else %}
 {% set p = data.pack %}
+{{ steps(4 if valid else 3, "Read") }}
+{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> Paste it into ChatGPT or Claude, then bring the reply back here.</p>{% endif %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ p.as_of_utc[:10] }} <small>{{ _("weekly") if p.profile == "weekly" else _("daily") }} · {{ p.pack_id }}</small></h2>
@@ -24,8 +27,8 @@
   <h2 class="card-title">Paste the answer</h2>
   <form method="post" action="/research/answer">
     <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
-      <datalist id="models">{% for m in data.models %}<option value="{{ m }}">{% endfor %}</datalist></div>
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"{% if copied %} autofocus{% endif %}></label>
+      <datalist id="models">{% for m in model_names %}<option value="{{ m }}">{% endfor %}</datalist></div>
     <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
     <button>Check the answer</button>
   </form>

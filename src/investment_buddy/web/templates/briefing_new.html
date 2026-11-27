@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Briefings · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>A new briefing</h1>
 <p class="lead">The pack holds what your account holds and where it is exposed; the model brings the news. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched. <a href="/briefings">Back to the Briefings</a></p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if pack %}
+{{ steps(2, "Read") }}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ _("weekly briefing") if pack.profile == "weekly" else _("daily briefing") }} <small>{{ pack.lines }} lines</small></h2>
@@ -14,10 +16,10 @@
   <p id="copy-status" role="status"></p>
   <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
-  <p class="note">The answer must end with one JSON block. After the copy, open the briefing to paste the answer here. The first valid answer is shown; you may ask several models and browse their answers.</p>
-  <h3>The pack</h3>
-  <pre>{{ pack.text }}</pre>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+  <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer. The first valid answer is shown; you may ask several models and browse their answers.</p>
+  <h3>The prompt to copy</h3>
+  <pre id="prompt" class="prompt">{{ pack.prompt }}</pre>
+  <details><summary>The data it carries (the pack)</summary><pre>{{ pack.text }}</pre></details>
 </div>
 {% endif %}
 {% endblock %}

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}LLM analysis · {% endblock %}
 {% block content %}
+{% from "_macros.html" import steps %}
 <h1>LLM analysis</h1>
 <p class="lead">Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.</p>
+{{ steps(2 if pack else 1) }}
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=to_link) }}</a></p>{% endif %}
 
@@ -50,20 +52,24 @@
   <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
-  <p class="note">The answer must end with one JSON block. After the copy, open the pack to paste the answer here.</p>
-  <h3>The pack</h3>
-  <pre>{{ pack.text }}</pre>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ pack.prompt }}</pre></details>
+  <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer.</p>
+  <h3>The prompt to copy</h3>
+  <pre id="prompt" class="prompt">{{ pack.prompt }}</pre>
+  <details><summary>The data it carries (the pack)</summary><pre>{{ pack.text }}</pre></details>
 </div>
 {% endif %}
 
 {% if stored %}
 <div class="card">
-  <h2 class="card-title">Stored packs</h2>
+  <h2 class="card-title">My analyses</h2>
+  <p class="note flush">What waits for you comes first: an answer to paste, then a decision to take.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Stock</th><th>Data of</th><th>Prompt</th><th>Answers</th><th>Accepted</th><th></th><th></th></tr></thead>
-    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }}</td><td>{{ s.as_of_utc[:10] }}</td><td>{{ s.contract }}</td><td>{{ s.answers }}</td><td>{{ s.valid }}</td><td><a href="/research/pack/{{ s.pack_id }}">Open</a></td>
-      <td><form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ s.pack_id }}"><button class="secondary" aria-label="{{ _('Delete the pack') }} {{ s.pack_id }}">Delete</button></form></td></tr>{% endfor %}</tbody>
+    <thead><tr><th>Stock</th><th>Data of</th><th>Status</th><th>Valid answers</th><th></th><th></th></tr></thead>
+    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }} <small>{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc[:10] }}</td>
+      <td><span class="tag {{ {'waiting': '', 'to_decide': 'sell', 'done': 'ok'}[s.status] }}">{{ _({"waiting": "Waiting for an answer", "to_decide": "To decide", "done": "Done"}[s.status]) }}</span></td>
+      <td>{{ s.valid }} / {{ s.answers }}</td>
+      <td>{% if s.status == "waiting" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Paste the answer</a>{% elif s.status == "to_decide" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Decide</a>{% else %}<a class="btn secondary" href="/research/pack/{{ s.pack_id }}">Open</a>{% endif %}</td>
+      <td><form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete the pack of {ticker} and all its answers?', ticker=s.ticker) }}"><input type="hidden" name="pack_id" value="{{ s.pack_id }}"><button class="secondary" aria-label="{{ _('Delete the pack') }} {{ s.ticker }}">Delete</button></form></td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endif %}
