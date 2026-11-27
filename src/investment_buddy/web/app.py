@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist
+from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -778,6 +778,8 @@ def research_pack_page(request: Request, pack_id: str, error: str = ""):
                 conn.close()
         except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
             error = error or str(e)
+    if data and data["kind"] == "market_brief":  # a briefing has its own page, with the answers one at a time
+        return RedirectResponse(f"/briefings/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
     return templates.TemplateResponse(request, "research_pack.html", {"page": "research", "data": data, "error": error or None})
 
 
@@ -815,15 +817,18 @@ async def research_answer_delete(request: Request):
 @app.post("/research/pack/delete")
 async def research_pack_delete(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    back = "/research"
     try:
         conn = db.connect(migrate=False)
         try:
+            row = research_answer.pack_row(conn, form.get("pack_id", ""))
+            back = "/briefings" if row and row["contract"].startswith("market_brief/") else back
             research_answer.delete_pack(conn, form.get("pack_id", ""))
         finally:
             conn.close()
     except (RuntimeError, sqlite3.Error) as e:
         return RedirectResponse(f"/research/pack/{form.get('pack_id', '')}?{urlencode({'error': str(e)})}", status_code=303)
-    return RedirectResponse("/research", status_code=303)
+    return RedirectResponse(back, status_code=303)
 
 
 @app.post("/research/decision")
@@ -914,6 +919,83 @@ async def research_triage_store(request: Request):
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
     return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
                         f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+
+
+@app.get("/briefings")
+def briefings_page(request: Request):
+    """Every world briefing stored, the weekly ones marked, and the two buttons that prepare a new one (built on read, nothing is contacted)."""
+    ctx = {"page": "briefings", "rows": [], "error": None}
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                ctx["rows"] = market_brief.listing(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            ctx["error"] = str(e)
+    return templates.TemplateResponse(request, "briefings.html", ctx)
+
+
+@app.get("/briefings/new")
+def briefing_new_page(request: Request, window: str = "daily"):
+    """The pack of a new briefing, built on read from the data already stored (it contacts no one)."""
+    ctx = {"page": "briefings", "pack": None, "error": None, "window": window}
+    if db.DB_PATH.exists():
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                ctx["pack"] = market_brief.build_brief_pack(conn, window)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            ctx["error"] = str(e)
+    else:
+        ctx["error"] = tr("no snapshot of the account yet: run a Sync")
+    return templates.TemplateResponse(request, "briefing_new.html", ctx)
+
+
+@app.post("/briefings/pack")
+async def briefing_store(request: Request):
+    """The Copy button of a briefing (htmx): stores the pack it copied, if the data did not change since the page was built."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            pack = market_brief.build_brief_pack(conn, form.get("window", ""))
+            if pack["pack_id"] != form.get("pack_id"):
+                raise ValueError(tr("The data changed since the page was opened: reload it and copy again."))
+            research.store(conn, pack)
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
+    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
+                        f'<a href="/briefings/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+
+
+@app.get("/briefings/{pack_id}")
+def briefing_page(request: Request, pack_id: str, answer: int = 0, error: str = ""):
+    """One briefing: the box to paste a reply, and its valid answers one at a time (the first by default, arrows to the others)."""
+    data = shown = None
+    valid, invalid = [], []
+    if db.DB_PATH.exists() and re.fullmatch(r"[0-9a-f]{16}", pack_id):
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = research_answer.view(conn, pack_id)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            error = error or str(e)
+    if data and data["kind"] != "market_brief":
+        return RedirectResponse(f"/research/pack/{pack_id}", status_code=303)
+    if data:
+        valid = [a for a in reversed(data["answers"]) if a["valid"]]  # the first received first
+        invalid = [a for a in data["answers"] if not a["valid"]]
+        shown = next((i for i, a in enumerate(valid) if a["answer_id"] == answer), 0) if valid else None
+    return templates.TemplateResponse(request, "briefing_pack.html", {"page": "briefings", "data": data, "error": error or None, "valid": valid,
+                                                                       "invalid": invalid, "shown": shown})
 
 
 @app.post("/research/consensus/decision")

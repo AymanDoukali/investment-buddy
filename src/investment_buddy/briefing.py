@@ -8,7 +8,7 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from investment_buddy import config, order_links, portfolio, screener, watchlist
+from investment_buddy import config, market_brief, order_links, portfolio, research_answer, screener, watchlist
 
 RULES = ("over_stock_cap", "over_sector_cap", "kill_met", "review_overdue")  # the flags of portfolio.attention that break a rule of the owner
 BUYS = ("BUY", "WATCH")  # what an analysis said when it gave a price to buy at (max_buy_price is for BUY, ADD and WATCH only; ADD is a held stock)
@@ -51,6 +51,21 @@ def _week(conn: sqlite3.Connection, h: dict, followed: list[dict], as_of: date) 
     return {"capture": latest[0]["captured_at_utc"][:10] if latest else None, "rows": sorted(items, key=lambda i: i["date"])}
 
 
+def _world(conn: sqlite3.Connection, as_of: date) -> dict:
+    """The latest daily world briefing (the first valid answer, compact) and whether a new daily or weekly one is due. Not an action: `calm` ignores it."""
+    mc = config.get().research.market_brief
+    packs = market_brief.listing(conn)
+    day = next((p for p in packs if p["window"] == "daily" and p["valid"]), None)
+    week = next((p for p in packs if p["window"] == "weekly" and p["valid"]), None)
+    shown = None
+    if day:
+        card = next(a for a in reversed(research_answer.view(conn, day["pack_id"])["answers"]) if a["valid"])["card"]
+        shown = {"pack_id": day["pack_id"], "age_days": (as_of - date.fromisoformat(day["date"])).days, "one_line": card["one_line"], "events": card["events"]}
+    week_age = (as_of - date.fromisoformat(week["date"])).days if week else None
+    return {"daily": shown, "daily_due": shown is None or shown["age_days"] > mc.window_days["daily"] - 1,
+            "weekly_age": week_age, "weekly_due": week_age is None or week_age >= mc.window_days["weekly"]}
+
+
 def today(conn: sqlite3.Connection, as_of: date | None = None) -> dict | None:
     """{data, rules, chances, moves, week, todo, calm}, or None without a snapshot. See the module's docstring for what each holds."""
     h = portfolio.holdings(conn)
@@ -70,6 +85,6 @@ def today(conn: sqlite3.Connection, as_of: date | None = None) -> dict | None:
                for w in followed if (a := known.get(w["isin"])) and a["said"] in BUYS and a["max_buy_price"] is not None and a["close"] <= a["max_buy_price"]
                and a["expected_return"] > 0 and (as_of - date.fromisoformat(a["date"])).days <= rc.stale_analysis_days]
     out = {"data": [{"days": age}] if age > rc.max_snapshot_age_days else [], "rules": rules, "chances": chances, "moves": _moves(conn, h),
-           "week": _week(conn, h, followed, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn)}}
+           "week": _week(conn, h, followed, as_of), "world": _world(conn, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn)}}
     out["calm"] = not (out["data"] or rules or chances or out["moves"]["rows"] or out["week"]["rows"] or out["todo"]["orders"] or out["todo"]["stale"])
     return out

@@ -1334,6 +1334,64 @@ Results this week
 	Résultats cette semaine
 Waiting for you
 	En attente de vous
+The world
+	Le monde
+All the briefings
+	Tous les briefings
+Nothing touches your lines.
+	Rien ne touche vos lignes.
+Prepare a daily briefing
+	Préparer un briefing quotidien
+Prepare the weekly briefing
+	Préparer le briefing hebdomadaire
+Prepare a weekly briefing
+	Préparer un briefing hebdomadaire
+A new briefing
+	Un nouveau briefing
+The briefings stored
+	Les briefings enregistrés
+Events
+	Événements
+In one line
+	En une ligne
+Kind
+	Type
+No briefing yet. Prepare one above.
+	Aucun briefing pour l'instant. Préparez-en un ci-dessus.
+The political and economic news that can move your lines, in a few lines each, with the lines concerned and the direction of the effect. Python prepares the pack and the prompt from your account; you paste the prompt into ChatGPT or Claude yourself and bring the answer back. Nothing is sent from this page and nothing is fetched.
+	L'actualité politique et économique qui peut faire bouger vos lignes, en quelques lignes chacune, avec les lignes concernées et le sens de l'effet. Python prépare le dossier et le prompt à partir de votre compte ; vous collez vous-même le prompt dans ChatGPT ou Claude et rapportez la réponse. Rien n'est envoyé depuis cette page et rien n'est récupéré.
+The daily one covers the last days, the weekly one the last week and adds the calendar of the next 30 days. The impact on your lines is the model's interpretation, never an order to buy or sell.
+	Le quotidien couvre les derniers jours, l'hebdomadaire la dernière semaine et ajoute le calendrier des 30 jours suivants. L'impact sur vos lignes est une interprétation du modèle, jamais un ordre d'achat ou de vente.
+Back to the Briefings
+	Retour aux Briefings
+The pack holds what your account holds and where it is exposed; the model brings the news. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched.
+	Le dossier contient ce que détient votre compte et ses expositions ; le modèle apporte l'actualité. Vous collez vous-même le prompt dans ChatGPT ou Claude : rien n'est envoyé depuis cette page et rien n'est récupéré.
+{{ pack.lines }} lines
+	{{ pack.lines }} lignes
+The answer must end with one JSON block. After the copy, open the briefing to paste the answer here. The first valid answer is shown; you may ask several models and browse their answers.
+	La réponse doit se terminer par un bloc JSON. Après la copie, ouvrez le briefing pour coller la réponse ici. La première réponse valide est affichée ; vous pouvez interroger plusieurs modèles et parcourir leurs réponses.
+This briefing is not stored. Prepare it on the
+	Ce briefing n'est pas enregistré. Préparez-le sur la page
+Event
+	Événement
+Lines it may move
+	Lignes qu'il peut déplacer
+Touches
+	Touche
+What
+	Quoi
+no line named
+	aucune ligne citée
+The model reports nothing that touches your lines.
+	Le modèle ne signale rien qui touche vos lignes.
+The lines and their direction are the model's interpretation, not facts. "Touches" is the share of your account held in the lines named, at the weights of the pack.
+	Les lignes et leur sens sont une interprétation du modèle, pas des faits. « Touche » est la part de votre compte détenue dans les lignes citées, aux poids du dossier.
+Calendar of the weeks ahead
+	Calendrier des semaines à venir
+No date announced.
+	Aucune date annoncée.
+"Checked" dates come from TradingView's capture and are only as recent as it; "to check" dates are the model's: confirm them at the source.
+	Les dates « vérifiées » viennent de la capture TradingView et ne sont pas plus récentes qu'elle ; les dates « à vérifier » sont celles du modèle : confirmez-les à la source.
 
 [strings]
 Capture the ETFs
@@ -1854,6 +1912,50 @@ since the snapshot of {date} UTC
 	depuis le snapshot du {date} UTC
 Dates of the TradingView capture of {date}: a company may have moved its date.
 	Dates de la capture TradingView du {date} : une société a pu déplacer sa date.
+weekly
+	hebdomadaire
+daily
+	quotidien
+weekly briefing
+	briefing hebdomadaire
+daily briefing
+	briefing quotidien
+Previous answer
+	Réponse précédente
+Next answer
+	Réponse suivante
+results
+	résultats
+checked
+	vérifiée
+to check
+	à vérifier
+politics
+	politique
+central_bank
+	banque centrale
+employment
+	emploi
+growth
+	croissance
+trade
+	commerce
+energy
+	énergie
+geopolitics
+	géopolitique
+markets
+	marchés
+earnings
+	résultats
+dividend
+	dividende
+daily briefing of {days} day(s) ago
+	briefing quotidien d'il y a {days} jour(s)
+the last one is {days} days old
+	le dernier a {days} jours
+the briefing is older than its window: build a new one
+	le briefing est plus ancien que sa fenêtre : construisez-en un nouveau
 
 [js]
 Light mode

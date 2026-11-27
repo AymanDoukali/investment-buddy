@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Briefings · {% endblock %}
+{% block content %}
+<h1>Briefing</h1>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if not data %}
+  <p class="empty">This briefing is not stored. Prepare it on the <a href="/briefings">Briefings</a> page and copy its prompt first.</p>
+{% else %}
+{% set p = data.pack %}
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">{{ p.as_of_utc[:10] }} <small>{{ _("weekly") if p.profile == "weekly" else _("daily") }} · {{ p.pack_id }}</small></h2>
+    <div class="toolbar">
+      <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
+      <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
+    </div>
+  </div>
+  <p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/briefings">Back to the Briefings</a></p>
+  <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
+  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Paste the answer</h2>
+  <form method="post" action="/research/answer">
+    <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
+      <datalist id="models">{% for m in data.models %}<option value="{{ m }}">{% endfor %}</datalist></div>
+    <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
+    <button>Check the answer</button>
+  </form>
+  <p class="note">The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.</p>
+</div>
+
+{% if shown is not none %}
+{% set a = valid[shown] %}
+<div class="card" id="answer-{{ a.answer_id }}">
+  <div class="card-head">
+    <h2 class="card-title">
+      {% if shown > 0 %}<a href="/briefings/{{ p.pack_id }}?answer={{ valid[shown - 1].answer_id }}" aria-label="{{ _('Previous answer') }}">◀</a>{% endif %}
+      {{ a.model_label }} <small>{{ shown + 1 }} / {{ valid|length }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small>
+      {% if shown < valid|length - 1 %}<a href="/briefings/{{ p.pack_id }}?answer={{ valid[shown + 1].answer_id }}" aria-label="{{ _('Next answer') }}">▶</a>{% endif %}
+    </h2>
+    <form method="post" action="/research/answer/delete" data-confirm="{{ _('Delete this answer and your decisions on it?') }}">
+      <input type="hidden" name="pack_id" value="{{ p.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
+      <button class="secondary">Delete the answer</button>
+    </form>
+  </div>
+  {% include "_briefing_card.html" %}
+</div>
+{% endif %}
+
+{% for a in invalid %}
+<div class="card" id="answer-{{ a.answer_id }}">
+  <div class="card-head">
+    <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small></h2>
+    <form method="post" action="/research/answer/delete" data-confirm="{{ _('Delete this answer and your decisions on it?') }}">
+      <input type="hidden" name="pack_id" value="{{ p.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
+      <button class="secondary">Delete the answer</button>
+    </form>
+  </div>
+  <p class="error" role="alert">The answer was not accepted. Problems found:</p>
+  <ul>{% for e in a.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  <p>Paste this in the same conversation to get a corrected answer, then paste the new reply above.</p>
+  <pre id="repair-{{ a.answer_id }}">{{ a.repair }}</pre>
+  <button type="button" data-copy="#repair-{{ a.answer_id }}">Copy the repair prompt</button>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

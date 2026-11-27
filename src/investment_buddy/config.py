@@ -389,6 +389,14 @@ class Triage(BaseModel):
     fields: list[str]
 
 
+class MarketBrief(BaseModel):
+    contract: str = Field(pattern=r"^[a-z_]+/\d+$")
+    model_hint: str
+    window_days: dict[Literal["daily", "weekly"], int]  # the news asked for: this many days back from the day of the briefing
+    max_events: dict[Literal["daily", "weekly"], int]  # the events a briefing may hold, the most important for the account first
+    calendar_days: int = Field(ge=1)  # the weekly briefing also lists what is due in this many days from its day
+
+
 class Guardrails(BaseModel):
     min_p_beat_benchmark: float = Field(ge=0, le=1)
     max_pack_age_days: int = Field(ge=1)
@@ -425,6 +433,7 @@ class Research(BaseModel):
     deep_dive: DeepDive
     portfolio_review: PortfolioReview
     triage: Triage
+    market_brief: MarketBrief
 
 
 class Config(BaseModel):

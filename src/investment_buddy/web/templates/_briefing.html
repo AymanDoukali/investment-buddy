@@ -22,5 +22,14 @@
   <ul>{% if brief.todo.orders %}<li><a href="/orders/link">{{ _("{n} order(s) to link", n=brief.todo.orders) }}</a></li>{% endif %}
     {% for s in brief.todo.stale %}<li>{% if s.pack_id %}<a href="/research/pack/{{ s.pack_id }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}
       {{ _("followed for {days} days: close it if nothing more is to be done", days=s.age_days) }}</li>{% endfor %}</ul>{% endif %}
+  <h3>The world</h3>
+  {% set w = brief.world %}
+  {% if w.daily %}
+  <p class="note">{{ _("daily briefing of {days} day(s) ago", days=w.daily.age_days) }} · <a href="/briefings/{{ w.daily.pack_id }}">Open</a></p>
+  <p>{{ w.daily.one_line }}</p>
+  <ul>{% for e in w.daily.events %}<li>{{ e.date }} {{ e.title }}{% if e.affected %} —
+    {% for x in e.affected %}<span class="tag {{ 'ok' if x.direction == 'up' else 'bad' if x.direction == 'down' else '' }}">{{ "▲" if x.direction == "up" else "▼" if x.direction == "down" else "≈" }}</span> {{ x.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</li>{% else %}<li class="empty">Nothing touches your lines.</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="note">{% if w.daily_due %}<a href="/briefings/new?window=daily">Prepare a daily briefing</a>{% if not w.daily %} · {{ _("none yet") }}{% endif %} · {% endif %}{% if w.weekly_due %}<a href="/briefings/new?window=weekly">Prepare the weekly briefing</a>{% if w.weekly_age is none %} · {{ _("none yet") }}{% else %} · {{ _("the last one is {days} days old", days=w.weekly_age) }}{% endif %} · {% endif %}<a href="/briefings">All the briefings</a></p>
   {% endif %}
 </div>

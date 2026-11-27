@@ -276,6 +276,12 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
         enterprise_value_to_ebit_ttm,
         earnings_release_next_date,
       ] # TradingView's fields shown for each stock
+  market_brief: # the world briefing: the news that touches the account, daily or weekly (docs/decisions.md, 2026-11-27)
+    contract: market_brief/1 # the active version; its text is prompts/market_brief_1.md
+    model_hint: a model with web search on
+    window_days: { daily: 3, weekly: 7 } # the news asked for (three days: a week-end is covered)
+    max_events: { daily: 5, weekly: 6 } # the events a briefing may hold, the most important for the account first
+    calendar_days: 30 # the weekly briefing also lists what is due in this many days from its day
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)

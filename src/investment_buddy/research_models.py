@@ -233,7 +233,43 @@ class TriageAnswer(_Envelope):
     result: Triage
 
 
-CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer, "triage": TriageAnswer}  # the contract name (before the version) -> the model of its answer
+class Affected(_Strict):  # a line of the account the event may move
+    ref: _text(40)  # a ref of the table "Lines" of the pack
+    direction: Literal["up", "down", "mixed"]
+    size: Level
+    channel: _text(80)  # how the event reaches it, in a few words
+
+
+class MarketEvent(_Strict):
+    date: date
+    kind: Literal["politics", "central_bank", "inflation", "employment", "growth", "trade", "energy", "geopolitics", "markets", "other"]
+    title: _text(120)
+    why: _text(200)  # why it matters for this account
+    affected: list[Affected] = _up_to(4)
+    src: list[str]
+
+
+class CalendarItem(_Strict):  # something due in the weeks ahead (a weekly briefing only)
+    date: date
+    kind: Literal["central_bank", "inflation", "employment", "growth", "earnings", "dividend", "other"]
+    region: _text(40) | None
+    what: _text(120)
+    ref: _text(40) | None  # the line of the pack it concerns, if any
+    src: list[str]
+
+
+class MarketBrief(_Strict):
+    events: list[MarketEvent] = _up_to(6)  # the most important for the account first; none is a valid answer
+    calendar: list[CalendarItem] = _up_to(25)
+    one_line: _text(200)
+
+
+class MarketBriefAnswer(_Envelope):
+    result: MarketBrief
+
+
+CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer, "triage": TriageAnswer,
+             "market_brief": MarketBriefAnswer}  # the contract name (before the version) -> the model of its answer
 
 
 def length_notes(model: type[BaseModel], obj: dict) -> list[str]:

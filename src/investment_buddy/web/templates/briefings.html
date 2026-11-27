@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Briefings · {% endblock %}
+{% block content %}
+<h1>Briefings</h1>
+<p class="lead">The political and economic news that can move your lines, in a few lines each, with the lines concerned and the direction of the effect. Python prepares the pack and the prompt from your account; you paste the prompt into ChatGPT or Claude yourself and bring the answer back. Nothing is sent from this page and nothing is fetched.</p>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<div class="card">
+  <h2 class="card-title">A new briefing</h2>
+  <p><a href="/briefings/new?window=daily">Prepare a daily briefing</a> · <a href="/briefings/new?window=weekly">Prepare a weekly briefing</a></p>
+  <p class="note">The daily one covers the last days, the weekly one the last week and adds the calendar of the next 30 days. The impact on your lines is the model's interpretation, never an order to buy or sell.</p>
+</div>
+<div class="card">
+  <h2 class="card-title">The briefings stored</h2>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Kind</th><th>In one line</th><th>Events</th><th>Answers</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}<tr{% if r.window == "weekly" %} class="weekly"{% endif %}><td>{{ r.date }}</td>
+      <td>{% if r.window == "weekly" %}<span class="tag ok">{{ _("weekly") }}</span>{% else %}<span class="tag">{{ _("daily") }}</span>{% endif %}</td>
+      <td class="name">{% if r.window == "weekly" %}<strong>{{ r.one_line or "" }}</strong>{% else %}{{ r.one_line or "" }}{% endif %}</td>
+      <td>{{ r.events if r.events is not none else "" }}</td><td>{{ r.valid }} / {{ r.answers }}</td>
+      <td><a href="/briefings/{{ r.pack_id }}">Open</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No briefing yet. Prepare one above.</p>{% endif %}
+</div>
+{% endblock %}

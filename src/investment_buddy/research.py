@@ -303,7 +303,8 @@ def build_prompt(pack: dict, currency: str, benchmark: str) -> str:
     values = {"PACK": pack["text"], "PACK_ID": pack["pack_id"], "CONTRACT": pack["contract"], "AS_OF": as_of.isoformat(),
               "HORIZON": str(cfg.horizon_months), "LANGUAGE": cfg.language, "CURRENCY": currency, "BENCHMARK": benchmark,
               "INSTRUMENT": f"{pack['name']} ({pack['ticker']})",
-              "REVIEW_EXAMPLE": (as_of + timedelta(days=cfg.horizon_months * 15)).isoformat()}  # half the horizon
+              "REVIEW_EXAMPLE": (as_of + timedelta(days=cfg.horizon_months * 15)).isoformat(),  # half the horizon
+              **pack.get("values", {})}  # what only one prompt needs (the world briefing's window)
     text = prompt_path(pack["contract"]).read_text(encoding="utf-8")
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)

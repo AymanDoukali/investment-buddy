@@ -75,6 +75,8 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
         errors.append(f"as_of is {ans.as_of}, expected {pack['as_of_utc'][:10]}")
     if pack["contract"].startswith("triage/"):
         return _check_triage(pack, ans, obj, out)
+    if pack["contract"].startswith("market_brief/"):
+        return _check_brief(pack, ans, obj, out)
     if pack["contract"].startswith("portfolio_review/"):
         return _check_review(pack, ans, obj, out)
     r, forecast, decision = ans.result, ans.result.forecast, ans.result.decision
@@ -143,6 +145,39 @@ def _check_triage(pack: sqlite3.Row, ans, obj: dict, out: dict) -> dict:
     out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]
     if not 2 <= len(r.picks) <= 4:
         out["warnings"].append(f"{len(r.picks)} stock(s) picked: two to four were asked")
+    out["parsed"] = ans.model_dump(mode="json")
+    return out
+
+
+def _check_brief(pack: sqlite3.Row, ans, obj: dict, out: dict) -> dict:
+    """The checks of a world briefing: every ref it names is a line of the pack, every source it cites is listed. What only deserves a note (an event
+    without source or outside the window, too many events, a calendar in a daily briefing) is flagged, never refused."""
+    errors, r, mc = out["errors"], ans.result, config.get().research.market_brief
+    window = pack["profile"]
+    ids = [s.id for s in ans.sources]
+    if len(set(ids)) != len(ids):
+        errors.append("two sources share the same id")
+    cited = {i for x in (*r.events, *r.calendar) for i in x.src} | {c.src for c in ans.data_conflicts}
+    if cited - set(ids):
+        errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
+    lines = set(research.pack_refs(pack["pack_text"], "Lines"))
+    named = {a.ref for e in r.events for a in e.affected} | {c.ref for c in r.calendar if c.ref}
+    if named - lines:
+        errors.append(f"not a row of the table 'Lines' of the pack: {', '.join(sorted(named - lines))}")
+    if errors:
+        return out
+    out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]
+    today = ans.as_of
+    first = today - timedelta(days=mc.window_days[window])
+    for e in r.events:
+        if not e.src:
+            out["warnings"].append(f"event without a source: {e.title[:60]}")
+        if not first <= e.date <= today:
+            out["warnings"].append(f"event dated {e.date}, outside the window {first} to {today}: {e.title[:60]}")
+    if len(r.events) > mc.max_events[window]:
+        out["warnings"].append(f"{len(r.events)} events: at most {mc.max_events[window]} were asked")
+    if window == "daily" and r.calendar:
+        out["warnings"].append("a daily briefing has no calendar: it is kept but not asked for")
     out["parsed"] = ans.model_dump(mode="json")
     return out
 
@@ -222,6 +257,8 @@ def record_decision(conn: sqlite3.Connection, answer_id: int, choice: str, note:
         raise ValueError("a decision answers a valid answer, with one of: " + ", ".join(CHOICES))
     if row["contract"].startswith("triage/"):
         raise ValueError("a triage has no decision: analyse the stocks it keeps with a deep dive")
+    if row["contract"].startswith("market_brief/"):
+        raise ValueError("a briefing has no decision: it only tells what to look at")
     review = row["contract"].startswith("portfolio_review/")
     if review != bool(subject) or (review and subject not in {x["ref"] for x in json.loads(row["parsed_json"])["result"]["priorities"]}):
         raise ValueError("a decision on a portfolio review is about one of its priorities, and a decision on a deep dive about none")
@@ -422,6 +459,31 @@ def triage_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: da
             "web_search_used": data["web_search_used"], "sources": data["sources"], "conflicts": data["data_conflicts"], "missing": data["missing"]}
 
 
+SIGN = {"up": 1, "down": -1, "mixed": 0}
+
+
+def brief_card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime | None = None) -> dict:
+    """The card of a valid world briefing: each event with the lines it may move, their weight in the account (the pack's) and what share of the
+    account the event touches; the results dates the TradingView capture already knew (verified) next to the model's calendar (to verify)."""
+    now = now or datetime.now(timezone.utc)
+    mc, window = config.get().research.market_brief, pack["profile"]
+    lines = {row[0]: {"name": row[1], "kind": row[2], "weight": float(row[3])} for row in research.pack_table(pack["pack_text"], "Lines")}
+    res, events = data["result"], []
+    for e in res["events"]:
+        by = {a["ref"]: {**a, "name": lines.get(a["ref"], {}).get("name", a["ref"]), "weight": lines.get(a["ref"], {}).get("weight", 0.0)} for a in e["affected"]}
+        events.append({**e, "affected": list(by.values()), "touched": sum(a["weight"] for a in by.values()),
+                       "net": sum(SIGN[a["direction"]] * a["weight"] for a in by.values())})
+    calendar = [{**c, "name": lines.get(c["ref"], {}).get("name") if c["ref"] else None} for c in sorted(res["calendar"], key=lambda c: c["date"])]
+    known = [{"ref": row[0], "name": row[1], "date": row[2]} for row in research.pack_table(pack["pack_text"], "Results already known") if len(row) == 3]
+    flags = []
+    if (now - datetime.fromisoformat(pack["as_of_utc"])).days > mc.window_days[window]:
+        flags.append("the briefing is older than its window: build a new one")
+    if data["data_conflicts"]:
+        flags.append("the answer disagrees with the pack on some figures: check them")
+    return {"window": window, "events": events, "calendar": calendar, "known": known, "one_line": res["one_line"], "flags": flags,
+            "web_search_used": data["web_search_used"], "sources": data["sources"], "conflicts": data["data_conflicts"], "missing": data["missing"]}
+
+
 def _joint_review(conn: sqlite3.Connection, pack: sqlite3.Row, answers: list[dict], voters: list[dict], decisions: list[dict]) -> dict:
     """The joint opinion on a review (consensus.aggregate_review) with the orders of its priorities and of its EXITs."""
     joint = consensus.aggregate_review(voters)
@@ -514,18 +576,18 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     pack = pack_row(conn, pack_id)
     if pack is None:
         return None
-    kind = next((k for k in ("portfolio_review", "triage") if pack["contract"].startswith(k + "/")), "deep_dive")
+    kind = next((k for k in ("portfolio_review", "triage", "market_brief") if pack["contract"].startswith(k + "/")), "deep_dive")
     answers = []
     for r in conn.execute("SELECT * FROM research_response WHERE pack_id = ? ORDER BY answer_id DESC", (pack_id,)).fetchall():
         a = {k: r[k] for k in ("answer_id", "model_label", "received_at_utc", "valid")}
         a["errors"], a["warnings"] = json.loads(r["errors_json"]), json.loads(r["warnings_json"])
         if r["valid"]:
-            a["card"] = {"portfolio_review": review_card, "triage": triage_card}.get(kind, card)(conn, pack, json.loads(r["parsed_json"]))
+            a["card"] = {"portfolio_review": review_card, "triage": triage_card, "market_brief": brief_card}.get(kind, card)(conn, pack, json.loads(r["parsed_json"]))
             a["decisions"] = [dict(d) | {"label": CHOICES[d["choice"]], "execution": order_links.progress(conn, "answer", d["decision_id"])} for d in conn.execute(
                 "SELECT decision_id, choice, note, decided_at_utc, subject FROM decision WHERE answer_id = ? ORDER BY decision_id DESC", (r["answer_id"],))]
         else:
             a["repair"] = repair_prompt(a["errors"])
         answers.append(a)
     held = "\nHeld: yes" in pack["pack_text"]
-    joint = _joint(conn, pack, answers, held) if sum(a["valid"] for a in answers) >= 2 else None  # one answer is shown as it is
+    joint = _joint(conn, pack, answers, held) if kind != "market_brief" and sum(a["valid"] for a in answers) >= 2 else None  # one answer is shown as it is; a briefing has no joint opinion
     return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": held, "consensus": joint, "kind": kind}
