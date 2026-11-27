@@ -45,8 +45,8 @@ small { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); } /* a f
 .skip:focus { top: var(--s2); }
 .shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
 nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--side); padding: var(--s5) var(--s3) var(--s4); overflow-y: auto; }
-.brand { display: flex; align-items: center; gap: var(--s2); color: #fff; font-weight: 700; font-size: 1.0625rem; padding: 0 var(--s3) var(--s5); }
-.brand::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
+.brand { display: block; padding: 0 var(--s3) var(--s5); }
+.brand img { display: block; height: 32px; width: auto; }
 .nav-links { display: flex; flex-direction: column; flex: 1; }
 nav.side a { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--side-ink); text-decoration: none; padding: 9px var(--s3); border-radius: var(--radius-sm); transition: background var(--t), color var(--t); }
 nav.side a:hover { background: var(--side-hover); color: #fff; }
@@ -72,7 +72,8 @@ nav.side .nav-tools a:hover, nav.side .nav-tools a[aria-current] { color: #fff; 
 @media (max-width: 1000px) {
   .shell { display: block; }
   nav.side { height: auto; z-index: 30; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0 var(--s4); overflow: visible; }
-  .brand { padding: 14px 0; }
+  .brand { padding: 12px 0; }
+  .brand img { height: 28px; }
   .nav-toggle { display: inline-flex; align-items: center; margin-left: auto; }
   .nav-links, .nav-foot { display: none; flex-basis: 100%; }
   nav.open .nav-links, nav.open .nav-foot { display: flex; }
