@@ -67,8 +67,10 @@ History ·
 	Historique ·
 History
 	Historique
-Positions ·
-	Positions ·
+Gains per stock ·
+	Gains par valeur ·
+Gains per stock
+	Gains par valeur
 Orders ·
 	Ordres ·
 Orders
@@ -1442,8 +1444,10 @@ Sources
 	Sources
 no figure
 	aucun chiffre
-Results ·
-	Résultats ·
+After the results ·
+	Après les résultats ·
+After the results
+	Après les résultats
 Results
 	Résultats
 The advice on each stock, updated after its results: what the results said, what became of the thesis and what Python makes of the new decision. Nothing is sent from this page and nothing is fetched.
@@ -1520,14 +1524,14 @@ No row
 	Aucune ligne
 (filtered from {total})
 	(filtrées parmi {total})
-Overview
-	Vue d'ensemble
-Activity
-	Activité
-Research
-	Recherche
-System
-	Système
+My portfolio
+	Mon portefeuille
+Find ideas
+	Trouver des idées
+Analyses
+	Analyses
+System results
+	Résultats du système
 All
 	Tout
 body redacted

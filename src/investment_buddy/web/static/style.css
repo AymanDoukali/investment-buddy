@@ -48,13 +48,20 @@ nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-directio
 .brand { display: flex; align-items: center; gap: var(--s2); color: #fff; font-weight: 700; font-size: 1.0625rem; padding: 0 var(--s3) var(--s5); }
 .brand::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
 .nav-links { display: flex; flex-direction: column; flex: 1; }
-.nav-group { margin-bottom: var(--s5); }
-.nav-heading { display: block; font-size: var(--fs-xs); letter-spacing: .09em; text-transform: uppercase; color: var(--side-dim); padding: 0 var(--s3) var(--s2); }
 nav.side a { display: block; color: var(--side-ink); text-decoration: none; padding: 9px var(--s3); border-radius: var(--radius-sm); transition: background var(--t), color var(--t); }
 nav.side a:hover { background: var(--side-hover); color: #fff; }
 nav.side a[aria-current] { background: var(--side-hover); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 nav.side :focus-visible { outline-color: #fff; }
 .nav-foot { margin-top: auto; padding-top: var(--s4); }
+.nav-tools { border-top: 1px solid var(--side-line); padding: var(--s3) 0; margin-bottom: var(--s2); } /* the tools (Sync, Raw data) are not a section of the account */
+nav.side .nav-tools a { color: var(--side-dim); font-size: var(--fs-sm); padding: 6px var(--s3); }
+nav.side .nav-tools a:hover, nav.side .nav-tools a[aria-current] { color: #fff; }
+
+/* Tabs: the pages of the section the page belongs to */
+.tabs { display: flex; gap: var(--s1); overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 0 var(--s5); }
+.tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--s4); white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--t), border-color var(--t); }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .theme-toggle, .lang-toggle { width: 100%; background: transparent; color: var(--side-ink); border-color: var(--side-line); }
 .lang-toggle { margin-top: var(--s2); }
 .theme-toggle:hover, .lang-toggle:hover { background: var(--side-hover); color: #fff; }
@@ -69,7 +76,6 @@ nav.side :focus-visible { outline-color: #fff; }
   .nav-links, .nav-foot { display: none; flex-basis: 100%; }
   nav.open .nav-links, nav.open .nav-foot { display: flex; }
   .nav-foot { flex-direction: column; margin-top: 0; padding: 0 0 var(--s3); }
-  .nav-group { margin-bottom: var(--s3); }
   nav.side a { min-height: 44px; display: flex; align-items: center; }
   nav.side.open { max-height: 100dvh; overflow-y: auto; } /* an open menu taller than the screen scrolls */
 }

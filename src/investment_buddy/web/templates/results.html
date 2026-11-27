@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import sign, num, verdict %}
-{% block title %}Results · {% endblock %}
+{% block title %}After the results · {% endblock %}
 {% block content %}
-<h1>Results</h1>
+<h1>After the results</h1>
 <p class="lead">The advice on each stock, updated after its results: what the results said, what became of the thesis and what Python makes of the new decision. Nothing is sent from this page and nothing is fetched.</p>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 {% if data %}

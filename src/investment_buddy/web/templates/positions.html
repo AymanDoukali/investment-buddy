@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Positions · {% endblock %}
+{% block title %}Gains per stock · {% endblock %}
 {% block content %}
 {% from "_macros.html" import sign %}
-<h1>Positions</h1>
+<h1>Gains per stock</h1>
 {% if error %}
   <p class="card error">{{ error }}</p>
 {% elif not data or not data.has_data %}
