@@ -21,7 +21,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, todo, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, stock, todo, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -692,26 +692,38 @@ async def watchlist_manual(request: Request):
 async def watchlist_remove(request: Request):
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     error = _watchlist_change(request, form, lambda c, f: watchlist.remove(c, f["isin"]))
-    return _watchlist_page(request, error) if error else RedirectResponse("/watchlist", status_code=303)
+    back = form.get("next", "")
+    return _watchlist_page(request, error) if error else RedirectResponse(back if back.startswith("/stock/") else "/watchlist", status_code=303)
 
 
 @app.get("/watchlist/{isin}")
-def watchlist_item_page(request: Request, isin: str):
-    item = error = chart = None
+def watchlist_item_redirect(isin: str):
+    return RedirectResponse(f"/stock/{isin}", status_code=301)
+
+
+@app.get("/stock/{isin}")
+def stock_page(request: Request, isin: str):
+    isin = isin.upper()
+    data = error = charts = None
     if db.DB_PATH.exists() and watchlist.ISIN.fullmatch(isin):  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
-                item = watchlist.detail(conn, isin)
+                data = stock.view(conn, isin)
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:
             error = str(e)
-    if item:
+    if data:
+        if data["held"]:
+            data["held"]["pnl_pct"] = _pct(data["held"]["pnl_ratio"])
         cfg = config.get().history
-        chart = {"chart": item["chart"], "name": item["ig_name"] or item["isin"], "currency": config.get().general.currency,
-                 "height": cfg.chart_height_px, "colors": cfg.palette()}
-    return templates.TemplateResponse(request, "watchlist_item.html", {"page": "watchlist", "item": item, "error": error, "chart": chart})
+        charts = {"history": {"positions": {"instruments": [data["series"]], "default": data["series"]["id"]}, "currency": config.get().general.currency,
+                              "height": cfg.chart_height_px, "colors": cfg.palette()} if data["series"] and (data["series"]["steps"] or data["series"]["points"]) else None,
+                  "closes": {"chart": data["followed"]["chart"], "name": data["name"], "currency": config.get().general.currency,
+                            "height": cfg.chart_height_px, "colors": cfg.palette()} if data["followed"] and len(data["followed"]["chart"]) > 1 else None}
+    # the menu shows where the stock is looked at from: the account when it is held, the ideas otherwise
+    return templates.TemplateResponse(request, "stock.html", {"page": "portfolio" if data and data["held"] else "watchlist", "data": data, "error": error, "charts": charts})
 
 
 def _normalize(ticker: str, isin: str) -> tuple[str | None, str | None]:

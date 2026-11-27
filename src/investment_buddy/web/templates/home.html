@@ -74,19 +74,19 @@
   <ul class="todo">
     {% for i in items %}<li>
       {% if i.kind == "rule" %}
-      <div>{{ i.name }} <small>{{ "%.1f"|format(i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ "%.1f"|format(i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "kill" %}
-      <div>{{ i.name }} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{{ i.kill|join(", ") }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{{ i.kill|join(", ") }}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Review</a>
       {% elif i.kind == "entry" %}
-      <div>{{ i.name }} <span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ i.entry|join(", ") }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ i.entry|join(", ") }}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "chance" %}
-      <div>{{ i.name }} <small>{{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close="%.2f"|format(i.close), max="%.2f"|format(i.max), currency=i.currency, days=i.age_days, ret="%.0f"|format(i.expected_return)) }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close="%.2f"|format(i.close), max="%.2f"|format(i.max), currency=i.currency, days=i.age_days, ret="%.0f"|format(i.expected_return)) }}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "results" %}
-      <div>{{ i.name }} {% if i.held %}<span class="tag">{{ _("held") }}</span> {% endif %}<small>{{ _("results published on {date}", date=i.date) }}{% if not i.refresh %} · {{ _("no recent analysis to update") }}{% endif %}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} {% if i.held %}<span class="tag">{{ _("held") }}</span> {% endif %}<small>{{ _("results published on {date}", date=i.date) }}{% if not i.refresh %} · {{ _("no recent analysis to update") }}{% endif %}</small></div>
       {% if i.refresh %}<a class="btn secondary" href="/research/earnings?{{ {'isin': i.isin}|urlencode }}">Update the advice</a>
       {% else %}<a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Deep dive</a>{% endif %}
       {% elif i.kind == "credits" %}
@@ -99,7 +99,7 @@
       <div>{{ cap(_("the stock capture of {date} is not sorted yet", date=i.capture)) }}</div>
       <a class="btn secondary" href="/research/triage">Sort</a>
       {% elif i.kind == "stale" %}
-      <div>{{ i.name }} <small>{{ _("followed for {days} days: close it if nothing more is to be done", days=i.age_days) }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("followed for {days} days: close it if nothing more is to be done", days=i.age_days) }}</small></div>
       {% if i.pack_id %}<a class="btn secondary" href="/research/pack/{{ i.pack_id }}">Open</a>{% endif %}
       {% endif %}
     </li>{% endfor %}

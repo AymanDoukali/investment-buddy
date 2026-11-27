@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ data.name if data else _("Stock") }} · {% endblock %}
+{% block content %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state, verdict, words %}
+{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+{% if error %}
+  <h1>{{ _("Stock") }}</h1>
+  {{ problem(error) }}
+{% elif not data %}
+  {{ empty_state(_("Unknown stock"), _("This ISIN is not in your account, in your analyses or in your watchlist."), "/screening", _("Find ideas")) }}
+{% else %}
+  {% set h, a, f = data.held, data.advice, data.followed %}
+  <h1>{{ data.name }}</h1>
+  <p class="lead">{{ data.isin }}{% if data.ticker %} · {{ data.ticker }}{% endif %}
+    {% if h %}<span class="tag ok">{{ _("held") }}</span>{% endif %}{% if f %} <span class="tag">{{ _("followed") }}</span>{% endif %}</p>
+
+  <div class="stats">
+    {% if h %}
+    <div class="stat"><div class="label">{{ _("Quantity") }}</div><div class="value">{{ h.quantity }}</div><div class="sub">{{ _("average price") }} {{ h.average_price }} {{ currency }}</div></div>
+    <div class="stat"><div class="label">{{ _("Value") }}</div><div class="value">{{ "%.2f"|format(h.value) }} <small>{{ currency }}</small></div>
+      <div class="sub">{{ _("{weight} % of the account", weight="%.1f"|format(h.weight)) }} · {{ _("snapshot of {date}", date=h["at"]|local) }}</div></div>
+    <div class="stat"><div class="label">{{ _("Gain / loss") }}</div><div class="value {{ sign(h.pnl_amount) }}">{{ h.pnl_amount }} <small>{{ currency }} · {{ h.pnl_pct }} %</small></div>
+      <div class="sub">{{ _("last price") }} {{ h.last_price }} {{ currency }}</div></div>
+    {% else %}
+    <div class="stat"><div class="label">{{ _("Position") }}</div><div class="value sm">{{ _("not held") }}</div><div class="sub">{{ _("no position in the latest snapshot") }}</div></div>
+    {% endif %}
+    {% if f and f.ig %}
+    <div class="stat"><div class="label">{{ _("Last close (IG)") }}</div><div class="value">{{ num(f.ig.close, "%.2f") }} <small>{{ currency }}</small></div>
+      <div class="sub">{{ _("closed day {date}", date=f.ig.date) }}{% if f.ig.month is not none %} · <span class="{{ sign(f.ig.month) }}">{{ "%+.1f"|format(f.ig.month) }} % {{ _("in a month") }}</span>{% endif %}</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">{{ _("Latest advice") }}</h2>
+    {% if a %}
+    <p>{{ verdict(a.action) }} <small>{{ _("conviction") }} <strong>{{ _(a.conviction) }}</strong> · {{ _("given on {date} ({days} days ago) by {model}", date=a.date, days=a.age_days, model=a.model) }}</small></p>
+    {% if a.kill_met %}<p class="error" role="status">{{ _("a kill criterion is met: review the thesis") }}</p>{% endif %}
+    {% if a.met.entry %}<p><span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ a.met.entry|join(", ") }}</small></p>{% endif %}
+    <p>{{ a.thesis }}</p>
+    <p class="note">{% if a.max_buy_price is not none %}{{ _("Maximum buy price") }} <strong>{{ "%.2f"|format(a.max_buy_price) }}</strong> {{ a.currency }} · {% endif %}{{ _("close then") }} {{ num(a.close, "%.2f") }} · {{ _("review by") }} {{ a.review_by }}</p>
+    {% if a.age_days > 90 %}<p class="note">{{ _("This advice is old: prices and the company have moved since.") }}</p>{% endif %}
+    <p class="gap-top"><a class="btn" href="/research?{{ {'isin': data.isin, 'ticker': data.ticker}|urlencode }}">{{ _("Update the advice") }}</a>
+      <a class="btn secondary" href="/research/pack/{{ a.pack_id }}#answer-{{ a.answer_id }}">{{ _("Open the full advice") }}</a></p>
+    {% else %}
+    <p>{{ _("No advice on this stock yet. The analysis prepares its data, you ask ChatGPT or Claude, then you decide.") }}</p>
+    <p class="gap-top"><a class="btn" href="/research?{{ {'isin': data.isin, 'ticker': data.ticker}|urlencode }}">{{ _("Analyze this stock") }}</a></p>
+    {% endif %}
+  </div>
+
+  {% if charts and charts.history %}
+  <div class="card">
+    <h2 class="card-title">{{ _("Price, quantity and your orders") }}</h2>
+    <div id="price-chart" class="chart" role="img" aria-label="{{ _('Price and quantity of this stock over time') }}"></div>
+    <p class="note">{{ _("The price has one point per snapshot, dated by the capture time. Triangles are your orders: up for a buy, down for a sale.") }} <a href="/orders?q={{ data.name|urlencode }}">{{ _("See the orders of this stock") }}</a></p>
+  </div>
+  {% endif %}
+
+  {% if charts and charts.closes %}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">{{ _("Daily closes in euros (IG)") }}</h2>{{ range_buttons("close-range") }}</div>
+    <div id="close-chart" class="chart" role="img" aria-label="{{ _('Daily close of this stock in euros') }}"></div>
+    <p class="note">{{ _("One point per closed trading day, from IG's chart (the day in progress is not stored). No missing day is filled in.") }}</p>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2 class="card-title">{{ _("Follow") }}</h2>
+    {% if f %}
+    <p>{{ _("Followed since {date} ({source}).", date=f.added_at_utc[:10], source=f.source) }}
+      {% if f.ig_status == "found" %}{{ _("Found on IG.") }}{% elif f.ig_status == "to_find" %}{{ _("The next sync searches it on IG.") }}{% else %}{{ _("Not found on IG.") }}{% endif %}</p>
+    {% if f.in_capture %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>{{ _("Sector") }}</th><th>{{ _("Price") }} ({{ f.tv.currency or _("unit") }})</th><th>{{ _("Day %") }}</th><th>{{ _("1M %") }}</th><th>{{ _("YTD %") }}</th><th>{{ _("1Y %") }}</th></tr></thead>
+      <tbody><tr><td>{{ f.tv.sector or "n/a" }}</td><td>{{ num(f.tv.close, "%.2f") }}</td>
+        {% for k in ("change", "Perf.1M", "Perf.YTD", "Perf.Y") %}<td class="{{ sign(f.tv[k]) }}">{{ num(f.tv[k], "%+.1f") }}</td>{% endfor %}</tr></tbody>
+    </table></div>
+    {% endif %}
+    <form method="post" action="/watchlist/remove" class="gap-top" data-confirm="{{ _('Stop following {name}?', name=data.name) }}"><input type="hidden" name="isin" value="{{ data.isin }}"><input type="hidden" name="next" value="/stock/{{ data.isin }}">
+      <button class="secondary">{{ _("Stop following") }}</button></form>
+    {% else %}
+    <p>{{ _("Not followed. Following a stock puts it in your watchlist, with its figures and its price chart.") }}</p>
+    <p class="gap-top"><button type="button" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML" hx-vals='{{ {"isin": data.isin, "ticker": data.ticker, "name": data.name, "source": "stock page"}|tojson }}'>{{ _("Follow this stock") }}</button></p>
+    {% endif %}
+  </div>
+  {{ words("term_isin", "term_verdict", "term_conviction", "term_max_buy", "term_pnl") }}
+
+  {% if charts %}
+  <script src="/static/echarts.min.js"></script>
+  <script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>
+  {% if charts.history %}
+  <script id="history-data" type="application/json">{{ charts.history|tojson }}</script>
+  <script src="/static/history.js?v={{ static_v('history.js') }}"></script>
+  {% endif %}
+  {% if charts.closes %}
+  <script id="watch-data" type="application/json">{{ charts.closes|tojson }}</script>
+  <script src="/static/watchlist.js?v={{ static_v('watchlist.js') }}"></script>
+  {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}

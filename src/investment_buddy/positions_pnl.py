@@ -106,6 +106,9 @@ def positions_view(conn: sqlite3.Connection) -> dict:
         r["etf_gain"] = same_flows_in_etf(sorted(r["flows"]), bars, cfg.benchmark.shadow_cost_rate)
         r["vs_etf"] = None if r["etf_gain"] is None else r["total"] - r["etf_gain"]
         r["held"] = r["qty"] > 0
+    isins = {r["instrument_id"]: r["isin"] for r in conn.execute("SELECT instrument_id, isin FROM instrument")}  # for the link to the page of the stock
+    for r in rows.values():
+        r["isin"] = isins.get(r["id"])
     ordered = sorted(rows.values(), key=lambda r: (r["total"], r["name"]))
     credited = sum((Decimal(r["amount"]) for r in conn.execute(
         "SELECT amount FROM ledger_entry WHERE type = ? AND booking_at_utc <= ?", (cfg.ledger.credit_type, snap["captured_at_utc"]))), ZERO)

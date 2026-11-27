@@ -10,7 +10,7 @@
 <div class="card">
   <h2 class="card-title">Waiting for an update</h2>
   {% if data.due %}
-  <ul>{% for p in data.due %}<li>{{ p.date }} {{ p.name }}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
+  <ul>{% for p in data.due %}<li>{{ p.date }} {% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
     {% if p.refresh %}<a href="/research/earnings?{{ {'isin': p.isin}|urlencode }}">Update the advice</a>{% else %}<a href="/research?{{ {'isin': p.isin}|urlencode }}">Deep dive</a> <small>{{ _("no recent analysis to update") }}</small>{% endif %}</li>{% endfor %}</ul>
   <p class="note">Results published in the last days, from the date of the latest TradingView capture, with no advice given since.</p>
   {% else %}<p class="empty">No stock waits for an update.</p>{% endif %}
@@ -26,7 +26,7 @@
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>Stock</th><th>Date</th><th>Thesis</th><th>Guidance</th><th>Before</th><th>Now</th><th>Expected return %</th><th>Beats the benchmark %</th><th>Model</th><th></th></tr></thead>
-    <tbody>{% for r in data.rows %}<tr><td class="name">{{ r.name }} <small>{{ r.ticker }}</small>{% if r.hit %}<br><small class="error">{{ r.hit|join("; ") }}</small>{% endif %}</td><td>{{ r.date }}</td>
+    <tbody>{% for r in data.rows %}<tr><td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %} <small>{{ r.ticker }}</small>{% if r.hit %}<br><small class="error">{{ r.hit|join("; ") }}</small>{% endif %}</td><td>{{ r.date }}</td>
       <td><span class="tag {{ 'ok' if r.thesis == 'intact' else 'bad' if r.thesis == 'broken' else '' }}">{{ _(r.thesis) }}</span></td><td>{{ _(r.guidance) }}</td>
       <td>{{ r.before or "n/a" }}</td><td>{{ verdict(r.action) }} <small>{{ _(r.conviction) }}</small>{% if r.said != r.action %}<br><small>{{ _("the model said") }} {{ r.said }}</small>{% endif %}</td>
       <td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td><td>{{ r.model }}</td>

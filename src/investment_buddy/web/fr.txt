@@ -609,44 +609,10 @@ Remove {{ it.isin }} from the watchlist
 	Retirer {{ it.isin }} de la watchlist
 Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
 	Dernière capture : {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. « hors » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
-← Watchlist
-	← Watchlist
-This instrument is not in the watchlist.
-	Cet instrument n'est pas dans la watchlist.
-· chart {{ item.ig_chart_symbol }}
-	· graphique {{ item.ig_chart_symbol }}
-· added {{ item.added_at_utc[:10] }} ({{ item.source }})
-	· ajouté le {{ item.added_at_utc[:10] }} ({{ item.source }})
-searched {{ item.ig_checked_at_utc[:10] }}
-	recherché le {{ item.ig_checked_at_utc[:10] }}
-the next sync searches it by ISIN
-	la prochaine synchronisation le cherche par son ISIN
-Last close (IG, {{ currency }})
-	Dernière clôture (IG, {{ currency }})
-closed day {{ item.ig.date }}
-	jour clôturé : {{ item.ig.date }}
-no daily bars yet
-	pas encore de bougies quotidiennes
-Last month (IG)
-	Dernier mois (IG)
-close against about 30 days earlier
-	clôture comparée à environ 30 jours plus tôt
 Daily closes in euros (IG)
 	Clôtures quotidiennes en euros (IG)
-Daily close of {{ item.ig_name or item.isin }} in euros
-	Clôture quotidienne de {{ item.ig_name or item.isin }} en euros
 One point per closed trading day, from IG's chart (the day in progress is not stored). No missing day is filled in.
 	Un point par jour de bourse clôturé, d'après le graphique d'IG (le jour en cours n'est pas enregistré). Aucun jour manquant n'est comblé.
-Found on IG. The daily bars arrive with the next sync.
-	Trouvé sur IG. Les bougies quotidiennes arrivent à la prochaine synchronisation.
-No bars: the chart appears once the instrument has been found on IG (by its ISIN) and a sync has fetched its bars.
-	Pas de bougies : le graphique apparaît une fois l'instrument trouvé sur IG (par son ISIN) et ses bougies récupérées par une synchronisation.
-TradingView, latest capture
-	TradingView, dernière capture
-Price ({{ item.tv.currency or _("unit") }})
-	Prix ({{ item.tv.currency or _("unit") }})
-Not in the latest capture.
-	Absent de la dernière capture.
 
 # Screening
 Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.
@@ -2328,6 +2294,74 @@ Words on this page:
 	Mots de cette page :
 What the words of the pages mean. A dotted word with a ? opens its definition on the spot.
 	Ce que veulent dire les mots des pages. Un mot en pointillés suivi d'un ? ouvre sa définition sur place.
+Unknown stock
+	Valeur inconnue
+This ISIN is not in your account, in your analyses or in your watchlist.
+	Cet ISIN n'est ni dans votre compte, ni dans vos analyses, ni dans votre liste de suivi.
+followed
+	suivie
+average price
+	prix moyen
+{weight} % of the account
+	{weight} % du compte
+Gain / loss
+	Gain / perte
+last price
+	dernier cours
+snapshot of {date}
+	relevé du {date}
+no position in the latest snapshot
+	aucune position dans le dernier relevé
+Last close (IG)
+	Dernière clôture (IG)
+closed day {date}
+	jour clôturé {date}
+in a month
+	en un mois
+Latest advice
+	Dernier avis
+conviction
+	conviction
+given on {date} ({days} days ago) by {model}
+	donné le {date} (il y a {days} jours) par {model}
+close then
+	clôture alors
+review by
+	à revoir avant le
+This advice is old: prices and the company have moved since.
+	Cet avis est ancien : les cours et l'entreprise ont bougé depuis.
+Open the full advice
+	Ouvrir l'avis complet
+No advice on this stock yet. The analysis prepares its data, you ask ChatGPT or Claude, then you decide.
+	Aucun avis sur cette valeur pour l'instant. L'analyse prépare ses données, vous interrogez ChatGPT ou Claude, puis vous décidez.
+Analyze this stock
+	Analyser cette valeur
+Price, quantity and your orders
+	Prix, quantité et vos ordres
+Price and quantity of this stock over time
+	Prix et quantité de cette valeur dans le temps
+The price has one point per snapshot, dated by the capture time. Triangles are your orders: up for a buy, down for a sale.
+	Le prix a un point par relevé, daté de l'heure de capture. Les triangles sont vos ordres : vers le haut pour un achat, vers le bas pour une vente.
+See the orders of this stock
+	Voir les ordres de cette valeur
+Daily close of this stock in euros
+	Clôture quotidienne de cette valeur en euros
+Follow
+	Suivre
+Followed since {date} ({source}).
+	Suivie depuis le {date} ({source}).
+Found on IG.
+	Trouvée sur IG.
+The next sync searches it on IG.
+	La prochaine synchronisation la cherchera sur IG.
+Not found on IG.
+	Introuvable sur IG.
+Stop following {name}?
+	Ne plus suivre {name} ?
+Not followed. Following a stock puts it in your watchlist, with its figures and its price chart.
+	Non suivie. Suivre une valeur la met dans votre liste de suivi, avec ses chiffres et son graphique de prix.
+Follow this stock
+	Suivre cette valeur
 
 [js]
 Light mode

@@ -3,19 +3,22 @@
   const data = JSON.parse(document.getElementById('history-data').textContent);
   const cur = data.currency;
   const {pts, money, ms, fade, frame, timeAxis, valueAxis, axisTip, narrow} = Charts;
-  const select = document.getElementById('position-select');
+  const select = document.getElementById('position-select'); // absent on the page of one stock: its only instrument is the default
   const instruments = data.positions.instruments;
-  for (const item of instruments) {
-    const option = document.createElement('option');
-    option.value = item.id;
-    option.textContent = item.label;
-    select.appendChild(option);
+  const current = () => (select ? select.value : data.positions.default);
+  if (select) {
+    for (const item of instruments) {
+      const option = document.createElement('option');
+      option.value = item.id;
+      option.textContent = item.label;
+      select.appendChild(option);
+    }
+    select.value = data.positions.default;
   }
-  select.value = data.positions.default;
 
   const {redraw} = Charts.mount('price-chart', (t, mode) => {
     const colors = data.colors[mode], f = frame(t);
-    const item = instruments.find((i) => i.id === select.value);
+    const item = instruments.find((i) => i.id === current());
     const priced = item ? item.points.filter((p) => p.price !== null) : [];
     if (!item || (!priced.length && !item.steps.length)) {
       return {textStyle: f.textStyle, title: {text: tr('No snapshot and no order for this instrument.'), left: 'center', top: 'middle', textStyle: {color: t.muted, fontSize: 14, fontWeight: 'normal'}}};
@@ -64,5 +67,5 @@
             yAxis: [valueAxis(t, {gridIndex: 0}), valueAxis(t, {gridIndex: 1, scale: false, min: 0, splitNumber: 2, name: tr('Quantity'), nameTextStyle: {color: t.muted, align: 'left'}})],
             series};
   }, Math.round(data.height * 1.35));
-  select.addEventListener('change', redraw);
+  if (select) select.addEventListener('change', redraw);
 })();

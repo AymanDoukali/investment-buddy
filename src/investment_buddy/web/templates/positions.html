@@ -55,7 +55,7 @@
         <tbody>
           {% for r in d.rows %}
           <tr>
-            <td class="name">{{ r.name }}</td><td><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
+            <td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
             <td>{{ "%.2f"|format(r.bought) }}</td><td>{{ "%.2f"|format(r.sold) }}</td>
             <td class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
             <td class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>
