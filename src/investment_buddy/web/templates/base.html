@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/static/assets/logo/mark-favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/assets/logo/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="/static/assets/logo/apple-touch-icon.png">
   <title>{% block title %}{% endblock %}Investment Buddy</title>
   {# The theme is set before the first paint, so a dark page never flashes white. #}
   <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
@@ -30,7 +32,8 @@
   {% for name, tabs in sections %}{% for key, label in tabs %}{% if key == page %}{% set here.tabs = tabs %}{% set here.name = name %}{% endif %}{% endfor %}{% endfor %}
   <div class="shell">
     <nav class="side" aria-label="Main">
-      <span class="brand">Investment Buddy</span>
+      {# The sidebar is dark in both themes, so the on-dark lockup fits both. #}
+      <span class="brand"><img src="/static/assets/logo/lockup-on-dark.svg" width="181" height="32" alt="Investment Buddy"></span>
       <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
       {% with jobs = activity_jobs() %}{% include "_activity.html" %}{% endwith %}
       <div id="nav-links" class="nav-links">
