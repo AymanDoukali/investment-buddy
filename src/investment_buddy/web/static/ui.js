@@ -114,6 +114,19 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
+  // A button with data-cols="#table" shows or hides the columns of class col-more of that table; the choice is kept in this browser.
+  const columns = (button, on) => {
+    document.querySelector(button.dataset.cols).classList.toggle('show-all', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.classList.toggle('off', !on);
+    localStorage.setItem('cols' + button.dataset.cols, on ? '1' : '');
+  };
+  document.querySelectorAll('[data-cols]').forEach((b) => columns(b, Boolean(localStorage.getItem('cols' + b.dataset.cols))));
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-cols]');
+    if (button) columns(button, button.getAttribute('aria-pressed') !== 'true');
+  });
+
   document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));
   enhance(document);
 })();

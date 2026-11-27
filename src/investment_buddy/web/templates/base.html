@@ -14,8 +14,10 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  {# Four sections by task; the menu links to the first page of each, the tabs above a page list the others. The key is the `page` of the route. #}
-  {% set sections = [("My portfolio", [("portfolio", "Portfolio"), ("positions", "Gains per stock"), ("history", "History"), ("orders", "Orders"), ("cash_flows", "Cash flows")]),
+  {# Five sections by task; the menu links to the first page of each, the tabs above a page list the others. The key is the `page` of the route. #}
+  {% macro url(key) %}{{ "/" if key == "home" else "/" ~ key.replace("_", "-") }}{% endmacro %}
+  {% set sections = [("Today", [("home", "Today")]),
+                     ("My portfolio", [("portfolio", "Portfolio"), ("positions", "Gains per stock"), ("history", "History"), ("orders", "Orders"), ("cash_flows", "Cash flows")]),
                      ("Find ideas", [("screening", "Screening"), ("etfs", "ETFs"), ("watchlist", "Watchlist")]),
                      ("Analyses", [("research", "LLM analysis"), ("results", "After the results"), ("briefings", "Briefings")]),
                      ("System results", [("performance", "Performance"), ("track_record", "Track record"), ("follow", "Follow-up")])] %}
@@ -27,19 +29,20 @@
       <span class="brand">Investment Buddy</span>
       <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
       <div id="nav-links" class="nav-links">
-        {% for name, tabs in sections %}<a href="/{{ tabs[0][0].replace('_', '-') }}"{% if name == here.name %} aria-current="page"{% endif %}>{{ _(name) }}</a>{% endfor %}
+        {% set n = todo_count() %}
+        {% for name, tabs in sections %}<a href="{{ url(tabs[0][0]) }}"{% if name == here.name %} aria-current="page"{% endif %}>{{ _(name) }}{% if name == "Today" and n %}<span class="badge" aria-label="{{ _('{n} to do', n=n) }}">{{ n }}</span>{% endif %}</a>{% endfor %}
       </div>
       <div class="nav-foot">
-        <div class="nav-tools">{% for key, label in tools %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</div>
+        <div class="nav-tools">{% for key, label in tools %}<a href="{{ url(key) }}"{% if page == key %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</div>
         <button type="button" class="theme-toggle" aria-label="Switch colour theme">Dark mode</button>
         <button type="button" class="lang-toggle" aria-label="Switch language" data-to="{{ 'en' if lang() == 'fr' else 'fr' }}" data-cookie="{{ language_cookie }}" data-days="{{ language_cookie_days }}">{{ 'English' if lang() == 'fr' else 'Français' }}</button>
       </div>
     </nav>
     <div class="content">
-      {% set a = alert() if page != 'sync' %}
+      {% set a = alert() if page not in ('sync', 'home') %}  {# the Today page shows it in its own strip #}
       {% if a %}<p class="alert" role="status"><a href="/sync">{{ a }}</a></p>{% endif %}
       <main id="main">
-        {% if here.tabs %}<nav class="tabs" aria-label="{{ _(here.name) }}">{% for key, label in here.tabs %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</nav>{% endif %}
+        {% if here.tabs and here.tabs|length > 1 %}<nav class="tabs" aria-label="{{ _(here.name) }}">{% for key, label in here.tabs %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</nav>{% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>

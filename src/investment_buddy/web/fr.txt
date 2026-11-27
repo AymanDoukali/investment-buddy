@@ -225,8 +225,6 @@ No snapshot yet.
 	Aucun snapshot pour l'instant.
 , or import the captures from the
 	, ou importez les captures depuis la page
-Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.
-	Snapshot du {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.
 Total value
 	Valeur totale
 Positions value
@@ -251,10 +249,6 @@ Positions
 	Positions
 Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.
 	Trois sources, gardées séparées : la série quotidienne d'IG (value/history, la capture la plus récente l'emporte pour chaque jour), le total de chacun de nos snapshots, et vos versements cumulés tels que vous les avez classés. Une ligne est interrompue quand un jour n'a pas de données ; rien n'est interpolé.
-{{ chart.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
-	{{ chart.total.unclassified_credits }} crédit(s) pas encore classé(s) : la ligne des versements est incomplète.
-Classify them
-	Les classer
 Chart of the total value over time
 	Graphique de la valeur totale dans le temps
 Positions view
@@ -1320,22 +1314,12 @@ The screen as a whole, by model
 	{{ p.as_of_utc[:16].replace("T", " ") }} UTC
 Back to the triage
 	Retour au tri
-Briefing of the day
-	Briefing du jour
-Nothing to report.
-	Rien à signaler.
-A rule is broken
-	Une règle n'est pas respectée
-Back under the price an analysis would pay
-	Repassées sous le prix qu'une analyse acceptait de payer
 An analysis is a point of view of its date: build a new pack before acting on it.
 	Une analyse est un point de vue à sa date : construisez un nouveau dossier avant d'agir.
 Moved
 	Ont bougé
 Results this week
 	Résultats cette semaine
-Waiting for you
-	En attente de vous
 The world
 	Le monde
 All the briefings
@@ -1424,8 +1408,6 @@ Python takes the latest advice on this stock and the data of today, and prepares
 	Python reprend le dernier avis sur cette action et les données du jour, et prépare le prompt qui demande au modèle ce que les résultats ont changé. Tu colles le prompt dans ChatGPT ou Claude toi-même : rien n'est envoyé depuis cette page et rien n'est récupéré chez IG.
 The TradingView capture may not hold the new results yet: capture the stocks again on the Screening page for fresher figures. The model searches the web for the results themselves.
 	La capture TradingView ne contient peut-être pas encore les nouveaux résultats : recapture les actions sur la page Screening pour des chiffres plus frais. Le modèle cherche les résultats eux-mêmes sur le web.
-Results published
-	Résultats publiés
 Update the advice
 	Mettre l'avis à jour
 Update this advice after the results
@@ -1476,8 +1458,34 @@ The change is the action of the advice it replaced, then the action of the new o
 	Le changement va de l'action de l'avis remplacé à l'action du nouveau après les règles de Python. Le détail des résultats, les chiffres face au consensus et les boutons pour répondre sont sur la page de chaque réponse.
 No update yet. When a stock has published, prepare one from the list above.
 	Aucune mise à jour pour l'instant. Quand une action a publié, prépare-en une depuis la liste ci-dessus.
-A condition of an analysis is met
-	Une condition d'une analyse est remplie
+Today ·
+	Aujourd'hui ·
+Today
+	Aujourd'hui
+No snapshot yet: there is nothing to show.
+	Aucun snapshot pour l'instant : il n'y a rien à afficher.
+Open Sync
+	Ouvrir la synchronisation
+The comparison with an ETF needs the history of the account value and your deposits: run a sync.
+	La comparaison avec un ETF a besoin de l'historique de la valeur du compte et de vos versements : lance une synchronisation.
+See the portfolio
+	Voir le portefeuille
+See the performance
+	Voir la performance
+The briefing could not be computed.
+	Le briefing n'a pas pu être calculé.
+Technical details
+	Détails techniques
+Review
+	Revoir
+Classify
+	Classer
+Sort
+	Trier
+Nothing to do today ✓
+	Rien à faire aujourd'hui ✓
+Snapshot of {{ s.captured_at_utc|local }}.
+	Snapshot du {{ s.captured_at_utc|local }}.
 
 [strings]
 Capture the ETFs
@@ -2090,6 +2098,36 @@ the model said
 	{n} mise(s) à jour précédente(s)
 the stock capture of {date} is not sorted yet
 	la capture des actions du {date} n'est pas encore triée
+Data of {date}
+	Données du {date}
+{n} h ago
+	il y a {n} h
+{n} days ago
+	il y a {n} jours
+Account value on {date}
+	Valeur du compte au {date}
+{amount} {currency} put in since {date}
+	{amount} {currency} versés depuis le {date}
+{ratio} % of the money put in
+	{ratio} % de l'argent versé
+Versus {etf}, same deposits
+	Face à {etf}, mêmes versements
+before tax, on {date}
+	avant impôt, au {date}
+Since {date}, your account is {gap} {currency} ahead of the {etf} bought with the same deposits, before tax.
+	Depuis le {date}, votre compte a {gap} {currency} d'avance sur le {etf} acheté avec les mêmes versements, avant impôt.
+Since {date}, your account is {gap} {currency} behind the {etf} bought with the same deposits, before tax.
+	Depuis le {date}, votre compte a {gap} {currency} de retard sur le {etf} acheté avec les mêmes versements, avant impôt.
+Only {days} days of history: too early to conclude.
+	Seulement {days} jours d'historique : trop tôt pour conclure.
+results published on {date}
+	résultats publiés le {date}
+{n} deposit(s) to classify ({total} {currency})
+	{n} versement(s) à classer ({total} {currency})
+{n} event(s)
+	{n} événement(s)
+{n} to do
+	{n} à faire
 
 [js]
 Light mode

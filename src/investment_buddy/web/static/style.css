@@ -48,10 +48,11 @@ nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-directio
 .brand { display: flex; align-items: center; gap: var(--s2); color: #fff; font-weight: 700; font-size: 1.0625rem; padding: 0 var(--s3) var(--s5); }
 .brand::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
 .nav-links { display: flex; flex-direction: column; flex: 1; }
-nav.side a { display: block; color: var(--side-ink); text-decoration: none; padding: 9px var(--s3); border-radius: var(--radius-sm); transition: background var(--t), color var(--t); }
+nav.side a { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--side-ink); text-decoration: none; padding: 9px var(--s3); border-radius: var(--radius-sm); transition: background var(--t), color var(--t); }
 nav.side a:hover { background: var(--side-hover); color: #fff; }
 nav.side a[aria-current] { background: var(--side-hover); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 nav.side :focus-visible { outline-color: #fff; }
+.badge { min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: #0f1b33; font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center; }
 .nav-foot { margin-top: auto; padding-top: var(--s4); }
 .nav-tools { border-top: 1px solid var(--side-line); padding: var(--s3) 0; margin-bottom: var(--s2); } /* the tools (Sync, Raw data) are not a section of the account */
 nav.side .nav-tools a { color: var(--side-dim); font-size: var(--fs-sm); padding: 6px var(--s3); }
@@ -124,6 +125,13 @@ summary:hover { color: var(--ink); }
 .tag.buy { background: var(--buy-bg); color: var(--buy-ink); }
 .tag.sell { background: var(--sell-bg); color: var(--sell-ink); }
 .stat .value .tag { font-size: var(--fs-md); padding: 2px var(--s3); } /* a verdict shown as the figure of a tile */
+/* Today: the freshness strip and the to-do list (a line of text, its action on the right) */
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.strip p { margin: 0; flex: 1 1 280px; }
+.todo { list-style: none; margin: 0; padding: 0; }
+.todo li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.todo li:first-child { border-top: 0; padding-top: 0; }
+.todo li > div { flex: 1 1 320px; min-width: 0; }
 .alert { background: var(--alert-bg); border-bottom: 1px solid var(--alert-line); margin: 0; padding: 10px var(--s6); }
 .alert a { color: var(--neg); text-decoration: none; font-weight: 600; }
 
@@ -173,6 +181,7 @@ td.name { white-space: normal; min-width: 180px; max-width: 320px; }
 thead th { position: sticky; top: 0; z-index: 2; background: var(--head); font-weight: 600; font-size: .8125rem; color: var(--tag-ink); border-bottom: 1px solid var(--line-strong); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr:hover td { background: var(--surface-2); }
+table:not(.show-all) .col-more { display: none; } /* the columns of a table that the "All columns" button (data-cols) shows */
 tfoot td { font-weight: 650; background: var(--head); border-top: 1px solid var(--line-strong); position: sticky; bottom: 0; }
 .sticky-first th:first-child, .sticky-first td:first-child { position: sticky; left: 0; z-index: 1; }
 .sticky-first thead th:first-child { z-index: 3; }

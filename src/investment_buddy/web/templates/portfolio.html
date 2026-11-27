@@ -9,8 +9,7 @@
 <p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures from the <a href="/raw-data">Raw data</a> page.</p>
 {% else %}
 {% set s = data.snapshot %}
-<p class="lead">Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.</p>
-{% include "_briefing.html" %}
+<p class="lead" title="{{ s.captured_at_utc[:19].replace('T', ' ') }} UTC">Snapshot of {{ s.captured_at_utc|local }}.</p>
 <div class="stats">
   <div class="stat">
     <div class="label">{% if s.total_value %}Total value{% else %}Positions value{% endif %}</div>
@@ -46,10 +45,6 @@
   <div id="total-chart" class="chart" role="img" aria-label="Chart of the total value over time"></div>
   <p class="note">Three sources, kept apart: IG's daily series (value/history, the latest capture wins per day), the total at each of our
     snapshots, and your deposits added up as you classified them. A line is broken where a day has no data; nothing is interpolated.</p>
-  {% if chart.total.unclassified_credits %}
-  <p class="error">{{ chart.total.unclassified_credits }} credit(s) not classified yet: the deposits line is incomplete.
-    <a href="/cash-flows">Classify them</a>.</p>
-  {% endif %}
 </div>
 {% endif %}
 
@@ -58,33 +53,34 @@
     <div class="card-head">
       <h2 class="card-title">Positions</h2>
       <div id="view-switch" class="btn-group small" role="group" aria-label="Positions view">
-        <button type="button" data-view="heatmap" aria-pressed="true">Heatmap</button>
-        <button type="button" class="off" data-view="table" aria-pressed="false">Table</button>
+        <button type="button" data-view="table" aria-pressed="true">Table</button>
+        <button type="button" class="off" data-view="heatmap" aria-pressed="false">Heatmap</button>
       </div>
     </div>
-    <div id="view-heatmap">
+    <div id="view-heatmap" hidden>
       <div id="heatmap" class="chart" role="img" aria-label="Heatmap of the positions: tile size is the value, colour is the profit or loss in percent"></div>
       <div class="heat-legend" aria-hidden="true"><span>Loss</span><span id="heat-ramp" class="ramp"></span><span>Gain</span>
         <span class="size">Size = value · colour = P&amp;L % (full at ±{{ "%g"|format(chart.cap) if chart else "" }} %)</span></div>
     </div>
-    <div id="view-table" hidden>
+    <div id="view-table">
       <div class="toolbar">
         <label for="filter">Filter
           <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
         </label>
+        <button type="button" class="off" data-cols="#holdings" aria-pressed="false">All columns</button>
         <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
       </div>
       <div class="table-wrap tall">
         <table id="holdings" class="sortable sticky-first">
-          <thead><tr><th>Ticker</th><th>Name</th><th>ISIN</th><th>Quantity</th><th>Avg price</th><th>Last price</th>
-              <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
+          <thead><tr><th>Name</th><th class="col-more">Ticker</th><th class="col-more">ISIN</th><th>Quantity</th><th class="col-more">Avg price</th><th class="col-more">Last price</th>
+              <th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th class="col-more" title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
           <tbody>
           {% for p in data.positions %}
           <tr>
-            <td>{{ p.ticker_code }}</td><td class="name">{{ p.name }}</td><td class="empty">{% if p.isin %}<a href="/research?{{ {"isin": p.isin}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ p.isin }}</a>{% endif %}</td><td>{{ p.quantity }}</td>
-            <td>{{ p.average_price }}</td><td>{{ p.last_price }}</td><td>{{ p.current_value }}</td>
+            <td class="name">{{ p.name }}</td><td class="col-more">{{ p.ticker_code }}</td><td class="col-more empty">{% if p.isin %}<a href="/research?{{ {"isin": p.isin}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ p.isin }}</a>{% endif %}</td><td>{{ p.quantity }}</td>
+            <td class="col-more">{{ p.average_price }}</td><td class="col-more">{{ p.last_price }}</td><td>{{ p.current_value }}</td>
             <td class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
-            <td>{{ p.position_updated }}</td>
+            <td class="col-more">{{ p.position_updated }}</td>
           </tr>
           {% endfor %}
           </tbody>

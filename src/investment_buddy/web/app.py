@@ -5,7 +5,7 @@ import subprocess
 import sys
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape as html_escape
 from pathlib import Path
@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, results, screener, screening, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, results, screener, screening, todo, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -96,9 +96,88 @@ def _panel(request: Request, note: str | None = None):
     return templates.TemplateResponse(request, "_explore_panel.html", {"s": explore_state(), "note": note})
 
 
+def _local(iso: str) -> str:
+    """A stored UTC time as the wall clock of this machine (the owner's), without seconds."""
+    return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+for _t in templates.by_lang.values():
+    _t.env.filters["local"] = _local
+
+# shortcut: the briefing takes about a third of a second and the menu badge needs it on every page, so it is kept until the database
+# changes or the day ends; something that moves without a write (a config edit) shows at the next change. Upgrade with a TTL if that bites.
+_todo_cache: tuple | None = None
+
+
+def _unclassified(conn: sqlite3.Connection) -> dict | None:
+    ledger = db.ledger_summary(conn)
+    return ledger["credits"]["by_role"]["unclassified"] if ledger else None
+
+
+def _todo_key() -> tuple:
+    return db.DB_PATH.stat().st_mtime_ns, date.today()
+
+
+def _todo(conn: sqlite3.Connection, fresh: bool = False) -> tuple[dict | None, list[dict]]:
+    """(the briefing of the day, the to-do list built from it and the ledger); `fresh` skips the cache and renews it."""
+    global _todo_cache
+    key = _todo_key()
+    if not fresh and _todo_cache and _todo_cache[0] == key:
+        return _todo_cache[1], _todo_cache[2]
+    brief = briefing.today(conn)
+    items = todo.items(brief, _unclassified(conn))
+    _todo_cache = (key, brief, items)
+    return brief, items
+
+
+def todo_count() -> int:
+    """The number on the "Today" entry of the menu: what the Today page lists. 0 when nothing can be read."""
+    if not db.DB_PATH.exists():
+        return 0
+    if _todo_cache and _todo_cache[0] == _todo_key():
+        return len(_todo_cache[2])
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            return len(_todo(conn)[1])
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 (a badge is a help: whatever breaks under it must not take a page down; the Today page reports the problem)
+        return 0
+
+
+templates.set_global("todo_count", todo_count)
+
+
 @app.get("/")
-def index():
-    return RedirectResponse("/portfolio")
+def home(request: Request):
+    data = error = perf = brief = brief_error = None
+    items: list[dict] = []
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                data = db.latest_snapshot(conn)
+                try:
+                    brief, items = _todo(conn, fresh=True)
+                except Exception as e:  # noqa: BLE001 (the briefing is a help: whatever breaks in it must not take the page down)
+                    brief_error = str(e)
+                try:
+                    perf = performance.performance_data(conn)
+                except Exception:  # noqa: BLE001 (same: the figures of the account are still shown from the snapshot)
+                    perf = None
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error) as e:
+            error = str(e)
+    age = None
+    if data:
+        snap = data["snapshot"]
+        snap["pnl_pct"] = _pct(snap["total_pnl_ratio"])
+        hours = (datetime.now(timezone.utc) - datetime.fromisoformat(snap["captured_at_utc"])).total_seconds() / 3600
+        age = tr("{n} h ago", n=round(hours)) if hours < 48 else tr("{n} days ago", n=round(hours / 24))
+    return templates.TemplateResponse(request, "home.html", {"page": "home", "data": data, "error": error, "perf": perf, "age": age,
+                                                              "brief": brief, "brief_error": brief_error, "items": items})
 
 
 def _pct(ratio: str) -> str:
@@ -107,17 +186,13 @@ def _pct(ratio: str) -> str:
 
 @app.get("/portfolio")
 def portfolio(request: Request):
-    data = error = ledger = chart = brief = brief_error = None
+    data = error = ledger = chart = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 data = db.latest_snapshot(conn)
                 ledger = db.ledger_summary(conn)
-                try:
-                    brief = briefing.today(conn)
-                except Exception as e:  # the briefing is a help: whatever breaks in it must not take the page down
-                    brief_error = str(e)
                 if data:
                     cfg = config.get().history
                     chart = {"total": history.total_value_series(conn), "currency": config.get().general.currency,
@@ -138,8 +213,7 @@ def portfolio(request: Request):
             chart["heat"] = [{"ticker": p["ticker_code"], "name": p["name"], "isin": p["isin"], "quantity": str(p["quantity"]),
                               "average_price": str(p["average_price"]), "last_price": str(p["last_price"]), "value": float(p["current_value"]),
                               "value_text": str(p["current_value"]), "pnl": str(p["pnl_amount"]), "pct": float(p["pnl_pct"])} for p in data["positions"]]
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart,
-                                                                    "brief": brief, "brief_error": brief_error})
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart})
 
 
 @app.get("/orders")
