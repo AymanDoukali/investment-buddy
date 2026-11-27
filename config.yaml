@@ -286,6 +286,10 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     window_days: { daily: 3, weekly: 7 } # the news asked for (three days: a week-end is covered)
     max_events: { daily: 5, weekly: 6 } # the events a briefing may hold, the most important for the account first
     calendar_days: 30 # the weekly briefing also lists what is due in this many days from its day
+  after_earnings: # prompt P5: the advice already given on a stock, updated once it has published its results (docs/decisions.md, 2026-11-27)
+    contract: after_earnings/1 # the active version; its text is prompts/after_earnings_1.md
+    model_hint: a reasoning model with web search on
+    published_days: 7 # results published within this many days make the briefing offer an update (the last results date is TradingView's)
   deep_dive: # prompt P2: one stock, one decision
     contract: deep_dive/4 # the active version; its text is prompts/deep_dive_4.md (a change of the text is a new version; the older ones stay for the packs already stored)
     model_hint: a reasoning model with web search on (a deep research mode if the interface has one)

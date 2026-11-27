@@ -1414,6 +1414,34 @@ To do
 	À faire
 Dividends received in the year: they are added to the realized gains and offset by the losses before the tax is computed.
 	Dividendes reçus dans l'année : ils s'ajoutent aux plus-values réalisées et se compensent avec les pertes avant le calcul de l'impôt.
+After the results ·
+	Après les résultats ·
+After the results
+	Après les résultats
+Python takes the latest advice on this stock and the data of today, and prepares the prompt that asks the model what the results changed. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG.
+	Python reprend le dernier avis sur cette action et les données du jour, et prépare le prompt qui demande au modèle ce que les résultats ont changé. Tu colles le prompt dans ChatGPT ou Claude toi-même : rien n'est envoyé depuis cette page et rien n'est récupéré chez IG.
+The TradingView capture may not hold the new results yet: capture the stocks again on the Screening page for fresher figures. The model searches the web for the results themselves.
+	La capture TradingView ne contient peut-être pas encore les nouveaux résultats : recapture les actions sur la page Screening pour des chiffres plus frais. Le modèle cherche les résultats eux-mêmes sur le web.
+Results published
+	Résultats publiés
+Update the advice
+	Mettre l'avis à jour
+Update this advice after the results
+	Mettre cet avis à jour après les résultats
+The results
+	Les résultats
+· guidance
+	· prévisions de la direction
+Figure
+	Chiffre
+Result
+	Résultat
+Expected
+	Attendu
+Sources
+	Sources
+no figure
+	aucun chiffre
 
 [strings]
 Capture the ETFs
@@ -2006,6 +2034,18 @@ transaction tax unknown before a first purchase
 	taxe de transaction inconnue avant un premier achat
 transaction tax about {fee} {currency} ({rate} % seen on {n} purchase(s))
 	taxe de transaction d'environ {fee} {currency} ({rate} % constaté sur {n} achat(s))
+no recent analysis to update
+	pas d'analyse récente à mettre à jour
+the results broke the thesis
+	les résultats ont cassé la thèse
+no analysis of this stock yet: run a deep dive first
+	aucune analyse de cette action pour l'instant : fais d'abord une analyse approfondie
+raised
+	relevées
+kept
+	maintenues
+cut
+	abaissées
 
 [js]
 Light mode

@@ -72,20 +72,26 @@ def stock_cap(rows: list[dict], row: dict) -> float | None:
     return usual if others_above else float(sz.top_stock_weight_pct)
 
 
+def latest_answer(conn: sqlite3.Connection, isin: str) -> sqlite3.Row | None:
+    """The latest valid answer of a stock that holds an advice: a deep dive, or its update after the results."""
+    return conn.execute("SELECT r.answer_id, r.received_at_utc, r.model_label, r.parsed_json, r.pack_id FROM research_response r JOIN research_pack p USING (pack_id) "
+                        "WHERE r.valid = 1 AND p.isin = ? AND (p.contract LIKE 'deep_dive/%' OR p.contract LIKE 'after_earnings/%') "
+                        "ORDER BY r.answer_id DESC LIMIT 1", (isin,)).fetchone()
+
+
 def analyses(conn: sqlite3.Connection, isins: list[str]) -> dict[str, dict]:
-    """The latest valid deep dive of each ISIN: date, model, action after Python's rules, conviction, thesis, whether a kill criterion is met
-    in the latest data, review date. Positions never analysed are absent."""
+    """The latest advice of each ISIN (a deep dive, or its update after the results): date, model, action after Python's rules, conviction, thesis,
+    whether a kill criterion is met in the latest data, review date. Positions never analysed are absent."""
     from investment_buddy import research_answer  # here: research_answer imports this module
     out = {}
     for isin in isins:
-        r = conn.execute("SELECT r.received_at_utc, r.model_label, r.parsed_json, r.pack_id FROM research_response r JOIN research_pack p USING (pack_id) "
-                         "WHERE r.valid = 1 AND p.isin = ? AND p.contract LIKE 'deep_dive/%' ORDER BY r.answer_id DESC LIMIT 1", (isin,)).fetchone()
+        r = latest_answer(conn, isin)
         if r is None:
             continue
         data = json.loads(r["parsed_json"])
         c = research_answer.card(conn, research_answer.pack_row(conn, r["pack_id"]), data)
         out[isin] = {"date": r["received_at_utc"][:10], "model": r["model_label"], "action": c["python_action"], "conviction": c["conviction"],
-                     "thesis": data["result"]["thesis"]["variant_view"], "kill_met": any(t["met"] for t in c["kill"]),
+                     "thesis": data["result"].get("thesis", {}).get("variant_view") or data["result"]["decision"]["why"], "kill_met": any(t["met"] for t in c["kill"]),
                      "review_by": data["result"]["decision"]["review_by"],
                      # what the briefing needs to tell that a stock came back under the price the analysis was willing to pay
                      "said": c["action"], "max_buy_price": c["max_buy_price"], "close": c["close"], "currency": c["currency"], "expected_return": c["expected_return"]}

@@ -85,7 +85,8 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
     ids = [s.id for s in ans.sources]
     if len(set(ids)) != len(ids):
         errors.append("two sources share the same id")
-    cited = {i for claim in r.evidence for i in claim.src} | {i for risk in r.risks for i in risk.src} | {c.src for c in ans.data_conflicts}
+    cited = ({i for claim in getattr(r, "evidence", []) for i in claim.src} | {i for risk in getattr(r, "risks", []) for i in risk.src}
+             | {i for s in getattr(r, "vs_consensus", []) for i in s.src} | {c.src for c in ans.data_conflicts})  # an update after results has no evidence nor risks
     if cited - set(ids):
         errors.append(f"cited source ids missing from `sources`: {', '.join(sorted(cited - set(ids)))}")
     close, from_ig = _pack_close(conn, pack)
@@ -108,11 +109,14 @@ def check(conn: sqlite3.Connection, pack: sqlite3.Row, text: str) -> dict:
 
     out["warnings"] += [f"too long, kept whole: {n}" for n in research_models.length_notes(type(ans), obj)]  # a limit is flagged, never a refusal
     data = ans.model_dump(mode="json")
-    facts = [c for c in data["result"]["evidence"] if c["kind"] == "fact" and not c["src"]]
+    facts = [c for c in data["result"].get("evidence", []) if c["kind"] == "fact" and not c["src"]]
     for c in facts:
         c["kind"] = "hypothesis"
     if facts:
         out["warnings"].append(f"{len(facts)} fact(s) without a source were turned into hypotheses")
+    bare = [s for s in getattr(r, "vs_consensus", []) if not s.src]
+    if bare:
+        out["warnings"].append(f"{len(bare)} figure(s) of the results without a source")
     vocabulary = {*indicators.names(), *(f for fields in cfg.deep_dive.sections.values() for f in fields)}
     for key in ("entry_conditions", "kill_criteria"):
         for i, t in enumerate(data["result"]["decision"][key]):
@@ -311,7 +315,7 @@ def packs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     return [dict(r) for r in conn.execute(
         "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "
         "(SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id AND r.valid = 1) AS valid FROM research_pack p "
-        "ORDER BY p.stored_at_utc DESC LIMIT ?", (limit,))]
+        "WHERE p.contract NOT LIKE 'market_brief/%' ORDER BY p.stored_at_utc DESC LIMIT ?", (limit,))]
 
 
 def _met(trigger: dict, row: dict | None) -> bool | None:
@@ -371,8 +375,10 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
     entry = [{**t, "met": _met(t, row)} for t in d["entry_conditions"]]
     age = (now - datetime.fromisoformat(pack["as_of_utc"])).days
     flags = []
-    if any(t["met"] for t in kill):
+    if any(t["met"] for t in kill) or res.get("kill_criteria_hit"):
         flags.append("a kill criterion is met: review the thesis")
+    if res.get("thesis_status") == "broken":
+        flags.append("the results broke the thesis")
     if any(t["met"] for t in entry):
         flags.append("an entry condition is met")
     if age > g.max_pack_age_days:
@@ -384,8 +390,10 @@ def card(conn: sqlite3.Connection, pack: sqlite3.Row, data: dict, now: datetime 
         "flags": flags, "order": order, "age_days": age, "currency": f["currency"], "close": close, "close_pack": close_pack, "max_buy_price": d["max_buy_price"],
         "expected_price": expected, "expected_return": (expected / close - 1) * 100, "reward_risk": reward_risk, "scenarios": scenarios,
         "p_beat": f["p_beat_benchmark"], "fair_value": f["fair_value"], "base_rate": f["base_rate"], "horizon": f["horizon_months"],
-        "why": d["why"], "review_by": d["review_by"], "kill": kill, "entry": entry, "thesis": res["thesis"], "evidence": res["evidence"],
-        "risks": res["risks"], "pre_mortem": res["pre_mortem"], "kpis": res["kpis_to_watch"], "sources": data["sources"],
+        "why": d["why"], "review_by": d["review_by"], "kill": kill, "entry": entry, "thesis": res.get("thesis"), "evidence": res.get("evidence", []),
+        "risks": res.get("risks", []), "pre_mortem": res.get("pre_mortem"), "kpis": res.get("kpis_to_watch", []),
+        "earnings": {k: res[k] for k in ("vs_consensus", "guidance", "management_tone", "thesis_status", "kill_criteria_hit")} if "vs_consensus" in res else None,
+        "sources": data["sources"],
         "conflicts": data["data_conflicts"], "missing": data["missing"], "web_search_used": data["web_search_used"],
     }
 

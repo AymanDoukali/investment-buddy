@@ -2,13 +2,13 @@
 have to act on. Nothing is fetched, nothing is written and no LLM is asked. A section with nothing in it is empty; all empty means `calm`.
 
 The owner's questions, in this order: is the data fresh, is a rule of mine broken, did a stock I follow come back under the price an analysis
-was willing to pay, what moved, which results are due this week, what waits for my answer."""
+was willing to pay, what moved, which results are due this week, which stock published results since my last advice on it, what waits for my answer."""
 
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from investment_buddy import config, market_brief, order_links, portfolio, research_answer, screener, watchlist
+from investment_buddy import after_earnings, config, market_brief, order_links, portfolio, research_answer, screener, watchlist
 
 RULES = ("over_stock_cap", "over_sector_cap", "kill_met", "review_overdue")  # the flags of portfolio.attention that break a rule of the owner
 BUYS = ("BUY", "WATCH")  # what an analysis said when it gave a price to buy at (max_buy_price is for BUY, ADD and WATCH only; ADD is a held stock)
@@ -85,6 +85,6 @@ def today(conn: sqlite3.Connection, as_of: date | None = None) -> dict | None:
                for w in followed if (a := known.get(w["isin"])) and a["said"] in BUYS and a["max_buy_price"] is not None and a["close"] <= a["max_buy_price"]
                and a["expected_return"] > 0 and (as_of - date.fromisoformat(a["date"])).days <= rc.stale_analysis_days]
     out = {"data": [{"days": age}] if age > rc.max_snapshot_age_days else [], "rules": rules, "chances": chances, "moves": _moves(conn, h),
-           "week": _week(conn, h, followed, as_of), "world": _world(conn, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn)}}
-    out["calm"] = not (out["data"] or rules or chances or out["moves"]["rows"] or out["week"]["rows"] or out["todo"]["orders"] or out["todo"]["stale"])
+           "week": _week(conn, h, followed, as_of), "published": after_earnings.published(conn, h, followed, as_of, known), "world": _world(conn, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn)}}
+    out["calm"] = not (out["data"] or rules or chances or out["moves"]["rows"] or out["week"]["rows"] or out["published"] or out["todo"]["orders"] or out["todo"]["stale"])
     return out

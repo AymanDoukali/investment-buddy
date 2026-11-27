@@ -250,8 +250,9 @@ def _benchmark(conn: sqlite3.Connection) -> str:
 
 
 def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | None = None,
-               profile: str | None = None, contract: str | None = None) -> dict:
-    """The pack and the prompt of one stock of the latest stock capture. `profile` (a screen) is optional.
+               profile: str | None = None, contract: str | None = None, previous: str | None = None) -> dict:
+    """The pack and the prompt of one stock of the latest stock capture. `profile` (a screen) is optional. `previous` (the text of the advice
+    already given, see after_earnings.py) makes it the pack of an update after the results: that block comes first, the screen and the peers are left out.
     Raises ValueError if the stock is not in the capture, NoIgPrices if IG has no price history of it."""
     cfg = config.get().research
     contract = contract or cfg.deep_dive.contract
@@ -265,16 +266,17 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
     if profile:
         p = screening.load_profile(conn, profile)
         res = screener.evaluated(conn, run["run_id"], p).set_index("ticker")
-    missing, parts = [k for k, v in fig.items() if v is None], [_price_block(item, bars, fig, date.fromisoformat(as_of[:10]))]
+    missing, parts = [k for k, v in fig.items() if v is None], [*([previous] if previous else []), _price_block(item, bars, fig, date.fromisoformat(as_of[:10]))]
     for title, fields in cfg.deep_dive.sections.items():
         values = [(f, _fmt(f, row.get(f))) for f in fields]
         missing += [f for f, v in values if v is None]
         parts.append(f"## {title}\n" + _table(("field", "value"), [(f, v or "n/a") for f, v in values]))
     position, held = _position_block(conn, row.get("isin"))
     bench = _benchmark(conn)  # part of the hashed body: the prompt quotes it, so the same pack_id always means the same prompt
-    parts += [f"## Screen\n{_screen_block(res, row['ticker'], profile, p)}",
-              f"## Peers (same sector and country, closest market cap)\n{_peers(df, res, row, cfg.peers, cfg.deep_dive.peer_fields)}",
-              f"## Position in the investor's account\n{position}",
+    if not previous:
+        parts += [f"## Screen\n{_screen_block(res, row['ticker'], profile, p)}",
+                  f"## Peers (same sector and country, closest market cap)\n{_peers(df, res, row, cfg.peers, cfg.deep_dive.peer_fields)}"]
+    parts += [f"## Position in the investor's account\n{position}",
               f"## Benchmark\n{bench}",
               f"## Missing values\n{', '.join(missing) if missing else 'none'}"]
     name = _name(row)
@@ -287,7 +289,7 @@ def build_pack(conn: sqlite3.Connection, ticker: str | None = None, isin: str | 
             f"- price: close {bars[-1]['close_text']} {cur} on {bars[-1]['day'].isoformat()} (IG, {item['ig_chart_symbol']})\n\n{body}")
     pack = {"pack_id": pack_id, "contract": contract, "run_id": run["run_id"], "ticker": row["ticker"], "isin": row.get("isin"),
             "name": name, "as_of": as_of, "held": held, "profile": profile or None, "missing": missing, "text": text,
-            "model_hint": cfg.deep_dive.model_hint, "close": bars[-1]["close"], "price_day": bars[-1]["day"].isoformat()}
+            "model_hint": (cfg.after_earnings if previous else cfg.deep_dive).model_hint, "close": bars[-1]["close"], "price_day": bars[-1]["day"].isoformat()}
     pack["prompt"] = build_prompt(pack, cur, bench)
     pack["tokens"] = len(pack["prompt"]) // 4  # rough estimate: about 4 characters per token in English
     return pack

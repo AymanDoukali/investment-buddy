@@ -1,4 +1,4 @@
-"""What each advice was worth since its date (phase 3, docs/decisions.md 2026-11-27): one line per deep dive, the stock against the world ETF.
+"""What each advice was worth since its date (phase 3, docs/decisions.md 2026-11-27): one line per deep dive (or update after the results), the stock against the world ETF.
 
 The owner ticks the packs to evaluate (`evaluate`); the page first refreshes the IG prices of those stocks (`refresh_plan`, a short run per stock
 that is not fresh), then reads what is stored. Nothing is stored by the evaluation itself. The price at the advice is the IG close written in the
@@ -35,7 +35,7 @@ def packs(conn: sqlite3.Connection) -> list[dict]:
     IG bar of the stock, None if there is none). Light: no card is built."""
     out = []
     for p in research_answer.packs(conn, 10_000):
-        if p["valid"] and p["contract"].startswith("deep_dive/"):
+        if p["valid"] and p["contract"].startswith(("deep_dive/", "after_earnings/")):
             bar = conn.execute("SELECT MAX(b.bar_date) FROM price_bar b JOIN watchlist_item w ON w.ig_instrument_id = b.instrument_id "
                                "JOIN research_pack r ON r.isin = w.isin WHERE r.pack_id = ?", (p["pack_id"],)).fetchone()[0]
             out.append({"pack_id": p["pack_id"], "ticker": p["ticker"], "date": p["as_of_utc"][:10], "answers": p["valid"], "last_bar": bar})

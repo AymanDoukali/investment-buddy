@@ -49,6 +49,7 @@
       <button name="choice" value="not_done" class="secondary">Not done</button>
       <button name="choice" value="disagree" class="secondary">I disagree</button>
     </form>{% endif %}
+    {% if data.pack.isin and not c.earnings %}<p class="note"><a href="/research/earnings?isin={{ data.pack.isin }}">Update this advice after the results</a></p>{% endif %}
     {% if a.decisions %}<ul>{% for d in a.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#answer-" ~ a.answer_id) }}</li>{% endfor %}</ul>{% endif %}
 
     <details><summary>Conditions that change the decision</summary>
@@ -57,7 +58,15 @@
       <h3>To buy it, wait for</h3>
       <ul>{% for t in c.entry %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
     </details>
-    <details><summary>Thesis, evidence and risks</summary>
+    {% if c.earnings %}{% set e = c.earnings %}<details open><summary>The results</summary>
+      <p>Thesis <strong>{{ _(e.thesis_status) }}</strong> · guidance <strong>{{ _(e.guidance) }}</strong> · {{ e.management_tone }}</p>
+      {% if e.kill_criteria_hit %}<p class="error" role="status">{{ e.kill_criteria_hit|join("; ") }}</p>{% endif %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Figure</th><th>Result</th><th>Expected</th><th>Sources</th></tr></thead>
+        <tbody>{% for s in e.vs_consensus %}<tr><td class="name">{{ s.metric }}</td><td>{{ s.actual }}</td><td>{{ s.consensus }}</td><td>{% for i in s.src %}<small>[{{ i }}]</small> {% endfor %}</td></tr>{% else %}<tr><td colspan="4" class="empty">no figure</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>{% endif %}
+    {% if c.thesis %}<details><summary>Thesis, evidence and risks</summary>
       <p><strong>What the market misses:</strong> {{ c.thesis.variant_view }}</p>
       <p><strong>Why now:</strong> {{ c.thesis.why_now }}</p>
       <p><strong>What the price already assumes:</strong> {{ c.thesis.priced_in }}</p>
@@ -67,7 +76,7 @@
       <ul>{% for r in c.risks %}<li>{{ r.text }} <small>{{ _("probability") }} {{ _(r.p) }}, {{ _("impact") }} {{ _(r.impact) }}</small></li>{% endfor %}</ul>
       <p><strong>Pre-mortem:</strong> {{ c.pre_mortem }}</p>
       {% if c.kpis %}<p><strong>To watch:</strong> {{ c.kpis|join(", ") }}</p>{% endif %}
-    </details>
+    </details>{% endif %}
     <details><summary>Sources and what is missing</summary>
       <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published or "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
       {% if not c.web_search_used %}<p class="error">The model says it did not search the web.</p>{% endif %}

@@ -130,6 +130,23 @@ class DeepDive(_Strict):
     kpis_to_watch: list[_text(100)] = _up_to(4)
 
 
+class Surprise(_Strict):  # one figure of the results against what the market expected
+    metric: _text(60)
+    actual: _text(60)
+    consensus: _text(60)
+    src: list[str]
+
+
+class AfterEarnings(_Strict):  # the advice on a stock, updated after its results: no new thesis, the decision and the forecast are redone
+    vs_consensus: list[Surprise] = _up_to(5)
+    guidance: Literal["raised", "kept", "cut", "none"]
+    management_tone: _text(200)
+    thesis_status: Literal["intact", "weakened", "broken"]
+    kill_criteria_hit: list[_text(200)] = _up_to(3)  # the earlier kill criteria these results met, in words
+    forecast: Forecast
+    decision: Decision
+
+
 class Conflict(_Strict):
     field: _text(60)
     pack_value: _text(200)  # the figure of the pack and the one found, each with a few words of context
@@ -150,6 +167,10 @@ class _Envelope(_Strict):
 
 class DeepDiveAnswer(_Envelope):
     result: DeepDive
+
+
+class AfterEarningsAnswer(_Envelope):
+    result: AfterEarnings
 
 
 class Reviewed(_Strict):  # a position the investor's software picked for a full judgment
@@ -269,7 +290,7 @@ class MarketBriefAnswer(_Envelope):
 
 
 CONTRACTS = {"deep_dive": DeepDiveAnswer, "portfolio_review": PortfolioReviewAnswer, "triage": TriageAnswer,
-             "market_brief": MarketBriefAnswer}  # the contract name (before the version) -> the model of its answer
+             "market_brief": MarketBriefAnswer, "after_earnings": AfterEarningsAnswer}  # the contract name (before the version) -> the model of its answer
 
 
 def length_notes(model: type[BaseModel], obj: dict) -> list[str]:

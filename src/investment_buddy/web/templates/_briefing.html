@@ -18,6 +18,9 @@
   {% if brief.week.rows %}<h3>Results this week</h3>
   <ul>{% for i in brief.week.rows %}<li>{{ i.date }} <a href="/research?{{ {'isin': i.isin}|urlencode }}">{{ i.name }}</a>{% if i.held %} <span class="tag">{{ _("held") }}</span>{% endif %}</li>{% endfor %}</ul>
   <p class="note">{{ _("Dates of the TradingView capture of {date}: a company may have moved its date.", date=brief.week.capture) }}</p>{% endif %}
+  {% if brief.published %}<h3>Results published</h3>
+  <ul>{% for p in brief.published %}<li>{{ p.date }} {{ p.name }}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
+    {% if p.refresh %}<a href="/research/earnings?{{ {'isin': p.isin}|urlencode }}">Update the advice</a>{% else %}<a href="/research?{{ {'isin': p.isin}|urlencode }}">Deep dive</a> <small>{{ _("no recent analysis to update") }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if brief.todo.orders or brief.todo.stale %}<h3>Waiting for you</h3>
   <ul>{% if brief.todo.orders %}<li><a href="/orders/link">{{ _("{n} order(s) to link", n=brief.todo.orders) }}</a></li>{% endif %}
     {% for s in brief.todo.stale %}<li>{% if s.pack_id %}<a href="/research/pack/{{ s.pack_id }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}

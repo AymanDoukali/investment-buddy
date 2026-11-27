@@ -402,6 +402,12 @@ class MarketBrief(BaseModel):
     calendar_days: int = Field(ge=1)  # the weekly briefing also lists what is due in this many days from its day
 
 
+class AfterEarnings(BaseModel):
+    contract: str = Field(pattern=r"^[a-z_]+/\d+$")
+    model_hint: str
+    published_days: int = Field(ge=1)  # results published within this many days make the briefing offer an update of the advice
+
+
 class Guardrails(BaseModel):
     min_p_beat_benchmark: float = Field(ge=0, le=1)
     max_pack_age_days: int = Field(ge=1)
@@ -439,6 +445,7 @@ class Research(BaseModel):
     portfolio_review: PortfolioReview
     triage: Triage
     market_brief: MarketBrief
+    after_earnings: AfterEarnings
 
 
 class Config(BaseModel):

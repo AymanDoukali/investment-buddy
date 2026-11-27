@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -873,6 +873,43 @@ async def research_review_store(request: Request):
         conn = db.connect(migrate=False)
         try:
             pack = review.build_review_pack(conn)
+            if pack["pack_id"] != form.get("pack_id"):
+                raise ValueError(tr("The data changed since the page was opened: reload it and copy again."))
+            research.store(conn, pack)
+        finally:
+            conn.close()
+    except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+        return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
+    return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
+                        f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+
+
+@app.get("/research/earnings")
+def research_earnings_page(request: Request, isin: str = ""):
+    """The pack that updates the latest advice on a stock after its results, built on read from what is already stored (it contacts no one)."""
+    ctx = {"page": "research", "pack": None, "error": None, "isin": isin}
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                ctx["pack"] = after_earnings.build_pack(conn, isin)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            ctx["error"] = str(e)
+    else:
+        ctx["error"] = tr("no analysis of this stock yet: run a deep dive first")
+    return templates.TemplateResponse(request, "research_earnings.html", ctx)
+
+
+@app.post("/research/earnings/pack")
+async def research_earnings_store(request: Request):
+    """The Copy button of the update (htmx): stores the pack it copied, if the data did not change since the page was built."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            pack = after_earnings.build_pack(conn, form.get("isin", ""))
             if pack["pack_id"] != form.get("pack_id"):
                 raise ValueError(tr("The data changed since the page was opened: reload it and copy again."))
             research.store(conn, pack)
