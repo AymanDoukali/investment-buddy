@@ -1442,6 +1442,36 @@ Sources
 	Sources
 no figure
 	aucun chiffre
+Results ·
+	Résultats ·
+Results
+	Résultats
+The advice on each stock, updated after its results: what the results said, what became of the thesis and what Python makes of the new decision. Nothing is sent from this page and nothing is fetched.
+	L'avis sur chaque action, mis à jour après ses résultats : ce que les résultats ont dit, ce que devient la thèse et ce que Python tire de la nouvelle décision. Rien n'est envoyé depuis cette page et rien n'est récupéré.
+Waiting for an update
+	En attente de mise à jour
+Results published in the last days, from the date of the latest TradingView capture, with no advice given since.
+	Résultats publiés ces derniers jours, d'après la date de la dernière capture TradingView, sans avis donné depuis.
+No stock waits for an update.
+	Aucune action n'attend de mise à jour.
+Results analysed
+	Résultats analysés
+Thesis intact
+	Thèse intacte
+Thesis weakened
+	Thèse affaiblie
+Thesis broken
+	Thèse cassée
+Guidance
+	Prévisions de la direction
+Before
+	Avant
+Beats the benchmark %
+	Bat la référence %
+The change is the action of the advice it replaced, then the action of the new one after the rules of Python. The detail of the results, the figures against the consensus and the buttons to answer are on the page of each answer.
+	Le changement va de l'action de l'avis remplacé à l'action du nouveau après les règles de Python. Le détail des résultats, les chiffres face au consensus et les boutons pour répondre sont sur la page de chaque réponse.
+No update yet. When a stock has published, prepare one from the list above.
+	Aucune mise à jour pour l'instant. Quand une action a publié, prépare-en une depuis la liste ci-dessus.
 
 [strings]
 Capture the ETFs
@@ -2046,6 +2076,12 @@ kept
 	maintenues
 cut
 	abaissées
+Results
+	Résultats
+the model said
+	le modèle disait
+{n} earlier update(s)
+	{n} mise(s) à jour précédente(s)
 
 [js]
 Light mode

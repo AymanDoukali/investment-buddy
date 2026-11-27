@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, results, screener, screening, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -956,6 +956,22 @@ async def research_triage_store(request: Request):
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
     return HTMLResponse(f'<span class="tag ok">{tr("copied")}</span> {tr("pack {id} stored", id=pack["pack_id"])} · '
                         f'<a href="/research/pack/{pack["pack_id"]}">{tr("Paste the answer")}</a>')
+
+
+@app.get("/results")
+def results_page(request: Request):
+    """The updates of the advice after the results, one line per stock, and the stocks that wait for one (derived on read, nothing is contacted)."""
+    ctx = {"page": "results", "data": None, "error": None}
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                ctx["data"] = results.listing(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
+            ctx["error"] = str(e)
+    return templates.TemplateResponse(request, "results.html", ctx)
 
 
 @app.get("/briefings")
