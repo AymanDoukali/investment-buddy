@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num, execution, order_costs %}
+{% from "_macros.html" import sign, num, execution, order_costs, verdict %}
 {% set j = data.consensus %}
 <div class="card" id="consensus">
   <h2 class="card-title">Joint opinion of the models</h2>
@@ -7,7 +7,7 @@
   {% else %}
     {% if j.n == 1 %}<p class="note">Only one answer counts: it is not cross-checked.</p>{% endif %}
     <div class="stats">
-      <div class="stat"><div class="label">Decision of the models</div><div class="value">{{ j.action }}</div><div class="sub">Conviction: <strong>{{ _(j.conviction) }}</strong> (the lowest of the models)</div></div>
+      <div class="stat"><div class="label">Decision of the models</div><div class="value">{{ verdict(j.action) }}</div><div class="sub">Conviction: <strong>{{ _(j.conviction) }}</strong> (the lowest of the models)</div></div>
       <div class="stat"><div class="label">After the rules of Python</div><div class="value">{{ j.python_action }}</div>
         <div class="sub">{% if j.reasons %}{% for r in j.reasons %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}No rule lowers the action.{% endif %}</div></div>
       <div class="stat"><div class="label">Expected return</div><div class="value {{ sign(j.expected_return.median) }}">{{ num(j.expected_return.median, "%+.1f") }} %</div>
@@ -24,7 +24,7 @@
     <p class="note">Agreement between models is not proof: they share much of what they know, and they read the same pack. It never raises the conviction or the amount.</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Model</th><th>Decision of the model</th><th>After the rules of Python</th><th>Conviction</th><th>Expected return %</th><th>Probability of beating the benchmark %</th><th>Maximum buy price</th></tr></thead>
-      <tbody>{% for v in j.voters %}<tr><td class="name"><a href="#answer-{{ v.answer_id }}">{{ v.model }}</a></td><td>{{ v.action }}</td><td>{{ v.python_action }}</td><td>{{ _(v.conviction) }}</td>
+      <tbody>{% for v in j.voters %}<tr><td class="name"><a href="#answer-{{ v.answer_id }}">{{ v.model }}</a></td><td>{{ verdict(v.action) }}</td><td>{{ verdict(v.python_action) }}</td><td>{{ _(v.conviction) }}</td>
         <td class="{{ sign(v.expected_return) }}">{{ num(v.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(v.p_beat * 100) }}</td><td>{{ num(v.max_buy_price, "%.2f") }}</td></tr>{% endfor %}</tbody>
     </table></div>
     <details><summary>Conditions that change the decision</summary>

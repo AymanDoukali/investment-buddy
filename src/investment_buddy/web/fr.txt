@@ -2140,3 +2140,11 @@ Avg price
 	Prix moyen
 Last price
 	Dernier prix
+of
+	sur
+rows
+	lignes
+Copied ✓
+	Copié ✓
+Copy failed: select the text yourself
+	Copie impossible : sélectionnez le texte vous-même

@@ -104,8 +104,8 @@ history: # the charts (Portfolio, History, Performance)
     shadow_2: "#6250d6" # the second one
     buy: "#1baf7a" # upward triangle
     sell: "#e34948" # downward triangle
-    gain: "#12805c" # heatmap: the colour of a gain, a loss, and the neutral tile at 0 %
-    loss: "#c4302b"
+    gain: "#0f7b4f" # heatmap: the colour of a gain, a loss, and the neutral tile at 0 % (gain and loss are the --pos and --neg of style.css)
+    loss: "#c0261b"
     neutral: "#e3e8ef"
   colors_dark: # the same roles for the dark theme (own steps, validated against the dark surface)
     ig_daily: "#3987e5"

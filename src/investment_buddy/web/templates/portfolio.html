@@ -103,7 +103,7 @@
       <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ ledger.dividends.total }} {{ currency }}</dd>
     </dl>
     {% if c.unclassified.count %}
-    <p class="error" style="margin-top: var(--s3)">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
+    <p class="error gap-top">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
        incomplete: <a href="/cash-flows">classify them</a>.</p>
     {% endif %}
     <details>

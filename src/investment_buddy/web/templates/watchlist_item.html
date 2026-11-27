@@ -13,7 +13,7 @@
   <p class="lead">{{ item.isin }}{% if item.ig_chart_symbol %} · chart {{ item.ig_chart_symbol }}{% endif %}{% if item.ig_type %} · {{ item.ig_type }}{% endif %} · added {{ item.added_at_utc[:10] }} ({{ item.source }})</p>
   <div class="stats">
     <div class="stat"><div class="label">On IG</div>
-      <div class="value" style="font-size:1.2rem">{{ _({"found": "found", "not_found": "not found", "ambiguous": "ambiguous", "to_find": "not searched yet"}[item.ig_status]) }}</div>
+      <div class="value sm">{{ _({"found": "found", "not_found": "not found", "ambiguous": "ambiguous", "to_find": "not searched yet"}[item.ig_status]) }}</div>
       <div class="sub">{% if item.ig_checked_at_utc %}searched {{ item.ig_checked_at_utc[:10] }}{% else %}the next sync searches it by ISIN{% endif %}</div></div>
     <div class="stat"><div class="label">Last close (IG, {{ currency }})</div>
       <div class="value">{{ num(item.ig.close if item.ig else none, "%.2f") }} <small>{{ currency }}</small></div>

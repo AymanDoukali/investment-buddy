@@ -92,7 +92,7 @@
     let shown = 0;
     rows.forEach((r) => { r.hidden = Boolean(q) && !r.textContent.toLowerCase().includes(q); if (!r.hidden) shown++; });
     const count = document.querySelector(field.dataset.count);
-    if (count) count.textContent = q ? shown + ' of ' + rows.length : rows.length + ' rows';
+    if (count) count.textContent = q ? shown + ' ' + tr('of') + ' ' + rows.length : rows.length + ' ' + tr('rows');
   });
 
   // A form with data-confirm="text" asks for confirmation before it is sent (the delete buttons).
@@ -101,10 +101,17 @@
     if (message && !window.confirm(message)) e.preventDefault();
   });
 
-  // A button with data-copy="#id" puts the text of that element in the clipboard (the click itself is the user gesture it needs).
-  document.addEventListener('click', (e) => {
+  // A button with data-copy="#id" puts the text of that element in the clipboard (the click itself is the user gesture it needs)
+  // and says so on itself for two seconds, or says it could not.
+  document.addEventListener('click', async (e) => {
     const button = e.target.closest('[data-copy]');
-    if (button) navigator.clipboard.writeText(document.querySelector(button.dataset.copy).textContent);
+    if (!button) return;
+    if (!button.dataset.label) { button.dataset.label = button.textContent; button.style.minWidth = button.offsetWidth + 'px'; }
+    let copied = true;
+    try { await navigator.clipboard.writeText(document.querySelector(button.dataset.copy).textContent); } catch { copied = false; }
+    button.textContent = tr(copied ? 'Copied ✓' : 'Copy failed: select the text yourself');
+    clearTimeout(button.copyTimer);
+    button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
   document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));

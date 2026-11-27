@@ -7,8 +7,8 @@
 
 <div class="card">
   <h2 class="card-title">Database</h2>
-  <p class="note" style="margin-top: 0">Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.</p>
-  <p style="margin-top: var(--s3)"><button hx-post="/raw-data/import" hx-target="#import-result">Import captures into the database</button></p>
+  <p class="note flush">Parses the portfolio captures below into snapshots. Writes to data/investment.db, never contacts IG.</p>
+  <p class="gap-top"><button hx-post="/raw-data/import" hx-target="#import-result">Import captures into the database</button></p>
   <div id="import-result" aria-live="polite"></div>
 </div>
 

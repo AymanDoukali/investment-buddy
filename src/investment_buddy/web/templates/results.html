@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sign, num %}
+{% from "_macros.html" import sign, num, verdict %}
 {% block title %}Results · {% endblock %}
 {% block content %}
 <h1>Results</h1>
@@ -27,7 +27,7 @@
     <thead><tr><th>Stock</th><th>Date</th><th>Thesis</th><th>Guidance</th><th>Before</th><th>Now</th><th>Expected return %</th><th>Beats the benchmark %</th><th>Model</th><th></th></tr></thead>
     <tbody>{% for r in data.rows %}<tr><td class="name">{{ r.name }} <small>{{ r.ticker }}</small>{% if r.hit %}<br><small class="error">{{ r.hit|join("; ") }}</small>{% endif %}</td><td>{{ r.date }}</td>
       <td><span class="tag {{ 'ok' if r.thesis == 'intact' else 'bad' if r.thesis == 'broken' else '' }}">{{ _(r.thesis) }}</span></td><td>{{ _(r.guidance) }}</td>
-      <td>{{ r.before or "n/a" }}</td><td><strong>{{ r.action }}</strong> <small>{{ _(r.conviction) }}</small>{% if r.said != r.action %}<br><small>{{ _("the model said") }} {{ r.said }}</small>{% endif %}</td>
+      <td>{{ r.before or "n/a" }}</td><td>{{ verdict(r.action) }} <small>{{ _(r.conviction) }}</small>{% if r.said != r.action %}<br><small>{{ _("the model said") }} {{ r.said }}</small>{% endif %}</td>
       <td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td><td>{{ r.model }}</td>
       <td><a href="/research/pack/{{ r.pack_id }}">Open</a></td></tr>
       {% if r.earlier %}<tr><td colspan="10"><details><summary>{{ _("{n} earlier update(s)", n=r.earlier|length) }}</summary>

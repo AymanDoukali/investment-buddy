@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num, execution, order_costs %}
+{% from "_macros.html" import sign, num, execution, order_costs, verdict %}
 <div class="card" id="answer-{{ a.answer_id }}">
   <div class="card-head">
     <h2 class="card-title">Answer <span>{{ a.answer_id }}</span> <small>{{ a.model_label }} · {{ a.received_at_utc[:16].replace("T", " ") }} UTC</small>{% if a.vote %} <span class="tag {{ 'ok' if a.vote == 'counted' else '' }}">{{ _(a.vote) }}</span>{% endif %}</h2>
@@ -20,7 +20,7 @@
   {% else %}
     {% set c = a.card %}
     <div class="stats">
-      <div class="stat"><div class="label">Decision of the model</div><div class="value">{{ c.action }}</div><div class="sub">Conviction: <strong>{{ _(c.conviction) }}</strong></div></div>
+      <div class="stat"><div class="label">Decision of the model</div><div class="value">{{ verdict(c.action) }}</div><div class="sub">Conviction: <strong>{{ _(c.conviction) }}</strong></div></div>
       <div class="stat"><div class="label">After the rules of Python</div><div class="value">{{ c.python_action }}</div>
         <div class="sub">{% if c.reasons %}{% for r in c.reasons %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}No rule lowers the action.{% endif %}</div></div>
       <div class="stat"><div class="label">Expected return</div><div class="value {{ sign(c.expected_return) }}">{{ num(c.expected_return, "%+.1f") }} %</div>

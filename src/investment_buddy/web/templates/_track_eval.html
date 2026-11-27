@@ -1,4 +1,4 @@
-{% from "_macros.html" import sign, num %}
+{% from "_macros.html" import sign, num, verdict %}
 <div id="track-eval"{% if b and not b.done %} hx-get="/track-record/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %} role="status">
 {% if b %}
   {% if not b.done %}
@@ -16,7 +16,7 @@
         <th>{{ _("Stock %") }}</th><th>{{ _("World ETF %") }}</th><th>{{ _("Gap (points)") }}</th><th>{{ _("Verdict") }}</th></tr></thead>
       <tbody>{% for r in rows %}<tr>
         <td>{{ r.date }}</td><td class="name"><a href="/research/pack/{{ r.pack_id }}">{{ r.ticker }}</a>{% if r.done %} <span class="tag ok">{{ _("Done") }}</span>{% endif %}</td>
-        <td>{{ r.action }}</td><td>{{ _(r.conviction) }}</td>
+        <td>{{ verdict(r.action) }}</td><td>{{ _(r.conviction) }}</td>
         <td>{{ num(r.then, "%.2f") }}</td><td>{{ num(r.now, "%.2f") }}{% if r.now_day %} <small>{{ r.now_day }}</small>{% endif %}</td>
         <td class="{{ sign(r.stock) }}">{{ num(r.stock, "%+.1f") }}</td><td class="{{ sign(r.world) }}">{{ num(r.world, "%+.1f") }}</td><td class="{{ sign(r.gap) }}">{{ num(r.gap, "%+.1f") }}</td>
         <td><span class="tag {{ 'ok' if r.verdict == 'right' else ('bad' if r.verdict == 'wrong' else '') }}">{{ _(r.verdict) }}</span></td>

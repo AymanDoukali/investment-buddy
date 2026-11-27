@@ -1,11 +1,11 @@
-{% from "_macros.html" import sign, num, order_cell, execution %}
+{% from "_macros.html" import sign, num, order_cell, execution, verdict %}
 {% set c = a.card %}
 {% for f in c.flags %}<p class="error" role="status">{{ _(f) }}</p>{% endfor %}
 <h3>Priorities</h3>
 {% if c.priorities %}
 <div class="table-wrap"><table>
   <thead><tr><th>Position</th><th>Action</th><th>Why</th><th>Suggested order</th><th>Your decision</th></tr></thead>
-  <tbody>{% for p in c.priorities %}<tr><td class="name">{{ p.name }}</td><td>{{ p.action }}</td><td class="name">{{ p.why }}</td><td>{{ order_cell(p.order, c.currency) }}</td>
+  <tbody>{% for p in c.priorities %}<tr><td class="name">{{ p.name }}</td><td>{{ verdict(p.action) }}</td><td class="name">{{ p.why }}</td><td>{{ order_cell(p.order, c.currency) }}</td>
     <td>{% if not data.consensus %}<form method="post" action="/research/decision" class="toolbar">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}"><input type="hidden" name="subject" value="{{ p.ref }}">
       <input name="note" maxlength="300" autocomplete="off" aria-label="{{ _('Your note') }}">
@@ -18,7 +18,7 @@
 <h3>Positions judged in full</h3>
 <div class="table-wrap"><table>
   <thead><tr><th>Position</th><th>Weight %</th><th>Decision of the model</th><th>After the rules of Python</th><th>Conviction</th><th>Thesis</th><th>Expected return %</th><th>Probability of beating the benchmark %</th><th>Suggested order</th><th></th></tr></thead>
-  <tbody>{% for r in c.reviewed %}<tr><td class="name"><strong>{{ r.name }}</strong><br><small>{{ r.why }}</small></td><td>{{ num(r.weight, "%.1f") }}</td><td>{{ r.action }}</td>
+  <tbody>{% for r in c.reviewed %}<tr><td class="name"><strong>{{ r.name }}</strong><br><small>{{ r.why }}</small></td><td>{{ num(r.weight, "%.1f") }}</td><td>{{ verdict(r.action) }}</td>
     <td>{{ r.python_action }}{% if r.reasons %}<br><small>{% for x in r.reasons %}{{ _(x) }}{% if not loop.last %}; {% endif %}{% endfor %}</small>{% endif %}</td>
     <td>{{ _(r.conviction) }}</td><td>{{ _(r.thesis_status) }}</td><td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td>
     <td>{% if r.order %}{{ order_cell(r.order, c.currency) }}{% elif r.action != "HOLD" %}<small>no order before a deep dive</small>{% else %}—{% endif %}</td>
