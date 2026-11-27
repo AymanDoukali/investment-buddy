@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist
+from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -924,12 +924,16 @@ async def research_triage_store(request: Request):
 @app.get("/briefings")
 def briefings_page(request: Request):
     """Every world briefing stored, the weekly ones marked, and the two buttons that prepare a new one (built on read, nothing is contacted)."""
-    ctx = {"page": "briefings", "rows": [], "error": None}
+    ctx = {"page": "briefings", "rows": [], "error": None, "week": None, "week_error": None}
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 ctx["rows"] = market_brief.listing(conn)
+                try:
+                    ctx["week"] = weekly.review(conn)
+                except Exception as e:  # the figures of the week are a help: whatever breaks in them must not take the page down
+                    ctx["week_error"] = str(e)
             finally:
                 conn.close()
         except (RuntimeError, sqlite3.Error) as e:

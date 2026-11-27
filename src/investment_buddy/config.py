@@ -198,6 +198,11 @@ class Briefing(BaseModel):
     week_days: int = Field(ge=1)  # the results due within this many days are listed
 
 
+class Weekly(BaseModel):
+    windows: list[int] = Field(min_length=1)  # the days back from the last priced day that the return is shown over, besides "since the start"
+    min_days_to_judge: int = Field(ge=1)  # a comparison over fewer days than this is shown with a note that it proves nothing
+
+
 class Costs(BaseModel):
     pairing_before_seconds: int
     pairing_after_days: int
@@ -450,6 +455,7 @@ class Config(BaseModel):
     order_links: OrderLinks
     track_record: TrackRecord
     briefing: Briefing
+    weekly: Weekly
     benchmark: Benchmark
     tax: Tax
     probe: Probe

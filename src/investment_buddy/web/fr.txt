@@ -1392,6 +1392,26 @@ No date announced.
 	Aucune date annoncée.
 "Checked" dates come from TradingView's capture and are only as recent as it; "to check" dates are the model's: confirm them at the source.
 	Les dates « vérifiées » viennent de la capture TradingView et ne sont pas plus récentes qu'elle ; les dates « à vérifier » sont celles du modèle : confirmez-les à la source.
+My week in figures
+	Ma semaine en chiffres
+No value history yet: run a Sync.
+	Pas encore d'historique de valeur : lancez une synchronisation.
+The account against the passive alternative
+	Le compte face à l'alternative passive
+Period
+	Période
+My account
+	Mon compte
+Gap
+	Écart
+Return of the account with your deposits left out, and price change of the reference ETFs, over the same days, up to the last day they have a price. Both are gross of tax and fees. A gap over a short period says nothing about the quality of your decisions.
+	Rendement du compte sans vos versements, et variation de prix des ETF de référence, sur les mêmes jours, jusqu'au dernier jour où ils ont un prix. Les deux sont bruts d'impôt et de frais. Un écart sur une période courte ne dit rien de la qualité de vos décisions.
+What I did
+	Ce que j'ai fait
+No order in the last 7 days.
+	Aucun ordre ces 7 derniers jours.
+To do
+	À faire
 
 [strings]
 Capture the ETFs
@@ -1956,6 +1976,26 @@ the last one is {days} days old
 	le dernier a {days} jours
 the briefing is older than its window: build a new one
 	le briefing est plus ancien que sa fenêtre : construisez-en un nouveau
+{days} days
+	{days} jours
+too short to judge
+	trop court pour juger
+since {date}
+	depuis le {date}
+{bought} bought, {sold} sold
+	{bought} achetés, {sold} vendus
+to link
+	à rattacher
+a decision
+	une décision
+own initiative
+	initiative propre
+history
+	historique
+Decisions: {done} done, {not_done} not done, {disagree} disagreed with; {open} still followed
+	Décisions : {done} faite(s), {not_done} non faite(s), {disagree} en désaccord ; {open} encore suivie(s)
+Review date passed:
+	Date de revue dépassée :
 
 [js]
 Light mode

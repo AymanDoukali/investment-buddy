@@ -138,6 +138,10 @@ briefing: # the block at the top of the portfolio page: what the database alread
   move_pct: 5 # a held stock that moved by at least this much (%) since the previous snapshot is listed; ETFs are not
   week_days: 7 # the results due within this many days are listed
 
+weekly: # "my week in figures" on the Briefings page: the return of the account against the reference ETFs, gross of tax and fees
+  windows: [7, 30] # days back from the last priced day (the same dates for the account and the ETFs); "since the start" is always shown
+  min_days_to_judge: 90 # a comparison over fewer days than this is shown with a note that it proves nothing
+
 costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
   pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)
   pairing_after_days: 30 # a limit order can be filled weeks after its creation (observed: 16 days)

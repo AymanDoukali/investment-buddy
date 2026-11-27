@@ -1,0 +1,32 @@
+{% from "_macros.html" import sign, num %}
+<div class="card" id="week">
+  <div class="card-head"><h2 class="card-title">My week in figures</h2></div>
+  {% if week_error %}<p class="error">{{ week_error }}</p>
+  {% elif not week %}<p class="empty">No value history yet: run a Sync.</p>
+  {% else %}
+  <h3>The account against the passive alternative</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Period</th><th>My account</th>{% for e in week.windows[0].etfs %}<th>{{ e.symbol }}</th><th>Gap</th>{% endfor %}<th></th></tr></thead>
+    <tbody>{% for w in week.windows %}<tr>
+      <td class="name">{{ _("{days} days", days=w.days) }} <small>{{ w.from }} → {{ w.to }}</small></td>
+      <td class="{{ sign(w.mine) }}">{% if w.mine is not none %}{{ "%+.1f"|format(w.mine * 100) }} %{% else %}n/a{% endif %}</td>
+      {% for e in w.etfs %}<td class="{{ sign(e.ret) }}">{% if e.ret is not none %}{{ "%+.1f"|format(e.ret * 100) }} %{% else %}n/a{% endif %}</td>
+        <td class="{{ sign(e.diff) }}">{% if e.diff is not none %}{{ "%+.1f"|format(e.diff) }} {{ _("pts") }}{% else %}n/a{% endif %}</td>{% endfor %}
+      <td>{% if w.short %}<span class="tag">{{ _("too short to judge") }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">Return of the account with your deposits left out, and price change of the reference ETFs, over the same days, up to the last day they have a price. Both are gross of tax and fees. A gap over a short period says nothing about the quality of your decisions.</p>
+
+  <h3>What I did <small>{{ _("since {date}", date=week.since) }}</small></h3>
+  {% if week.orders.rows %}
+  <p>{{ _("{bought} bought, {sold} sold", bought="%.0f"|format(week.orders.bought), sold="%.0f"|format(week.orders.sold)) }} {{ currency }}</p>
+  <ul>{% for o in week.orders.rows %}<li>{{ o.when }} <span class="tag {{ 'buy' if o.side == 'BUY' else 'sell' }}">{{ _(o.side) }}</span> {{ o.name }} {{ "%.0f"|format(o.amount) }} {{ currency }}
+    {% if o.state == "to_link" %}<a href="/orders/link"><span class="tag bad">{{ _("to link") }}</span></a>{% elif o.state == "decision" %}<span class="tag ok">{{ _("a decision") }}</span>{% elif o.state == "own" %}<span class="tag">{{ _("own initiative") }}</span>{% else %}<span class="tag">{{ _("history") }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No order in the last 7 days.</p>{% endif %}
+  <p>{{ _("Decisions: {done} done, {not_done} not done, {disagree} disagreed with; {open} still followed", done=week.decisions.counts.done, not_done=week.decisions.counts.not_done, disagree=week.decisions.counts.disagree, open=week.decisions.open) }}</p>
+
+  {% set r = week.reminders %}
+  {% if r.weekly_due or r.overdue %}<h3>To do</h3>
+  <ul>{% if r.weekly_due %}<li><a href="/briefings/new?window=weekly">Prepare the weekly briefing</a>{% if r.weekly_age is not none %} · {{ _("the last one is {days} days old", days=r.weekly_age) }}{% endif %}</li>{% endif %}
+    {% if r.overdue %}<li>{{ _("Review date passed:") }} {{ r.overdue|join(", ") }}</li>{% endif %}</ul>{% endif %}
+  {% endif %}
+</div>
