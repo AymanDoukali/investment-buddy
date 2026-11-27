@@ -4,7 +4,7 @@ A sale: the gain it realizes (the part of the position sold, at the weighted ave
 orders do not rebuild it), the tax it ADDS to the year (the flat tax with the losses of the year and the carried ones, as the Performance page
 computes it; a loss adds nothing now and is carried) and the cash left after that tax. A purchase: the transaction tax, only when the same
 instrument was bought before, at the rate observed on those purchases (the rate depends on the instrument: no rule by country is assumed).
-Dividends are taxed apart (a loss does not offset them), so they do not change the tax of a sale. Derived on read, nothing is stored."""
+The dividends of the year offset the losses and are offset by them (owner, 2026-11-27), so they count in that tax. Derived on read, nothing is stored."""
 
 import sqlite3
 from datetime import datetime, timezone
@@ -34,10 +34,10 @@ def _sell(conn: sqlite3.Connection, cv: dict, isin: str, amount: Decimal) -> dic
     share = min(amount / value, Decimal(1))
     cost = (avg * Decimal(p["quantity"]) if avg is not None else Decimal(p["book_cost"])) * share
     gain = amount - cost
-    realized = performance.realized_by_year(cv)
+    realized, dividends = performance.realized_by_year(cv), performance.dividends_by_year(conn)
     year = datetime.now(timezone.utc).astimezone().year
-    before = sum((r["tax"] for r in performance.tax_years(realized)), ZERO)
-    after = sum((r["tax"] for r in performance.tax_years({**realized, year: realized.get(year, ZERO) + gain})), ZERO)
+    before = sum((r["tax"] for r in performance.tax_years(realized, dividends)), ZERO)
+    after = sum((r["tax"] for r in performance.tax_years({**realized, year: realized.get(year, ZERO) + gain}, dividends)), ZERO)
     return {"kind": "sell", "gain": gain, "tax": after - before, "net": amount - (after - before), "book_cost_used": avg is None}
 
 

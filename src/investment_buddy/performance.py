@@ -53,14 +53,15 @@ def xirr(flows: list[tuple[date, Decimal]], end: date, value: Decimal) -> float 
 
 def tax_years(realized: dict[int, Decimal], dividends: dict[int, Decimal] | None = None) -> list[dict]:
     """Per year: net realized gain, losses of earlier years used against it, tax due (debit), losses still to carry
-    and the tax they could save later (credit). Gains and losses of one year offset each other first. The dividends of
-    the year are taxed apart at the same rate (owner, 2026-11-27): a loss does not offset them."""
+    and the tax they could save later (credit). Gains, losses and the dividends of one year offset each other first
+    (owner, 2026-11-27): `net` is the realized gain, `taxable` that gain plus the dividends."""
     dividends = dividends or {}
     carry: list[list] = []  # [year of the loss, amount left], oldest first
     rows = []
     for year in sorted({*realized, *dividends}):
         carry = [c for c in carry if year - c[0] <= _T.loss_carryforward_years]
-        net, used = realized.get(year, ZERO), ZERO
+        gain, paid = realized.get(year, ZERO), dividends.get(year, ZERO)
+        net, used = gain + paid, ZERO
         if net > 0:
             for c in carry:
                 take = min(c[1], net - used)
@@ -70,9 +71,8 @@ def tax_years(realized: dict[int, Decimal], dividends: dict[int, Decimal] | None
         elif net < 0:
             carry.append([year, -net])
         left = sum((c[1] for c in carry), ZERO)
-        paid = dividends.get(year, ZERO)
-        rows.append({"year": year, "net": net, "loss_used": used, "tax": (net - used) * _T.rate if net > 0 else ZERO,
-                     "loss_left": left, "credit_left": left * _T.rate, "dividends": paid, "dividend_tax": paid * _T.rate if paid > 0 else ZERO})
+        rows.append({"year": year, "net": gain, "dividends": paid, "taxable": net, "loss_used": used, "tax": (net - used) * _T.rate if net > 0 else ZERO,
+                     "loss_left": left, "credit_left": left * _T.rate})
     return rows
 
 
@@ -148,8 +148,7 @@ def _tax_view(conn: sqlite3.Connection, cv: dict, tz=None) -> dict:
     year = datetime.fromisoformat(snap["snapshot"]["captured_at_utc"]).astimezone(tz).year if snap else date.today().year
     rows = tax_years(realized, dividends)
     now = tax_years({**realized, year: realized.get(year, ZERO) + unrealized}, dividends)
-    due = sum((r["tax"] + r["dividend_tax"] for r in rows), ZERO)
-    due_if_sold = sum((r["tax"] + r["dividend_tax"] for r in now), ZERO)
+    due, due_if_sold = sum((r["tax"] for r in rows), ZERO), sum((r["tax"] for r in now), ZERO)
     return {"rows": rows, "realized": sum(realized.values(), ZERO), "unrealized": unrealized, "year": year, "no_cost": no_cost,
             "due": due, "due_if_sold": due_if_sold, "rate": _T.rate, "years": _T.loss_carryforward_years,
             "carry_left": rows[-1]["loss_left"] if rows else ZERO, "credit_left": rows[-1]["credit_left"] if rows else ZERO}

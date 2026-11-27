@@ -31,14 +31,14 @@ def test_a_sale_shows_the_gain_it_realizes_the_tax_it_adds_and_the_cash_left(tmp
     assert (exit_["costs"]["gain"], exit_["costs"]["tax"]) == (D(700), D("219.8")) and sizing.suggest(conn, ISIN["AAA"], "Tech", "HOLD", "high")["costs"] is None
 
 
-def test_a_loss_of_the_year_lowers_the_tax_of_the_sale_and_dividends_do_not_change_it(tmp_path):
+def test_a_loss_of_the_year_lowers_the_tax_of_the_sale_and_the_dividends_of_the_year_offset_it_too(tmp_path):
     conn = _account(tmp_path, {"AAA": "1000"})
     _order(conn, "b1", "2025-06-01T10:00:00+00:00", "BUY", "2", "600")
     _order(conn, "b2", f"{YEAR}-01-05T10:00:00+00:00", "BUY", "1", "500", "i1")
     _order(conn, "s2", f"{YEAR}-01-06T10:00:00+00:00", "SELL", "1", "200", "i1")  # a loss of 300 this year
     assert order_costs.estimate(conn, ISIN["AAA"], _sale("500"))["tax"] == D("15.7")  # 31.4 % of (350 - 300)
     _ledger(conn, "d1", f"{YEAR}-02-01T10:00:00+00:00", config.get().ledger.dividend_category, "CASH_DIVIDEND", "80")
-    assert order_costs.estimate(conn, ISIN["AAA"], _sale("500"))["tax"] == D("15.7")  # taxed apart: a dividend is not in the tax of a sale
+    assert order_costs.estimate(conn, ISIN["AAA"], _sale("500"))["tax"] == D("40.82")  # the 80 of dividends cut the loss to 220: 31.4 % of (350 - 220)
     assert order_costs.estimate(conn, ISIN["AAA"], {"kind": "none", "amount": None}) is None
 
 
@@ -51,8 +51,9 @@ def test_a_purchase_shows_the_transaction_tax_only_where_the_instrument_was_boug
     assert order_costs.estimate(conn, ISIN["CCC"], {"kind": "buy", "amount": D(500)})["rate"] is None  # never bought: the rate is not guessed
 
 
-def test_the_dividends_of_a_year_are_taxed_apart_at_the_same_rate_and_a_loss_does_not_offset_them():
-    rows = {r["year"]: r for r in performance.tax_years({2026: D(-100)}, {2026: D(50), 2027: D(10)})}
-    assert (rows[2026]["tax"], rows[2026]["dividend_tax"], rows[2026]["loss_left"]) == (0, D("15.7"), 100)  # the loss stays to carry
-    assert (rows[2027]["dividend_tax"], rows[2027]["tax"]) == (D("3.14"), 0)
+def test_the_dividends_of_a_year_are_added_to_its_gains_and_offset_by_its_losses():
+    rows = {r["year"]: r for r in performance.tax_years({2026: D(-100), 2028: D(100)}, {2026: D(50), 2027: D(10), 2028: D(40)})}
+    assert (rows[2026]["tax"], rows[2026]["taxable"], rows[2026]["loss_left"]) == (0, -50, 50)  # 50 of dividends cut the loss to 50, carried
+    assert (rows[2027]["tax"], rows[2027]["loss_used"], rows[2027]["loss_left"]) == (0, 10, 40)  # 10 of dividends use some of it
+    assert (rows[2028]["taxable"], rows[2028]["loss_used"], rows[2028]["tax"]) == (140, 40, D("31.4"))  # 140 taxable, 40 offset, 100 taxed
     assert [r["tax"] for r in performance.tax_years({2026: D(300)})] == [D("94.2")]  # without dividends: as before

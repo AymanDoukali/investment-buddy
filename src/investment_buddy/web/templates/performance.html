@@ -85,18 +85,18 @@
     <h2 class="card-title">Tax on realized gains</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Year</th><th>Net gain</th><th>Tax due</th><th title="Dividends received in the year, taxed apart at the same rate: a loss does not offset them.">Dividends</th><th>Tax on dividends</th><th title="A net loss is carried forward and offsets later gains.">Loss carried</th><th title="What the carried loss could save later.">Tax credit</th></tr></thead>
+        <thead><tr><th>Year</th><th>Net gain</th><th>Tax due</th><th title="Dividends received in the year: they are added to the realized gains and offset by the losses before the tax is computed.">Dividends</th><th title="A net loss is carried forward and offsets later gains.">Loss carried</th><th title="What the carried loss could save later.">Tax credit</th></tr></thead>
         <tbody>
           {% for r in t.rows %}
-          <tr><td>{{ r.year }}</td><td class="{{ sign(r.net) }}">{{ "%+.2f"|format(r.net) }}</td><td>{{ "%.2f"|format(r.tax) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td><td>{{ "%.2f"|format(r.dividend_tax) }}</td>
+          <tr><td>{{ r.year }}</td><td class="{{ sign(r.net) }}">{{ "%+.2f"|format(r.net) }}</td><td>{{ "%.2f"|format(r.tax) }}</td><td>{{ "%.2f"|format(r.dividends) }}</td>
             <td>{{ "%.2f"|format(r.loss_left) }}</td><td>{{ "%.2f"|format(r.credit_left) }}</td></tr>
           {% else %}
-          <tr><td colspan="7" class="empty">No sale yet.</td></tr>
+          <tr><td colspan="6" class="empty">No sale yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <p class="note">Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends included (taxed apart: a loss does not offset them; a tax already withheld abroad is not modelled).</p>
+    <p class="note">Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends included (added to the gains and offset by the losses; a tax already withheld abroad is not modelled).</p>
     {% if t.no_cost %}<p class="error">IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.</p>{% endif %}
   </div>
   <script id="performance-data" type="application/json">{{ d.chart|tojson }}</script>
