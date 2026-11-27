@@ -12,6 +12,11 @@
   <ul>{% for c in brief.chances %}<li><a href="/research?{{ {'isin': c.isin}|urlencode }}">{{ c.name }}</a>
     {{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close="%.2f"|format(c.close), max="%.2f"|format(c.max), currency=c.currency, days=c.age_days, ret="%.0f"|format(c.expected_return)) }}</li>{% endfor %}</ul>
   <p class="note">An analysis is a point of view of its date: build a new pack before acting on it.</p>{% endif %}
+  {% if brief.reached %}<h3>A condition of an analysis is met</h3>
+  <ul>{% for r in brief.reached %}<li><a href="/research?{{ {'isin': r.isin}|urlencode }}">{{ r.name }}</a>
+    {% if r.entry %}<span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ r.entry|join(", ") }}</small>{% endif %}
+    {% if r.kill %}<span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{{ r.kill|join(", ") }}</small>{% endif %}</li>{% endfor %}</ul>
+  <p class="note">An analysis is a point of view of its date: build a new pack before acting on it.</p>{% endif %}
   {% if brief.moves.rows %}<h3>Moved</h3>
   <p class="note">{{ _("since the snapshot of {date} UTC", date=brief.moves.since) }}</p>
   <ul>{% for m in brief.moves.rows %}<li><a href="/research?{{ {'isin': m.isin}|urlencode }}">{{ m.name }}</a> <span class="{{ sign(m.change|string) }}">{{ "%+.1f"|format(m.change) }} %</span></li>{% endfor %}</ul>{% endif %}
@@ -21,8 +26,9 @@
   {% if brief.published %}<h3>Results published</h3>
   <ul>{% for p in brief.published %}<li>{{ p.date }} {{ p.name }}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
     {% if p.refresh %}<a href="/research/earnings?{{ {'isin': p.isin}|urlencode }}">Update the advice</a>{% else %}<a href="/research?{{ {'isin': p.isin}|urlencode }}">Deep dive</a> <small>{{ _("no recent analysis to update") }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if brief.todo.orders or brief.todo.stale %}<h3>Waiting for you</h3>
-  <ul>{% if brief.todo.orders %}<li><a href="/orders/link">{{ _("{n} order(s) to link", n=brief.todo.orders) }}</a></li>{% endif %}
+  {% if brief.todo.orders or brief.todo.stale or brief.todo.triage %}<h3>Waiting for you</h3>
+  <ul>{% if brief.todo.triage %}<li><a href="/research/triage">{{ _("the stock capture of {date} is not sorted yet", date=brief.todo.triage.capture) }}</a></li>{% endif %}
+    {% if brief.todo.orders %}<li><a href="/orders/link">{{ _("{n} order(s) to link", n=brief.todo.orders) }}</a></li>{% endif %}
     {% for s in brief.todo.stale %}<li>{% if s.pack_id %}<a href="/research/pack/{{ s.pack_id }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}
       {{ _("followed for {days} days: close it if nothing more is to be done", days=s.age_days) }}</li>{% endfor %}</ul>{% endif %}
   <h3>The world</h3>

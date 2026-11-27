@@ -454,3 +454,9 @@ Context: different models give different estimates and decisions on the same pac
 - A stock shows its latest update; the earlier ones are under a fold (owner: 2 ok). The advice of an update is the joint opinion when several models count, else the first valid answer, as the Track record does (owner: 3 ok).
 - The detail (figures against the consensus, the card, the buttons "Done", "Not done", "I disagree") stays on the page of the pack: this page only lists.
 - Not verified: the page with real updates (none exists in the real database yet; tested on built ones and rendered on made-up rows).
+
+## 2026-11-27 — The briefing of the day also watches the conditions of the analyses and the stock capture nobody sorted (owner: "vas y pour les points 2, 3 et 4")
+- New section "A condition of an analysis is met" in the briefing of the day: for each FOLLOWED stock (the held ones keep the rule "kill criterion met"), an entry condition or a kill criterion of its latest advice that the latest data meets, with the condition in words. Same age limit as the chances (`stale_analysis_days`). `portfolio.analyses` now returns `met` (the measurable conditions met; a manual one is never met).
+- New line in "Waiting for you": the latest stock capture, when it is at most `guardrails.max_pack_age_days` old and no triage of it has a valid answer (any profile). Both count in `calm`.
+- "Checked at each capture" (plan 3.6): kept derived on read, as the plan allowed. The briefing is rebuilt at every opening of the Portfolio page, so a condition met by a new capture or new IG prices shows at the next opening. Nothing alerts the owner between two openings: that would need a scheduled task, which is a decision for the owner (real run), not taken here.
+- Not verified: a real advice with a condition met (none of the three analyses of the real database has one).

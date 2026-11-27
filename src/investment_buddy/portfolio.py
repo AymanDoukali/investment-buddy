@@ -94,7 +94,9 @@ def analyses(conn: sqlite3.Connection, isins: list[str]) -> dict[str, dict]:
                      "thesis": data["result"].get("thesis", {}).get("variant_view") or data["result"]["decision"]["why"], "kill_met": any(t["met"] for t in c["kill"]),
                      "review_by": data["result"]["decision"]["review_by"],
                      # what the briefing needs to tell that a stock came back under the price the analysis was willing to pay
-                     "said": c["action"], "max_buy_price": c["max_buy_price"], "close": c["close"], "currency": c["currency"], "expected_return": c["expected_return"]}
+                     "said": c["action"], "max_buy_price": c["max_buy_price"], "close": c["close"], "currency": c["currency"], "expected_return": c["expected_return"],
+                     # the conditions of the answer that the latest data meets, in words (a manual one is never met)
+                     "met": {k: [f"{t['field']} {t['op']} {t['value']:g}" for t in c[k if k == "entry" else "kill"] if t["met"]] for k in ("entry", "kill")}}
     return out
 
 

@@ -2,7 +2,8 @@
 have to act on. Nothing is fetched, nothing is written and no LLM is asked. A section with nothing in it is empty; all empty means `calm`.
 
 The owner's questions, in this order: is the data fresh, is a rule of mine broken, did a stock I follow come back under the price an analysis
-was willing to pay, what moved, which results are due this week, which stock published results since my last advice on it, what waits for my answer."""
+was willing to pay, what moved, which results are due this week, which stock published results since my last advice on it, did a condition of an analysis of a stock I follow come true (to buy, or the thesis is wrong),
+what waits for my answer (orders to link, a stock capture nobody sorted)."""
 
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
@@ -51,6 +52,16 @@ def _week(conn: sqlite3.Connection, h: dict, followed: list[dict], as_of: date) 
     return {"capture": latest[0]["captured_at_utc"][:10] if latest else None, "rows": sorted(items, key=lambda i: i["date"])}
 
 
+def _triage(conn: sqlite3.Connection, as_of: date) -> dict | None:
+    """The latest stock capture, when it is recent enough to be worth sorting and no triage of it has a valid answer yet; else None."""
+    latest = screener.latest_run(conn)
+    if latest is None or (as_of - date.fromisoformat(latest[0]["captured_at_utc"][:10])).days > config.get().research.guardrails.max_pack_age_days:
+        return None
+    done = conn.execute("SELECT 1 FROM research_pack p JOIN research_response r USING (pack_id) WHERE p.contract LIKE 'triage/%' AND p.run_id = ? AND r.valid = 1 LIMIT 1",
+                        (latest[0]["run_id"],)).fetchone()
+    return None if done else {"capture": latest[0]["captured_at_utc"][:10]}
+
+
 def _world(conn: sqlite3.Connection, as_of: date) -> dict:
     """The latest daily world briefing (the first valid answer, compact) and whether a new daily or weekly one is due. Not an action: `calm` ignores it."""
     mc = config.get().research.market_brief
@@ -84,7 +95,9 @@ def today(conn: sqlite3.Connection, as_of: date | None = None) -> dict | None:
                 "expected_return": a["expected_return"], "age_days": (as_of - date.fromisoformat(a["date"])).days}
                for w in followed if (a := known.get(w["isin"])) and a["said"] in BUYS and a["max_buy_price"] is not None and a["close"] <= a["max_buy_price"]
                and a["expected_return"] > 0 and (as_of - date.fromisoformat(a["date"])).days <= rc.stale_analysis_days]
-    out = {"data": [{"days": age}] if age > rc.max_snapshot_age_days else [], "rules": rules, "chances": chances, "moves": _moves(conn, h),
-           "week": _week(conn, h, followed, as_of), "published": after_earnings.published(conn, h, followed, as_of, known), "world": _world(conn, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn)}}
-    out["calm"] = not (out["data"] or rules or chances or out["moves"]["rows"] or out["week"]["rows"] or out["published"] or out["todo"]["orders"] or out["todo"]["stale"])
+    reached = [{"name": w["name"] or w["ticker"] or w["isin"], "isin": w["isin"], "entry": a["met"]["entry"], "kill": a["met"]["kill"]}
+               for w in followed if (a := known.get(w["isin"])) and (a["met"]["entry"] or a["met"]["kill"]) and (as_of - date.fromisoformat(a["date"])).days <= rc.stale_analysis_days]
+    out = {"data": [{"days": age}] if age > rc.max_snapshot_age_days else [], "rules": rules, "chances": chances, "reached": reached, "moves": _moves(conn, h),
+           "week": _week(conn, h, followed, as_of), "published": after_earnings.published(conn, h, followed, as_of, known), "world": _world(conn, as_of), "todo": {"orders": len(order_links.proposals(conn)["rows"]), "stale": order_links.stale(conn), "triage": _triage(conn, as_of)}}
+    out["calm"] = not (out["data"] or rules or chances or reached or out["todo"]["triage"] or out["moves"]["rows"] or out["week"]["rows"] or out["published"] or out["todo"]["orders"] or out["todo"]["stale"])
     return out

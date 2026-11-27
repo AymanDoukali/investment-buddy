@@ -1472,6 +1472,8 @@ The change is the action of the advice it replaced, then the action of the new o
 	Le changement va de l'action de l'avis remplacé à l'action du nouveau après les règles de Python. Le détail des résultats, les chiffres face au consensus et les boutons pour répondre sont sur la page de chaque réponse.
 No update yet. When a stock has published, prepare one from the list above.
 	Aucune mise à jour pour l'instant. Quand une action a publié, prépare-en une depuis la liste ci-dessus.
+A condition of an analysis is met
+	Une condition d'une analyse est remplie
 
 [strings]
 Capture the ETFs
@@ -2082,6 +2084,8 @@ the model said
 	le modèle disait
 {n} earlier update(s)
 	{n} mise(s) à jour précédente(s)
+the stock capture of {date} is not sorted yet
+	la capture des actions du {date} n'est pas encore triée
 
 [js]
 Light mode
