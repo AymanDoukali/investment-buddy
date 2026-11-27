@@ -86,7 +86,9 @@ def analyses(conn: sqlite3.Connection, isins: list[str]) -> dict[str, dict]:
         c = research_answer.card(conn, research_answer.pack_row(conn, r["pack_id"]), data)
         out[isin] = {"date": r["received_at_utc"][:10], "model": r["model_label"], "action": c["python_action"], "conviction": c["conviction"],
                      "thesis": data["result"]["thesis"]["variant_view"], "kill_met": any(t["met"] for t in c["kill"]),
-                     "review_by": data["result"]["decision"]["review_by"]}
+                     "review_by": data["result"]["decision"]["review_by"],
+                     # what the briefing needs to tell that a stock came back under the price the analysis was willing to pay
+                     "said": c["action"], "max_buy_price": c["max_buy_price"], "close": c["close"], "currency": c["currency"], "expected_return": c["expected_return"]}
     return out
 
 

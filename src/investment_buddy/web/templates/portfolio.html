@@ -10,6 +10,7 @@
 {% else %}
 {% set s = data.snapshot %}
 <p class="lead">Snapshot of {{ s.captured_at_utc[:19].replace("T", " ") }} UTC.</p>
+{% include "_briefing.html" %}
 <div class="stats">
   <div class="stat">
     <div class="label">{% if s.total_value %}Total value{% else %}Positions value{% endif %}</div>

@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n
 from investment_buddy.web.i18n import tr
-from investment_buddy import captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist
+from investment_buddy import briefing, captures, config, costs, db, etf, follow, history, ig_catalog, order_links, paging, performance, positions_pnl, research, research_answer, screener, screening, track_record, triage, watchlist
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -107,13 +107,17 @@ def _pct(ratio: str) -> str:
 
 @app.get("/portfolio")
 def portfolio(request: Request):
-    data = error = ledger = chart = None
+    data = error = ledger = chart = brief = brief_error = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 data = db.latest_snapshot(conn)
                 ledger = db.ledger_summary(conn)
+                try:
+                    brief = briefing.today(conn)
+                except Exception as e:  # the briefing is a help: whatever breaks in it must not take the page down
+                    brief_error = str(e)
                 if data:
                     cfg = config.get().history
                     chart = {"total": history.total_value_series(conn), "currency": config.get().general.currency,
@@ -134,7 +138,8 @@ def portfolio(request: Request):
             chart["heat"] = [{"ticker": p["ticker_code"], "name": p["name"], "isin": p["isin"], "quantity": str(p["quantity"]),
                               "average_price": str(p["average_price"]), "last_price": str(p["last_price"]), "value": float(p["current_value"]),
                               "value_text": str(p["current_value"]), "pnl": str(p["pnl_amount"]), "pct": float(p["pnl_pct"])} for p in data["positions"]]
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart})
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart,
+                                                                    "brief": brief, "brief_error": brief_error})
 
 
 @app.get("/orders")

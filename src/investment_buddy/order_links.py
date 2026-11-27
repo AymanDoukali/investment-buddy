@@ -81,6 +81,21 @@ def proposals(conn: sqlite3.Connection) -> dict:
     return {"rows": rows, "legacy": legacy}
 
 
+def stale(conn: sqlite3.Connection) -> list[dict]:
+    """The decisions still followed after `open_alert_days`, oldest first: name, side, age_days, and the pack they came from."""
+    limit, now = config.get().order_links.open_alert_days, datetime.now(timezone.utc)
+    out = []
+    for e in reversed(_executions(conn)):
+        age = (now - datetime.fromisoformat(e["opened_at_utc"])).days
+        if e["reason"] is not None or age <= limit:
+            continue
+        sql = ("SELECT r.pack_id FROM decision d JOIN research_response r USING (answer_id) WHERE d.decision_id = ?" if e["decision_kind"] == "answer"
+               else "SELECT pack_id FROM consensus_decision WHERE decision_id = ?")
+        pack = conn.execute(sql, (e["decision_id"],)).fetchone()
+        out.append({"name": e["name"], "side": e["direction"], "age_days": age, "pack_id": pack[0] if pack else None})
+    return out
+
+
 def progress(conn: sqlite3.Connection, kind: str, decision_id: int) -> dict | None:
     """What became of a decision: suggested and executed amounts, the linked orders, the closing, and the flags (over the suggested amount, followed
     for too long, orders waiting to be linked). None if the decision opened no execution."""

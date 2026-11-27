@@ -193,6 +193,11 @@ class TrackRecord(BaseModel):
     batch_minutes: int = Field(ge=1)  # an evaluation whose runs are still queued after this long is dropped: no run starts hours after the click
 
 
+class Briefing(BaseModel):
+    move_pct: Decimal = Field(gt=0)  # a held stock that moved by at least this since the previous snapshot is listed (ETFs are not)
+    week_days: int = Field(ge=1)  # the results due within this many days are listed
+
+
 class Costs(BaseModel):
     pairing_before_seconds: int
     pairing_after_days: int
@@ -435,6 +440,7 @@ class Config(BaseModel):
     costs: Costs
     order_links: OrderLinks
     track_record: TrackRecord
+    briefing: Briefing
     benchmark: Benchmark
     tax: Tax
     probe: Probe

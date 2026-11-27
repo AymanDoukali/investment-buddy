@@ -1,0 +1,26 @@
+{% from "_macros.html" import sign %}
+<div class="card" id="briefing">
+  <div class="card-head"><h2 class="card-title">Briefing of the day</h2></div>
+  {% if brief_error %}<p class="error">{{ brief_error }}</p>
+  {% elif brief %}
+  {% if brief.calm %}<p class="empty">Nothing to report.</p>{% endif %}
+  {% for d in brief.data %}<p class="error">{{ _("The snapshot is {days} days old: the weights and prices may have moved.", days=d.days) }} <a href="/sync">Run a sync</a></p>{% endfor %}
+  {% if brief.rules %}<h3>A rule is broken</h3>
+  <ul>{% for r in brief.rules %}<li><a href="/research?{{ {'isin': r.isin}|urlencode }}">{{ r.name }}</a> <small>{{ "%.1f"|format(r.weight) }} %</small>
+    {% for f in r.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</li>{% endfor %}</ul>{% endif %}
+  {% if brief.chances %}<h3>Back under the price an analysis would pay</h3>
+  <ul>{% for c in brief.chances %}<li><a href="/research?{{ {'isin': c.isin}|urlencode }}">{{ c.name }}</a>
+    {{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close="%.2f"|format(c.close), max="%.2f"|format(c.max), currency=c.currency, days=c.age_days, ret="%.0f"|format(c.expected_return)) }}</li>{% endfor %}</ul>
+  <p class="note">An analysis is a point of view of its date: build a new pack before acting on it.</p>{% endif %}
+  {% if brief.moves.rows %}<h3>Moved</h3>
+  <p class="note">{{ _("since the snapshot of {date} UTC", date=brief.moves.since) }}</p>
+  <ul>{% for m in brief.moves.rows %}<li><a href="/research?{{ {'isin': m.isin}|urlencode }}">{{ m.name }}</a> <span class="{{ sign(m.change|string) }}">{{ "%+.1f"|format(m.change) }} %</span></li>{% endfor %}</ul>{% endif %}
+  {% if brief.week.rows %}<h3>Results this week</h3>
+  <ul>{% for i in brief.week.rows %}<li>{{ i.date }} <a href="/research?{{ {'isin': i.isin}|urlencode }}">{{ i.name }}</a>{% if i.held %} <span class="tag">{{ _("held") }}</span>{% endif %}</li>{% endfor %}</ul>
+  <p class="note">{{ _("Dates of the TradingView capture of {date}: a company may have moved its date.", date=brief.week.capture) }}</p>{% endif %}
+  {% if brief.todo.orders or brief.todo.stale %}<h3>Waiting for you</h3>
+  <ul>{% if brief.todo.orders %}<li><a href="/orders/link">{{ _("{n} order(s) to link", n=brief.todo.orders) }}</a></li>{% endif %}
+    {% for s in brief.todo.stale %}<li>{% if s.pack_id %}<a href="/research/pack/{{ s.pack_id }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}
+      {{ _("followed for {days} days: close it if nothing more is to be done", days=s.age_days) }}</li>{% endfor %}</ul>{% endif %}
+  {% endif %}
+</div>

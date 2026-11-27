@@ -134,6 +134,10 @@ track_record: # the page that compares each advice with the world ETF since its 
   min_judged: 20 # below this many advice judged, the page says there are too few to conclude
   batch_minutes: 60 # the IG runs queued by a click of Evaluate are dropped after this long
 
+briefing: # the block at the top of the portfolio page: what the database already says, nothing fetched
+  move_pct: 5 # a held stock that moved by at least this much (%) since the previous snapshot is listed; ETFs are not
+  week_days: 7 # the results due within this many days are listed
+
 costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
   pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)
   pairing_after_days: 30 # a limit order can be filled weeks after its creation (observed: 16 days)

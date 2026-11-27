@@ -1318,6 +1318,22 @@ The screen as a whole, by model
 	{{ p.as_of_utc[:16].replace("T", " ") }} UTC
 Back to the triage
 	Retour au tri
+Briefing of the day
+	Briefing du jour
+Nothing to report.
+	Rien à signaler.
+A rule is broken
+	Une règle n'est pas respectée
+Back under the price an analysis would pay
+	Repassées sous le prix qu'une analyse acceptait de payer
+An analysis is a point of view of its date: build a new pack before acting on it.
+	Une analyse est un point de vue à sa date : construisez un nouveau dossier avant d'agir.
+Moved
+	Ont bougé
+Results this week
+	Résultats cette semaine
+Waiting for you
+	En attente de vous
 
 [strings]
 Capture the ETFs
@@ -1830,6 +1846,14 @@ pick
 	gardée
 dropped
 	écartée
+The snapshot is {days} days old: the weights and prices may have moved.
+	Le snapshot a {days} jours : les poids et les prix ont pu bouger.
+close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %
+	cours {close} sous le maximum {max} {currency}, analyse d'il y a {days} jours, rendement attendu {ret} %
+since the snapshot of {date} UTC
+	depuis le snapshot du {date} UTC
+Dates of the TradingView capture of {date}: a company may have moved its date.
+	Dates de la capture TradingView du {date} : une société a pu déplacer sa date.
 
 [js]
 Light mode
