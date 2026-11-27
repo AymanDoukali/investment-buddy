@@ -1,9 +1,10 @@
+{% from "_macros.html" import problem, empty_state %}
 <div id="credits">
-{% if action_error %}<p class="card error">{{ action_error }}</p>{% endif %}
+{% if action_error %}{{ problem(action_error, _('The action failed')) }}{% endif %}
 {% if error %}
-  <p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
+  {{ problem(error) }}
 {% elif not rows %}
-  <p class="card empty">No credit yet. Import a transactions capture from the <a href="/raw-data">Raw data</a> page.</p>
+  {{ empty_state(_("No deposit read yet"), _("Your deposits and other credits come from the transactions of your IG account, which a sync reads."), "/sync", _("Open Sync")) }}
 {% else %}
   <div class="stats">
     {% for role in ["deposit", "other", "unclassified"] %}

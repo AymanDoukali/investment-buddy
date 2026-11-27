@@ -1,11 +1,24 @@
 {% extends "base.html" %}
 {% block title %}LLM analysis · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps %}
+{% from "_macros.html" import steps, problem, guide %}
 <h1>LLM analysis</h1>
-<p class="lead">Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.</p>
+<p class="lead">Prepare the data of one stock, ask ChatGPT or Claude for an opinion, then decide.</p>
+<details class="howto" data-howto="research"><summary>How it works</summary><p class="note">Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.</p></details>
 {{ steps(2 if pack else 1) }}
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if pack %}
+{% call guide() %}
+<li>{{ _("Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.") }}</li>
+<li>{{ _("You are taken to the next page, where you paste the model's reply.") }}</li>
+{% endcall %}
+{% elif not prepare and not capture and not no_ig %}
+{% call guide() %}
+<li>{{ _("Type the ticker or the ISIN of the stock you want to analyse, for example AAPL.") }}</li>
+<li>{{ _("Press Prepare the pack: Python gathers the data of the stock and writes the question for the model.") }}</li>
+<li>{{ _("You then copy that question and ask ChatGPT or Claude yourself. Nothing is sent from this page.") }}</li>
+{% endcall %}
+{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=to_link) }}</a></p>{% endif %}
 
 <div class="card">

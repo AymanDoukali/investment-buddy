@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sign, range_buttons %}
+{% from "_macros.html" import sign, range_buttons, problem %}
 {% block title %}{{ item.ig_name or item.name or item.isin if item else _("Watchlist") }} · {% endblock %}
 {% block content %}
 {% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
 <p><a href="/watchlist">← Watchlist</a></p>
 {% if error %}
-  <p class="card error">{{ error }}</p>
+  {{ problem(error) }}
 {% elif not item %}
   <p class="card empty">This instrument is not in the watchlist.</p>
 {% else %}

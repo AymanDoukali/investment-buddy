@@ -10,6 +10,19 @@
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
 {# A verdict (HOLD, ADD, TRIM, EXIT, WATCH…) as a tag: the word is always written, the colour is a second cue (green to buy or add, amber to trim, red to exit or avoid, blue to watch). #}
 {% macro verdict(a) %}<span class="tag {{ {'BUY': 'ok', 'ADD': 'ok', 'TRIM': 'sell', 'EXIT': 'bad', 'AVOID': 'bad', 'WATCH': 'buy'}.get(a, '') }}">{{ a }}</span>{% endmacro %}
+{# "To do now": the next steps in plain words, as a numbered list a first-time user can follow. Use it with a call block holding the <li> of the steps. #}
+{% macro guide(title=none) %}<div class="card guide"><h2 class="card-title">{{ title or _("To do now") }}</h2><ol>{{ caller() }}</ol></div>{% endmacro %}
+{# The buttons that open ChatGPT and Claude (config research.model_links) in a new tab. Opening them sends nothing: no referrer, no data. #}
+{% macro llm_links() %}{% for name, url in model_links.items() %}<a class="btn secondary" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ _("Open {name}", name=name) }} ↗</a> {% endfor %}{% endmacro %}
+{# A page with nothing to show yet, in three parts: what is missing, why, and the button that fixes it. #}
+{% macro empty_state(title, why, href=none, label=none) %}
+<div class="card state"><span class="op-icon info" aria-hidden="true">i</span>
+  <div><h2 class="card-title">{{ title }}</h2><p>{{ why }}</p>{% if href %}<p class="flush"><a class="btn" href="{{ href }}">{{ label }}</a></p>{% endif %}</div></div>{% endmacro %}
+{# A page that could not be built: what happened in plain words (the message of the program is often already one), that nothing was changed, and what to do. #}
+{% macro problem(error, title=none) %}
+<div class="card state bad" role="alert"><span class="op-icon bad" aria-hidden="true">!</span>
+  <div><h2 class="card-title">{{ title or _("This page could not be shown") }}</h2><p>{{ error }}</p>
+    <p class="note flush">{{ _("Nothing was changed. Reload the page; if it comes back, run a Sync and try again.") }}</p></div></div>{% endmacro %}
 {# A run in progress, as a card: a spinner, what it does now and for how long (the page counts the seconds), the steps with what is done, on and next,
    and a bar (`done` of `total` when the run counts its items, else a moving one). `op` is app._op; `hint` is one sentence of reassurance. #}
 {% macro operation(title, op, hint, done=none, total=none) %}

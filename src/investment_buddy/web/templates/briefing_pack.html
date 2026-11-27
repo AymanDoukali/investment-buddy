@@ -1,15 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Briefings · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links %}
 <h1>Briefing</h1>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
-  <p class="empty">This briefing is not stored. Prepare it on the <a href="/briefings">Briefings</a> page and copy its prompt first.</p>
+  {{ empty_state(_("This briefing is not stored"), _("It was deleted, or its prompt was never copied. Prepare it again on the Briefings page."), "/briefings", _("Open Briefings")) }}
 {% else %}
 {% set p = data.pack %}
 {{ steps(4 if valid else 3, "Read") }}
-{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> Paste it into ChatGPT or Claude, then bring the reply back here.</p>{% endif %}
+{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> It is in your clipboard.</p>{% endif %}
+{% if not valid %}
+{% call guide() %}
+<li>{{ _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
+<li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
+<li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
+<li>{{ _("Copy the entire reply, paste it in the box below, pick the model in the list, then press Check the answer.") }}</li>
+{% endcall %}
+{% else %}
+{% call guide() %}
+<li>{{ _("Read the events: for each one, the holdings it may move and the direction.") }}</li>
+<li>{{ _("It is the model's reading of the news, never an order to buy or sell. To cross-check, ask a second model: its answer is shown next to this one, with arrows to browse.") }}</li>
+{% endcall %}
+{% endif %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ p.as_of_utc[:10] }} <small>{{ _("weekly") if p.profile == "weekly" else _("daily") }} · {{ p.pack_id }}</small></h2>
@@ -27,7 +40,7 @@
   <h2 class="card-title">Paste the answer</h2>
   <form method="post" action="/research/answer">
     <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"{% if copied %} autofocus{% endif %}></label>
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
       <datalist id="models">{% for m in model_names %}<option value="{{ m }}">{% endfor %}</datalist></div>
     <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
     <button>Check the answer</button>

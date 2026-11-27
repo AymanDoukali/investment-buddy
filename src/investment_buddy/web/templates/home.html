@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Today · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, problem, guide %}
 {% macro cap(s) %}{{ s[:1]|upper }}{{ s[1:] }}{% endmacro %}
 <h1>Today</h1>
 {% if error %}
-<p class="card error">{{ error }}</p>
+{{ problem(error) }}
 {% elif not data %}
-<div class="card empty strip"><p>No snapshot yet: there is nothing to show.</p><a class="btn" href="/sync">Open Sync</a></div>
+{% call guide(_("Welcome: to start")) %}
+<li>{{ _("Open Sync and press Run sync.") }} <a class="btn" href="/sync">{{ _("Open Sync") }}</a></li>
+<li>{{ _("The sync reads your IG account in the background with Edge. If IG asks you to log in, the Sync page explains how.") }}</li>
+<li>{{ _("Wait: the menu shows the progress and tells you when it is done. Then come back here: your account, your to-do list and the comparison with an ETF appear.") }}</li>
+{% endcall %}
 {% else %}
 {% set s = data.snapshot %}
 {% set a = alert() %}

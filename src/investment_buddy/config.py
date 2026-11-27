@@ -440,6 +440,7 @@ class Research(BaseModel):
     indicators: Indicators
     guardrails: Guardrails
     language: Literal["fr", "en"]
+    model_links: dict[str, str]  # where each of those models is used (its public home page): the guide opens it in a new tab, nothing is sent to it
     models: list[str]  # the names offered when the owner says which model gave a reply, so that the answers of one model are recognised
     horizon_months: int = Field(ge=1, le=36)
     peers: int = Field(ge=0)

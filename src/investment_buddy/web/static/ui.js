@@ -127,6 +127,13 @@
     if (button) columns(button, button.getAttribute('aria-pressed') !== 'true');
   });
 
+  // An explanation in <details class="howto" data-howto="page"> is open on the first visit of that page, then folded: the owner has read it, and can open it again.
+  document.querySelectorAll('details.howto').forEach((d) => {
+    const seen = 'howto:' + d.dataset.howto;
+    d.open = !localStorage.getItem(seen);
+    localStorage.setItem(seen, '1');
+  });
+
   // The time a run has lasted: every [data-since="ISO time"] shows m:ss and the clock runs by itself, also in what htmx swaps in.
   const tick = () => document.querySelectorAll('[data-since]').forEach((el) => {
     const start = Date.parse(el.dataset.since);

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Performance · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, range_buttons %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state %}
 <h1>Performance</h1>
 {% if error %}
-  <p class="card error">{{ error }}</p>
+  {{ problem(error) }}
 {% elif not data or not data.has_data %}
-  <p class="card empty">Not enough data yet. <a href="/sync">Run a sync</a>, or import the captures in <a href="/raw-data">Raw data</a>.</p>
+  {{ empty_state(_("Not enough data to compare yet"), _("The comparison needs the value history of your account and your deposits: a sync reads both."), "/sync", _("Open Sync")) }}
 {% else %}
   {% set d = data %}
   {% set t = d.tax %}

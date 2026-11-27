@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Orders · {% endblock %}
 {% block content %}
-{% from "_macros.html" import pager %}
+{% from "_macros.html" import pager, problem, empty_state %}
 <h1>Orders</h1>
 {% if data and data.to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=data.to_link) }}</a></p>{% endif %}
 {% if error %}
-  <p class="card error">{{ error }}</p>
+  {{ problem(error) }}
 {% elif not data or not data.check.stored %}
-  <p class="card empty">No executed order stored yet. <a href="/sync">Run a sync</a> (the collector opens the executed orders page), or import the captures in <a href="/raw-data">Raw data</a>.</p>
+  {{ empty_state(_("No order read yet"), _("Your executed orders come from IG: a sync reads them."), "/sync", _("Open Sync")) }}
 {% else %}
   {% set c = data.check %}
   {% set k = data.costs %}

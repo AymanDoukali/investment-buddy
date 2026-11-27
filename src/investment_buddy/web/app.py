@@ -148,6 +148,7 @@ def todo_count() -> int:
 
 
 templates.set_global("todo_count", todo_count)
+templates.set_global("model_links", _cfg.research.model_links)  # the buttons that open ChatGPT and Claude
 templates.set_global("toast_seconds", _cfg.web.toast_seconds)  # how long a confirmation message stays on screen
 
 

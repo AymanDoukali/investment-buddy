@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Briefings · {% endblock %}
 {% block content %}
+{% from "_macros.html" import problem %}
 <h1>Briefings</h1>
-<p class="lead">The political and economic news that can move your lines, in a few lines each, with the lines concerned and the direction of the effect. Python prepares the pack and the prompt from your account; you paste the prompt into ChatGPT or Claude yourself and bring the answer back. Nothing is sent from this page and nothing is fetched.</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<p class="lead">The news that can move your holdings, summarised by ChatGPT or Claude.</p>
+<details class="howto" data-howto="briefings"><summary>How it works</summary><p class="note">The political and economic news that can move your lines, in a few lines each, with the lines concerned and the direction of the effect. Python prepares the pack and the prompt from your account; you paste the prompt into ChatGPT or Claude yourself and bring the answer back. Nothing is sent from this page and nothing is fetched.</p></details>
+{% if error %}{{ problem(error) }}{% endif %}
 {% include "_week.html" %}
 <div class="card">
   <h2 class="card-title">A new briefing</h2>

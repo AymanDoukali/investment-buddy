@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Screening · {% endblock %}
 {% block content %}
-{% from "_macros.html" import hint, tip %}
+{% from "_macros.html" import hint, tip, problem %}
 <h1>Screening</h1>
-<p class="lead">Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<p class="lead">Find stocks that pass quality and growth filters.</p>
+<details class="howto" data-howto="screening"><summary>How it works</summary><p class="note">Quality and growth, United States first. TradingView's figures (unofficial source) are captured once, then filtered and ranked here with the profile below. A change of profile re-reads the stored capture: no new request.</p></details>
+{% if error %}{{ problem(error) }}{% endif %}
 {% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
 
 <div class="card">

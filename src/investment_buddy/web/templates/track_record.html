@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Track record") }} · {% endblock %}
 {% block content %}
+{% from "_macros.html" import problem, empty_state %}
 <h1>{{ _("Track record") }}</h1>
 <p class="lead">{{ _("Tick the deep dives to evaluate: each advice is compared with the world ETF since its date. The prices are IG's, in euros.") }}</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
-  <p class="card empty">{{ _("No deep dive to follow yet.") }} <a href="/research">{{ _("LLM analysis") }}</a></p>
+  {{ empty_state(_("No analysis to evaluate yet"), _("The track record compares your past advice with the world ETF. It needs at least one analysis: ask for one on the LLM analysis page."), "/research", _("Open LLM analysis")) }}
 {% else %}
   <form method="post" action="/track-record/evaluate" class="card">
     <div class="table-wrap"><table>

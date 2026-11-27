@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Orders to link") }} · {% endblock %}
 {% block content %}
+{% from "_macros.html" import problem %}
 <h1>{{ _("Orders to link") }}</h1>
 <p class="lead">{{ _("Python proposes the decision each order belongs to (same instrument, same side, placed after the decision). Nothing is linked until you confirm.") }}</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
   <p class="card empty">{{ _("No order stored yet.") }} <a href="/orders">{{ _("Orders") }}</a></p>
 {% else %}

@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Triage · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps %}
+{% from "_macros.html" import steps, problem, guide %}
 <h1>Triage of a screen</h1>
 <p class="lead">Python takes the best ranked stocks of the screen, without the ones you hold, and prepares the pack and the prompt. The model keeps the few worth a full analysis and says why it drops the others. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/screening?{{ {'profile': profile}|urlencode }}">Back to the Screening</a></p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if pack %}
 {{ steps(2, "Read") }}
+{% call guide() %}
+<li>{{ _("Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.") }}</li>
+<li>{{ _("You are taken to the next page, where you paste the model's reply.") }}</li>
+{% endcall %}
 <div class="card">
   <h2 class="card-title">The stocks to sort <small>screen {{ pack.profile }}</small></h2>
   <div class="table-wrap"><table>

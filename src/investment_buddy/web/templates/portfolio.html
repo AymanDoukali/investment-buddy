@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Portfolio · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, range_buttons %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state %}
 <h1>Portfolio</h1>
 {% if error %}
-<p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
+{{ problem(error) }}
 {% elif not data %}
-<p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures from the <a href="/raw-data">Raw data</a> page.</p>
+{{ empty_state(_("Your account has not been read yet"), _("This page shows your IG portfolio once a sync has read it: your positions, orders and transactions are read in the background and stored here."), "/sync", _("Open Sync")) }}
 {% else %}
 {% set s = data.snapshot %}
 <p class="lead" title="{{ s.captured_at_utc[:19].replace('T', ' ') }} UTC">Snapshot of {{ s.captured_at_utc|local }}.</p>

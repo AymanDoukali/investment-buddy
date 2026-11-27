@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 {% block title %}After the results · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps %}
+{% from "_macros.html" import steps, problem, guide %}
 <h1>After the results</h1>
 <p class="lead">Python takes the latest advice on this stock and the data of today, and prepares the prompt that asks the model what the results changed. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page and nothing is fetched from IG. <a href="/research">Back to the LLM analysis</a></p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if pack %}
 {{ steps(2) }}
+{% call guide() %}
+<li>{{ _("Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.") }}</li>
+<li>{{ _("You are taken to the next page, where you paste the model's reply.") }}</li>
+{% endcall %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ pack.name }} <small>{{ pack.ticker }} · {{ pack.isin or "n/a" }}</small></h2>

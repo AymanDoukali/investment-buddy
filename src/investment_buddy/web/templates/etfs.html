@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}ETFs · {% endblock %}
 {% block content %}
+{% from "_macros.html" import problem %}
 <h1>ETFs</h1>
-<p class="lead">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, in a few requests.</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<p class="lead">Find ETFs and compare them on fees and size.</p>
+<details class="howto" data-howto="etfs"><summary>How it works</summary><p class="note">The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, in a few requests.</p></details>
+{% if error %}{{ problem(error) }}{% endif %}
 
 <div class="card">
   <div class="card-head">

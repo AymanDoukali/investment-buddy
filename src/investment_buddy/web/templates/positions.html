@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Gains per stock · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, problem, empty_state %}
 <h1>Gains per stock</h1>
 {% if error %}
-  <p class="card error">{{ error }}</p>
+  {{ problem(error) }}
 {% elif not data or not data.has_data %}
-  <p class="card empty">No snapshot yet. <a href="/sync">Run a sync</a>, or import the captures in <a href="/raw-data">Raw data</a>.</p>
+  {{ empty_state(_("Your account has not been read yet"), _("The gain of each stock is worked out from your orders and your positions, which a sync reads."), "/sync", _("Open Sync")) }}
 {% else %}
   {% set d = data %}
   {% set etf = d.etf.split(":")[-1] if d.etf else _("the ETF") %}

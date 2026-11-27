@@ -125,6 +125,19 @@ summary:hover { color: var(--ink); }
 .tag.buy { background: var(--buy-bg); color: var(--buy-ink); }
 .tag.sell { background: var(--sell-bg); color: var(--sell-ink); }
 .stat .value .tag { font-size: var(--fs-md); padding: 2px var(--s3); } /* a verdict shown as the figure of a tile */
+/* The guide, the empty and error states, and the explanation that folds itself after the first visit */
+.guide { border-left: 4px solid var(--accent); }
+.guide ol { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s3); }
+.guide li { padding-left: var(--s1); }
+.guide li .btn { margin: var(--s1) var(--s1) 0 0; }
+.state { display: flex; align-items: flex-start; gap: var(--s4); }
+.state .card-title { margin-bottom: var(--s2); }
+.state p:last-child { margin-bottom: 0; }
+.op-icon.info { background: var(--tag-bg); color: var(--link); }
+.state.bad { border-left: 4px solid var(--neg); }
+.howto { margin: calc(-1 * var(--s3)) 0 var(--s5); }
+.howto > p { max-width: 75ch; margin-top: var(--s2); }
+
 /* A run in progress (spinner, steps, bar), what it ends with, the confirmation messages and the list of runs in the menu */
 .spinner { flex: none; width: 24px; height: 24px; border: 3px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
 .op { display: grid; gap: var(--s3); }

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sign, num, verdict %}
+{% from "_macros.html" import sign, num, verdict, problem %}
 {% block title %}After the results · {% endblock %}
 {% block content %}
 <h1>After the results</h1>
-<p class="lead">The advice on each stock, updated after its results: what the results said, what became of the thesis and what Python makes of the new decision. Nothing is sent from this page and nothing is fetched.</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<p class="lead">Update your advice on a stock after it has published its results.</p>
+<details class="howto" data-howto="results"><summary>How it works</summary><p class="note">The advice on each stock, updated after its results: what the results said, what became of the thesis and what Python makes of the new decision. Nothing is sent from this page and nothing is fetched.</p></details>
+{% if error %}{{ problem(error) }}{% endif %}
 {% if data %}
 <div class="card">
   <h2 class="card-title">Waiting for an update</h2>

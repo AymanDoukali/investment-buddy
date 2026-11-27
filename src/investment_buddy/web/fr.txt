@@ -99,12 +99,6 @@ Screening ·
 # Cash flows and credits
 The credit type ({{ credit_type }}) mixes deposits and other credits (for example an opening bonus). IG does not say which is which: classify each credit yourself. Your choice is stored in the database and can be changed at any time.
 	Le type de crédit ({{ credit_type }}) mélange des versements et d'autres crédits (par exemple une prime d'ouverture). IG ne dit pas lesquels sont lesquels : classez chaque crédit vous-même. Votre choix est enregistré dans la base et peut être modifié à tout moment.
-{{ error }}. Go to the
-	{{ error }}. Allez à la page
-page.
-	.
-No credit yet. Import a transactions capture from the
-	Aucun crédit pour l'instant. Importez une capture des transactions depuis la page
 Date
 	Date
 Amount ({{ currency }})
@@ -215,10 +209,6 @@ One click runs Edge in the background on your IG session, loads the portfolio, a
 	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un snapshot, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env. Pour suivre un lancement ou vous connecter à la main, exécutez
 
 # Portfolio
-No snapshot yet.
-	Aucun snapshot pour l'instant.
-, or import the captures from the
-	, ou importez les captures depuis la page
 Total value
 	Valeur totale
 Positions value
@@ -305,10 +295,6 @@ No transactions capture imported yet.
 	Aucune capture de transactions importée pour l'instant.
 
 # Performance
-Not enough data yet.
-	Pas encore assez de données.
-, or import the captures in
-	, ou importez les captures dans la page
 Portfolio value on {{ d.end }}
 	Valeur du portefeuille au {{ d.end }}
 {{ "%.2f"|format(d.invested) }} {{ currency }} put in since {{ d.first_flow }}
@@ -455,12 +441,6 @@ Total = realized + unrealized + dividends. Bought and sold are the cash that mov
 	{{ d.vs_etf_missing }} instrument(s) affichent n/a : leur premier ordre précède la première bougie enregistrée.
 
 # History
-Not enough data yet. The charts need at least 2 snapshots or IG's daily value history: import the captures from the
-	Pas encore assez de données. Les graphiques demandent au moins 2 snapshots ou l'historique de valeur quotidien d'IG : importez les captures depuis la page
-page, or
-	, ou
-run a sync
-	lancez une synchronisation
 Price of a position
 	Prix d'une position
 Price of the selected position with its average cost and quantity
@@ -483,12 +463,6 @@ None between the first and the last of the {{ data.snapshot_count }} snapshots.
 	Aucun entre le premier et le dernier des {{ data.snapshot_count }} snapshots.
 
 # Orders
-No executed order stored yet.
-	Aucun ordre exécuté enregistré pour l'instant.
-Run a sync
-	Lancez une synchronisation
-(the collector opens the executed orders page), or import the captures in
-	(le collecteur ouvre la page des ordres exécutés), ou importez les captures dans la page
 Filled orders
 	Ordres exécutés
 bought {{ "%.2f"|format(c.buys) }} · sold {{ "%.2f"|format(c.sells) }} {{ currency }}
@@ -561,12 +535,8 @@ No order matches this filter.
 # Follow-up
 How the best {{ data.n if data else "" }} stocks of each followed screen did after each capture, next to the reference ETFs over the same dates. Followed screens are chosen on the Screening page.
 	Comment les {{ data.n if data else "" }} meilleures actions de chaque screen suivi ont évolué après chaque capture, à côté des ETF de référence aux mêmes dates. Les screens suivis se choisissent sur la page Screening.
-Nothing to follow yet. On
-	Rien à suivre pour l'instant. Sur la page
 Screening
 	Screening
-, capture the universe and click "Follow every day" on a screen: every later capture is then evaluated and kept.
-	, capturez l'univers et cliquez sur « Suivre chaque jour » sur un screen : chaque capture suivante est alors évaluée et conservée.
 Changes are TradingView's closes in the listing's unit (the exchange rate is ignored), equal weights, over the stocks priced in both captures. The latest capture has nothing after it yet. The ETFs are IG's closes of the last closed day on or before each date: a gap of a day or two is normal and short periods compare badly. The past performance of a screen says little about the next one.
 	Les variations sont les clôtures de TradingView dans l'unité de la cotation (le taux de change est ignoré), à poids égaux, sur les actions cotées dans les deux captures. La dernière capture n'a encore rien après elle. Les ETF sont les clôtures d'IG du dernier jour clôturé à cette date ou avant : un écart d'un jour ou deux est normal et les périodes courtes se comparent mal. La performance passée d'un screen en dit peu sur la suivante.
 Capture (UTC)
@@ -605,14 +575,6 @@ Add
 	Ajouter
 The ISIN is what identifies an instrument (a ticker is not unique). The next sync searches each new instrument on IG by its ISIN, then fetches its daily bars (euros). TradingView's figures come from the latest capture, in the listing's unit.
 	L'ISIN identifie un instrument (un ticker n'est pas unique). La prochaine synchronisation cherche chaque nouvel instrument sur IG par son ISIN, puis récupère ses bougies quotidiennes (euros). Les chiffres de TradingView viennent de la dernière capture, dans l'unité de la cotation.
-No database yet. Capture the universe on
-	Pas encore de base de données. Capturez d'abord l'univers sur la page
-first.
-	.
-The watchlist is empty. Use the Watch button in the ranking of
-	La watchlist est vide. Utilisez le bouton Watch dans le classement de la page
-, or add an ISIN above.
-	, ou ajoutez un ISIN ci-dessus.
 Name, ISIN, sector
 	Nom, ISIN, secteur
 Sector
@@ -1028,10 +990,6 @@ LLM answer
 	Réponse LLM
 LLM answer ·
 	Réponse LLM ·
-This pack is not stored. Build it on the
-	Ce dossier n'est pas enregistré. Préparez-le sur la page
-page and copy its prompt first.
-	et copiez d'abord son prompt.
 Copy the prompt again
 	Copier à nouveau le prompt
 Data of
@@ -1330,8 +1288,6 @@ The pack holds what your account holds and where it is exposed; the model brings
 	{{ pack.lines }} lignes
 The answer must end with one JSON block. The copy takes you to the page where you paste the answer. The first valid answer is shown; you may ask several models and browse their answers.
 	La réponse doit se terminer par un bloc JSON. La copie vous emmène sur la page où coller la réponse. La première réponse valide est affichée ; vous pouvez interroger plusieurs modèles et parcourir leurs réponses.
-This briefing is not stored. Prepare it on the
-	Ce briefing n'est pas enregistré. Préparez-le sur la page
 Event
 	Événement
 Lines it may move
@@ -1436,8 +1392,6 @@ Today ·
 	Aujourd'hui ·
 Today
 	Aujourd'hui
-No snapshot yet: there is nothing to show.
-	Aucun snapshot pour l'instant : il n'y a rien à afficher.
 Open Sync
 	Ouvrir la synchronisation
 The comparison with an ETF needs the history of the account value and your deposits: run a sync.
@@ -1476,14 +1430,30 @@ Details of the analysis
 	Détails de l'analyse
 Prompt copied ✓
 	Prompt copié ✓
-Paste it into ChatGPT or Claude, then bring the reply back here.
-	Collez-le dans ChatGPT ou Claude, puis rapportez la réponse ici.
 Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.
 	Choisissez le modèle dans la liste : seuls les modèles nommés comptent dans l'avis conjoint, et seulement la première réponse de chacun.
 Fair value
 	Valeur juste
 All columns
 	Toutes les colonnes
+How it works
+	Comment ça marche
+Reads your IG account and keeps a copy here.
+	Lit votre compte IG et en garde une copie ici.
+Prepare the data of one stock, ask ChatGPT or Claude for an opinion, then decide.
+	Préparez les données d'une valeur, demandez un avis à ChatGPT ou Claude, puis décidez.
+The news that can move your holdings, summarised by ChatGPT or Claude.
+	Les nouvelles qui peuvent faire bouger vos lignes, résumées par ChatGPT ou Claude.
+Find stocks that pass quality and growth filters.
+	Trouvez des actions qui passent des filtres de qualité et de croissance.
+Find ETFs and compare them on fees and size.
+	Trouvez des ETFs et comparez-les sur les frais et la taille.
+Update your advice on a stock after it has published its results.
+	Mettez à jour votre conseil sur une valeur après la publication de ses résultats.
+See how the best stocks of the screens you follow did afterwards.
+	Voyez comment les meilleures actions des screens que vous suivez ont évolué ensuite.
+It is in your clipboard.
+	Il est dans votre presse-papiers.
 
 [strings]
 Capture the ETFs
@@ -2248,6 +2218,112 @@ Asking TradingView for the stocks. Keep this page open: the ranking appears when
 	Demande des actions à TradingView. Gardez cette page ouverte : le classement apparaît à la fin.
 Asking TradingView for the ETFs. Keep this page open: the list appears when it is done.
 	Demande des ETFs à TradingView. Gardez cette page ouverte : la liste apparaît à la fin.
+Open {name}
+	Ouvrir {name}
+This page could not be shown
+	Cette page n'a pas pu s'afficher
+Nothing was changed. Reload the page; if it comes back, run a Sync and try again.
+	Rien n'a été modifié. Rechargez la page ; si le message revient, lancez une synchronisation et réessayez.
+To do now
+	À faire maintenant
+The action failed
+	L'action a échoué
+Welcome: to start
+	Bienvenue : pour commencer
+Open Sync and press Run sync.
+	Ouvrez la synchronisation et appuyez sur Lancer la synchronisation.
+The sync reads your IG account in the background with Edge. If IG asks you to log in, the Sync page explains how.
+	La synchronisation lit votre compte IG en arrière-plan avec Edge. Si IG demande de vous connecter, la page de synchronisation explique comment faire.
+Wait: the menu shows the progress and tells you when it is done. Then come back here: your account, your to-do list and the comparison with an ETF appear.
+	Patientez : le menu montre la progression et vous prévient à la fin. Revenez ensuite ici : votre compte, votre liste « À faire » et la comparaison avec un ETF apparaissent.
+No history to draw yet
+	Pas encore d'historique à tracer
+The charts need at least two readings of your account, or IG's daily value history. Each sync adds a reading.
+	Les graphiques ont besoin d'au moins deux relevés de votre compte, ou de l'historique de valeur quotidien d'IG. Chaque synchronisation ajoute un relevé.
+No deposit read yet
+	Aucun versement lu pour l'instant
+Your deposits and other credits come from the transactions of your IG account, which a sync reads.
+	Vos versements et autres crédits viennent des transactions de votre compte IG, qu'une synchronisation lit.
+Your account has not been read yet
+	Votre compte n'a pas encore été lu
+This page shows your IG portfolio once a sync has read it: your positions, orders and transactions are read in the background and stored here.
+	Cette page montre votre portefeuille IG une fois qu'une synchronisation l'a lu : vos positions, ordres et transactions sont lus en arrière-plan et enregistrés ici.
+No order read yet
+	Aucun ordre lu pour l'instant
+Your executed orders come from IG: a sync reads them.
+	Vos ordres exécutés viennent d'IG : une synchronisation les lit.
+Not enough data to compare yet
+	Pas encore assez de données pour comparer
+The comparison needs the value history of your account and your deposits: a sync reads both.
+	La comparaison a besoin de l'historique de valeur de votre compte et de vos versements : une synchronisation lit les deux.
+The gain of each stock is worked out from your orders and your positions, which a sync reads.
+	Le gain de chaque valeur est calculé à partir de vos ordres et de vos positions, qu'une synchronisation lit.
+No screen is followed yet
+	Aucun screen n'est suivi pour l'instant
+On the Screening page, capture the stocks and press Follow every day on a screen: each later capture is then evaluated and kept here.
+	Sur la page Screening, capturez les actions et appuyez sur Suivre chaque jour sur un screen : chaque capture suivante est alors évaluée et conservée ici.
+Open Screening
+	Ouvrir le Screening
+Nothing to follow yet
+	Rien à suivre pour l'instant
+Capture the stocks on the Screening page first: its ranking has a Watch button next to each stock.
+	Capturez d'abord les actions sur la page Screening : son classement a un bouton Watch à côté de chaque valeur.
+Your watchlist is empty
+	Votre liste de suivi est vide
+Press Watch next to a stock in the Screening ranking, or type an ISIN above.
+	Appuyez sur Watch à côté d'une valeur du classement Screening, ou saisissez un ISIN ci-dessus.
+No analysis to evaluate yet
+	Aucune analyse à évaluer pour l'instant
+The track record compares your past advice with the world ETF. It needs at least one analysis: ask for one on the LLM analysis page.
+	Le suivi des conseils compare vos conseils passés à l'ETF monde. Il lui faut au moins une analyse : demandez-en une sur la page Analyse LLM.
+Open LLM analysis
+	Ouvrir l'analyse LLM
+This pack is not stored
+	Ce dossier n'est pas enregistré
+It was deleted, or its prompt was never copied. Start again from the LLM analysis page.
+	Il a été supprimé, ou son prompt n'a jamais été copié. Recommencez depuis la page Analyse LLM.
+This briefing is not stored
+	Ce briefing n'est pas enregistré
+It was deleted, or its prompt was never copied. Prepare it again on the Briefings page.
+	Il a été supprimé, ou son prompt n'a jamais été copié. Préparez-le à nouveau depuis la page Briefings.
+Open Briefings
+	Ouvrir les briefings
+Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.
+	Appuyez sur Copier le prompt : cela copie le texte de la zone ci-dessous, qui contient les données et la question pour le modèle.
+You are taken to the next page, where you paste the model's reply.
+	Vous êtes emmené sur la page suivante, où vous collez la réponse du modèle.
+Open ChatGPT or Claude
+	Ouvrez ChatGPT ou Claude
+Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.
+	Collez le prompt et envoyez-le. Il est déjà dans votre presse-papiers si vous avez appuyé sur Copier le prompt ; sinon appuyez sur Copier à nouveau le prompt.
+Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.
+	Attendez la réponse complète. Le modèle doit chercher sur le web : une réponse qui ne l'a pas fait n'est pas comptée dans l'avis conjoint.
+Copy the entire reply, paste it in the box below, pick the model in the list, then press Check the answer.
+	Copiez la réponse entière, collez-la dans la zone ci-dessous, choisissez le modèle dans la liste, puis appuyez sur Vérifier la réponse.
+Read the stocks the model finds worth a full analysis, and why it drops the others.
+	Lisez les valeurs que le modèle juge dignes d'une analyse complète, et pourquoi il écarte les autres.
+For each stock you want to look at, press Deep dive: it prepares the full analysis of that stock.
+	Pour chaque valeur à examiner, appuyez sur Analyse approfondie : cela prépare l'analyse complète de cette valeur.
+Read the priorities the model gives to your account, position by position.
+	Lisez les priorités que le modèle donne à votre compte, position par position.
+For each priority, choose Done if you follow it, Not done if you wait, or I disagree if you decide otherwise.
+	Pour chaque priorité, choisissez Fait si vous la suivez, Pas fait si vous attendez, ou Pas d'accord si vous décidez autrement.
+Nothing is ordered for you: you place any order yourself on IG, and the Today page then offers to link it.
+	Rien n'est commandé à votre place : vous passez vous-même tout ordre sur IG, puis la page Aujourd'hui propose de le rattacher.
+Read the decision at the top of the card: what the model says, and what Python's rules make of it.
+	Lisez la décision en haut de la carte : ce que dit le modèle, et ce que les règles de Python en font.
+Choose Done if you follow it, Not done if you wait, or I disagree if you decide otherwise. A note is optional.
+	Choisissez Fait si vous la suivez, Pas fait si vous attendez, ou Pas d'accord si vous décidez autrement. Une note est facultative.
+Read the events: for each one, the holdings it may move and the direction.
+	Lisez les événements : pour chacun, les lignes qu'il peut faire bouger et dans quel sens.
+It is the model's reading of the news, never an order to buy or sell. To cross-check, ask a second model: its answer is shown next to this one, with arrows to browse.
+	C'est la lecture des nouvelles par le modèle, jamais un ordre d'achat ou de vente. Pour recouper, interrogez un second modèle : sa réponse s'affiche à côté de celle-ci, avec des flèches pour parcourir.
+Type the ticker or the ISIN of the stock you want to analyse, for example AAPL.
+	Saisissez le ticker ou l'ISIN de la valeur à analyser, par exemple AAPL.
+Press Prepare the pack: Python gathers the data of the stock and writes the question for the model.
+	Appuyez sur Préparer le dossier : Python rassemble les données de la valeur et rédige la question pour le modèle.
+You then copy that question and ask ChatGPT or Claude yourself. Nothing is sent from this page.
+	Vous copiez ensuite cette question et la posez vous-même à ChatGPT ou Claude. Rien n'est envoyé depuis cette page.
 
 [js]
 Light mode

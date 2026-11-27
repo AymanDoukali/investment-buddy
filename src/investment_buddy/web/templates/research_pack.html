@@ -1,15 +1,40 @@
 {% extends "base.html" %}
 {% block title %}LLM answer · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links %}
 <h1>LLM answer</h1>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
-  <p class="empty">This pack is not stored. Build it on the <a href="/research">LLM analysis</a> page and copy its prompt first.</p>
+  {{ empty_state(_("This pack is not stored"), _("It was deleted, or its prompt was never copied. Start again from the LLM analysis page."), "/research", _("Open LLM analysis")) }}
 {% else %}
 {% set p = data.pack %}
 {{ steps(4 if data.answers|selectattr("valid")|list else 3, "Read" if data.kind == "triage" else "Decide") }}
-{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> Paste it into ChatGPT or Claude, then bring the reply back here.</p>{% endif %}
+{% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> It is in your clipboard.</p>{% endif %}
+{% if not data.answers|selectattr("valid")|list %}
+{% call guide() %}
+<li>{{ _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
+<li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
+<li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
+<li>{{ _("Copy the entire reply, paste it in the box below, pick the model in the list, then press Check the answer.") }}</li>
+{% endcall %}
+{% elif data.kind == "triage" %}
+{% call guide() %}
+<li>{{ _("Read the stocks the model finds worth a full analysis, and why it drops the others.") }}</li>
+<li>{{ _("For each stock you want to look at, press Deep dive: it prepares the full analysis of that stock.") }}</li>
+{% endcall %}
+{% elif data.kind == "portfolio_review" %}
+{% call guide() %}
+<li>{{ _("Read the priorities the model gives to your account, position by position.") }}</li>
+<li>{{ _("For each priority, choose Done if you follow it, Not done if you wait, or I disagree if you decide otherwise.") }}</li>
+<li>{{ _("Nothing is ordered for you: you place any order yourself on IG, and the Today page then offers to link it.") }}</li>
+{% endcall %}
+{% else %}
+{% call guide() %}
+<li>{{ _("Read the decision at the top of the card: what the model says, and what Python's rules make of it.") }}</li>
+<li>{{ _("Choose Done if you follow it, Not done if you wait, or I disagree if you decide otherwise. A note is optional.") }}</li>
+<li>{{ _("Nothing is ordered for you: you place any order yourself on IG, and the Today page then offers to link it.") }}</li>
+{% endcall %}
+{% endif %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
@@ -29,7 +54,7 @@
   <h2 class="card-title">Paste the answer</h2>
   <form method="post" action="/research/answer">
     <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"{% if copied %} autofocus{% endif %}></label>
+    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
       <datalist id="models">{% for m in model_names %}<option value="{{ m }}">{% endfor %}</datalist></div>
     <p class="note flush">Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.</p>
     <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>

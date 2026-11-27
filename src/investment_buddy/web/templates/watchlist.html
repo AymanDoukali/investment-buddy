@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Watchlist · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, problem, empty_state %}
 {% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
 <h1>Watchlist</h1>
 <p class="lead">The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.</p>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ problem(error) }}{% endif %}
 
 <div class="card">
   <h2 class="card-title">Add by hand</h2>
@@ -19,9 +19,9 @@
 </div>
 
 {% if data is none %}
-  <p class="card empty">No database yet. Capture the universe on <a href="/screening">Screening</a> first.</p>
+  {{ empty_state(_("Nothing to follow yet"), _("Capture the stocks on the Screening page first: its ranking has a Watch button next to each stock."), "/screening", _("Open Screening")) }}
 {% elif not data["items"] %}
-  <p class="card empty">The watchlist is empty. Use the Watch button in the ranking of <a href="/screening">Screening</a>, or add an ISIN above.</p>
+  {{ empty_state(_("Your watchlist is empty"), _("Press Watch next to a stock in the Screening ranking, or type an ISIN above."), "/screening", _("Open Screening")) }}
 {% else %}
   <div class="card">
     <div class="toolbar">

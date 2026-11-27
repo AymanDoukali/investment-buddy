@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Follow-up · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign %}
+{% from "_macros.html" import sign, problem, empty_state %}
 {% macro pct(x) %}{{ "%+.1f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
 <h1>Follow-up</h1>
-<p class="lead">How the best {{ data.n if data else "" }} stocks of each followed screen did after each capture, next to the reference ETFs over the same dates. Followed screens are chosen on the Screening page.</p>
+<p class="lead">See how the best stocks of the screens you follow did afterwards.</p>
+<details class="howto" data-howto="follow"><summary>How it works</summary><p class="note">How the best {{ data.n if data else "" }} stocks of each followed screen did after each capture, next to the reference ETFs over the same dates. Followed screens are chosen on the Screening page.</p></details>
 {% if error %}
-  <p class="card error">{{ error }}</p>
+  {{ problem(error) }}
 {% elif not data or not data.screens %}
-  <p class="card empty">Nothing to follow yet. On <a href="/screening">Screening</a>, capture the universe and click "Follow every day" on a screen: every later capture is then evaluated and kept.</p>
+  {{ empty_state(_("No screen is followed yet"), _("On the Screening page, capture the stocks and press Follow every day on a screen: each later capture is then evaluated and kept here."), "/screening", _("Open Screening")) }}
 {% else %}
   <p class="note">Changes are TradingView's closes in the listing's unit (the exchange rate is ignored), equal weights, over the stocks priced in both captures. The latest capture has nothing after it yet. The ETFs are IG's closes of the last closed day on or before each date: a gap of a day or two is normal and short periods compare badly. The past performance of a screen says little about the next one.</p>
   {% for s in data.screens %}

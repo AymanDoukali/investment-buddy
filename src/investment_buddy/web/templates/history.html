@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}History · {% endblock %}
 {% block content %}
+{% from "_macros.html" import problem, empty_state %}
 <h1>History</h1>
 {% if error %}
-<p class="card error">{{ error }}. Go to the <a href="/raw-data">Raw data</a> page.</p>
+{{ problem(error) }}
 {% elif not data or not data.has_data %}
-<p class="card empty">Not enough data yet. The charts need at least 2 snapshots or IG's daily value history: import the captures
-  from the <a href="/raw-data">Raw data</a> page, or <a href="/sync">run a sync</a>.</p>
+{{ empty_state(_("No history to draw yet"), _("The charts need at least two readings of your account, or IG's daily value history. Each sync adds a reading."), "/sync", _("Open Sync")) }}
 {% else %}
 <div class="card">
   <h2 class="card-title">Price of a position</h2>
