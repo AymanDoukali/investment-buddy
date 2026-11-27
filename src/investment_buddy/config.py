@@ -356,6 +356,7 @@ class PortfolioReview(BaseModel):
     max_reviewed: int = Field(ge=1)
     stale_analysis_days: int = Field(ge=1)
     earnings_within_days: int = Field(ge=1)
+    sector_flag_positions: int = Field(ge=1)  # a sector over its cap is flagged on its heaviest positions only
     max_snapshot_age_days: int = Field(ge=0)
     screen_candidates: int = Field(ge=0)
     fields: list[str]

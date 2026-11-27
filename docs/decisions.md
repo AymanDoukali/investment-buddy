@@ -364,3 +364,10 @@ Context: different models give different estimates and decisions on the same pac
 - Measured (2026-11-27, read-only): the scanner accepts 88,750 codes in one `name IN [...]` and refuses 90,000 (HTTP 413, body too large). `screening.max_names_per_request` is 5,000, about 17 times below; the catalogue (6,773 codes) is asked in 2 requests plus 1 for the ISINs.
 - Consequence to watch: the ranks of the screening are percentiles inside a peer group; the group is now what IG offers, so the new ranks are not comparable with those of the captures taken before this date (which are not modified). A held ISIN shown under a code IG does not use (GOOG) is marked "Not in IG" in the table of the Screening page.
 - Not verified: a real capture with this code (the tests have no network).
+
+## 2026-11-27 — A high conviction aims at the cap of the stock; the sector flag keeps to the heaviest positions (owner's answers)
+
+- Sizing: BUY and ADD with a high conviction now aim at the cap of the stock instead of 5 %: 12 % if no other stock is above 10 %, else 10 % (the one stock allowed above 10 % is never named: whichever is alone above it). Medium (3.5 %) and low (2 %) are unchanged, and so is TRIM (it reads the table as before). An ETF has no cap, so a high conviction on an ETF still aims at 5 %. A stock not held counts as a stock. Cash, sector cap and minimum order still apply, and nothing is sold for a cap. `sizing.suggest` reads `portfolio.stock_cap`.
+- Risk to keep in mind: the conviction is the lowest of all the models in a joint opinion, but a single "high" now means up to 12 % of the account in one stock.
+- Review: a sector over its cap is flagged on its 3 heaviest positions only (`research.portfolio_review.sector_flag_positions`), so it no longer fills the 12 positions judged in full.
+- Not verified: the effect on the real account (read-only check pending).

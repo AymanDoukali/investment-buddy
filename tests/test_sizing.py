@@ -23,8 +23,8 @@ def _account(tmp_path, held: dict[str, str], total="10000"):
 
 def test_a_buy_aims_at_the_target_weight_and_is_limited_by_the_cash_the_caps_and_the_minimum(tmp_path):
     conn = _account(tmp_path, {"BBB": "2200"})  # 22 % of the account in Tech, 7,800 euros of cash
-    buy = sizing.suggest(conn, ISIN["DDD"], "Health", "BUY", "high")  # a new stock: 5 % of 10,000
-    assert (buy["kind"], buy["amount"], buy["note"], buy["weight_after"]) == ("buy", Decimal(500), "to reach the target weight", 5.0)
+    buy = sizing.suggest(conn, ISIN["DDD"], "Health", "BUY", "high")  # a new stock, high conviction: BBB (22 %) already holds the place above 10 %, so 10 % of 10,000
+    assert (buy["kind"], buy["amount"], buy["note"], buy["weight_after"]) == ("buy", Decimal(1000), "to reach the target weight", 10.0)
     assert sizing.suggest(conn, ISIN["DDD"], "Health", "BUY", "medium")["amount"] == Decimal(350)  # 3.5 %
     tech = sizing.suggest(conn, ISIN["CCC"], "Tech", "BUY", "high")  # the sector has 22 %: room for 3 % only (cap 25 %)
     assert tech["amount"] == Decimal(300) and tech["note"] == "capped by the maximum weight of the sector" and tech["sector_weight"] == 22.0
@@ -42,8 +42,19 @@ def test_a_cap_already_exceeded_stops_new_buying_and_sells_nothing(tmp_path):
     assert blocked["kind"] == "none" and blocked["note"] == "the maximum weight of the sector is reached" and blocked["sector_weight"] == 27.0
     assert sizing.suggest(conn, ISIN["BBB"], "Tech", "HOLD", "high")["kind"] == "none"  # and the stock above the cap is not sold for it
     assert sizing.suggest(conn, ISIN["DDD"], "Health", "BUY", "high")["kind"] == "buy"  # another sector is open
-    at_target = sizing.suggest(_account(tmp_path / "t", {"DDD": "500"}), ISIN["DDD"], "Health", "ADD", "high")  # already 5 %
+    at_target = sizing.suggest(_account(tmp_path / "t", {"DDD": "1200"}), ISIN["DDD"], "Health", "ADD", "high")  # already 12 %
     assert at_target["kind"] == "none" and at_target["note"] == "already at or above the target weight"
+
+
+def test_a_high_conviction_aims_at_the_cap_of_the_stock_and_only_one_stock_may_pass_10_percent(tmp_path):
+    conn = _account(tmp_path, {"DDD": "1100"})  # DDD is the one stock above 10 %: it may go up to 12 %, no further
+    add = sizing.suggest(conn, ISIN["DDD"], "Health", "ADD", "high")
+    assert (add["amount"], add["weight_after"]) == (Decimal(100), 12.0)
+    assert sizing.suggest(conn, ISIN["DDD"], "Health", "ADD", "medium")["note"] == "already at or above the target weight"  # a medium one stays at 3.5 %
+    other = sizing.suggest(conn, ISIN["CCC"], "Tech", "BUY", "high")  # another stock may not follow: 10 % at most
+    assert (other["amount"], other["weight_after"]) == (Decimal(1000), 10.0)
+    free = _account(tmp_path / "free", {"DDD": "500"})  # nobody above 10 %: a new stock may take the top place
+    assert sizing.suggest(free, ISIN["CCC"], "Tech", "BUY", "high")["amount"] == Decimal(1200)
 
 
 def test_trim_sells_down_to_the_target_and_exit_sells_everything(tmp_path):
@@ -68,4 +79,4 @@ def test_the_surer_the_model_is_of_a_sale_the_lower_the_weight_it_aims_at(tmp_pa
     conn = _account(tmp_path, {"AAA": "1000"})  # 10 % of the account
     assert sizing.suggest(conn, ISIN["AAA"], "Tech", "TRIM", "high")["amount"] == Decimal(800)  # down to 2 %
     assert sizing.suggest(conn, ISIN["AAA"], "Tech", "TRIM", "low")["amount"] == Decimal(500)  # down to 5 %: the model is not sure of the sale
-    assert sizing.suggest(conn, ISIN["AAA"], "Tech", "ADD", "high")["kind"] == "none"  # BUY and ADD read the table the other way round: 5 % aimed, 10 % held
+    assert sizing.suggest(conn, ISIN["AAA"], "Tech", "ADD", "low")["kind"] == "none"  # BUY and ADD read the table the other way round: 2 % aimed, 10 % held

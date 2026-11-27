@@ -225,6 +225,7 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     max_reviewed: 12 # positions the model must judge in full; the others get ok or look. Chosen by flags first, then by weight
     stale_analysis_days: 90 # an analysis older than this is flagged
     earnings_within_days: 21 # results due within this many days of the snapshot are flagged
+    sector_flag_positions: 3 # a sector over its cap is flagged on this many of its heaviest positions only
     max_snapshot_age_days: 3 # an older snapshot is flagged in the pack: the weights may have moved
     screen_candidates: 5 # best ranked stocks of the latest screen (default profile) offered for the cash, besides the watchlist
     fields: [

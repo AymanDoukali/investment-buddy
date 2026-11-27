@@ -174,3 +174,12 @@ def test_the_attention_list_flags_a_stock_only_above_its_own_cap(tmp_path):
     assert all("over_stock_cap" in r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26)))
     h["rows"][0]["kind"] = "ETF"  # an ETF has no cap, and the other stock is then alone above 10 %
     assert not any("over_stock_cap" in r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26)))
+
+
+def test_a_sector_over_its_cap_is_flagged_on_its_heaviest_positions_only(tmp_path, monkeypatch):
+    from datetime import date
+    h = portfolio.holdings(_account(tmp_path, HELD))  # Tech (AAA 30 %, BBB 4 %) is at 34 %, over the cap of 25 %
+    flags = lambda: {r["name"]: "over_sector_cap" in r["flags"] for r in portfolio.attention(h, {}, date(2026, 11, 26))}  # noqa: E731
+    assert flags() == {"AAA": True, "BBB": True, "DDD": False}
+    monkeypatch.setattr(config.get().research.portfolio_review, "sector_flag_positions", 1)
+    assert flags() == {"AAA": True, "BBB": False, "DDD": False}

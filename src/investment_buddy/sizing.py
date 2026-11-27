@@ -1,15 +1,16 @@
 """The order Python suggests next to a decision (phase 3, docs/decisions.md 2026-11-26): an amount in euros, never a quantity,
 because the owner places his orders on IG as an amount. The LLM gives an action and a conviction; the size is computed here.
 
-BUY and ADD aim at a target weight of the account that depends on the conviction, limited by the maximum weight of a stock, the
-maximum weight of the sector and the cash. The caps only stop new buying: a position already above a cap is never sold for it.
+BUY and ADD aim at a target weight of the account that depends on the conviction (a high conviction aims at the cap of the stock:
+12 % for the one stock allowed above 10 %, 10 % otherwise; an ETF has no cap), limited by the cap of the stock, the maximum weight
+of the sector and the cash. The caps only stop new buying: a position already above a cap is never sold for it.
 TRIM sells down to a target weight too, but the conviction of a sale is the confidence in selling: the surer the model, the lower the
 target (the table of BUY and ADD read the other way round). EXIT sells the whole position. An order below the minimum amount is not proposed."""
 
 import sqlite3
 from decimal import ROUND_DOWN, Decimal
 
-from investment_buddy import config, db, screener
+from investment_buddy import config, db, portfolio, screener
 
 ZERO = Decimal(0)
 SELLING = {"low": "high", "medium": "medium", "high": "low"}  # conviction of a TRIM -> the conviction whose target weight it aims at
@@ -51,7 +52,15 @@ def suggest(conn: sqlite3.Connection, isin: str | None, sector: str | None, acti
     target = total * cfg.target_weight_pct[conviction] / 100
 
     if action in ("BUY", "ADD"):
-        rooms = {"target": target - held, "stock": total * cfg.max_stock_weight_pct / 100 - held}
+        rows = (portfolio.holdings(conn) or {"rows": []})["rows"]
+        row = next((r for r in rows if isin and r["isin"] == isin), None) or {"kind": "stock", "weight": 0.0}  # a stock not held is a stock
+        cap = portfolio.stock_cap(rows, row)  # None for an ETF; 12 % if no other stock is above the usual cap, else the usual one
+        if conviction == "high" and cap is not None:  # a high conviction may go up to the cap of the stock (owner, 2026-11-27)
+            target = total * Decimal(str(cap)) / 100
+            out["target_pct"] = cap
+        rooms = {"target": target - held}
+        if cap is not None:
+            rooms["stock"] = total * Decimal(str(cap)) / 100 - held
         if sector_value is not None:
             rooms["sector"] = total * cfg.max_sector_weight_pct / 100 - sector_value
         if cash is not None:

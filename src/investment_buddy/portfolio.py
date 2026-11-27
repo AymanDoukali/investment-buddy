@@ -99,12 +99,14 @@ def attention(h: dict, known: dict[str, dict], as_of: date) -> list[dict]:
     """Every row of `h` with its flags and score, the first `max_reviewed` (most flagged, then heaviest) marked `reviewed`. Sorted so."""
     cfg = config.get().research
     rc, sz = cfg.portfolio_review, cfg.sizing
+    heaviest = {s: {id(r) for r in sorted((r for r in h["rows"] if r["sector"] == s), key=lambda r: -r["weight"])[:rc.sector_flag_positions]}
+                for s, w in h["sectors"].items() if w > float(sz.max_sector_weight_pct)}  # the sector flag would else fill the whole review
     for r in h["rows"]:
         f, a = [], known.get(r["isin"])
         cap = stock_cap(h["rows"], r)
         if cap is not None and r["weight"] > cap:
             f.append("over_stock_cap")
-        if r["sector"] and h["sectors"][r["sector"]] > float(sz.max_sector_weight_pct):
+        if r["sector"] and id(r) in heaviest.get(r["sector"], ()):
             f.append("over_sector_cap")
         if a is None:
             f.append("never_analysed")
