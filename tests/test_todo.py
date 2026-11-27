@@ -14,6 +14,13 @@ def test_the_most_urgent_comes_first_and_every_line_is_counted_once():
     assert kinds == ["rule", "kill", "entry", "chance", "results", "credits", "orders", "triage", "stale"]
 
 
+def test_the_checklist_needs_transactions_read_and_every_deposit_classified():
+    steps = {s["key"]: s for s in todo.onboarding(True, True, None, False, False)}
+    assert not steps["deposits"]["done"]  # nothing read yet is not "nothing to classify"
+    assert todo.onboarding(True, True, 0, False, False)[2]["done"] and not todo.onboarding(True, True, 2, False, False)[2]["done"]
+    assert [s["optional"] for s in todo.onboarding(False, False, None, False, False)] == [False, False, False, True, True]
+
+
 def test_nothing_to_do_is_an_empty_list_and_credits_alone_still_count():
     assert todo.items(None, None) == []
     assert [i["kind"] for i in todo.items(None, {"count": 1, "total": "5.00"})] == ["credits"]

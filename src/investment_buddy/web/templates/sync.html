@@ -4,6 +4,7 @@
 <h1>Sync</h1>
 <p class="lead">Reads your IG account and keeps a copy here.</p>
 <details class="howto" data-howto="sync"><summary>How it works</summary><p class="note">One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day.
-  An expired session is renewed with the login from .env. To watch a run or log in by hand, run <code>uv run python -m investment_buddy.collect --visible</code>.</p></details>
+  An expired session is renewed with the login from .env.</p></details>
 {% include "_sync_panel.html" %}
+<details class="howto" data-howto="sync-auto"><summary>Advanced</summary><p class="note">To watch a run or log in by hand, run <code>uv run python -m investment_buddy.collect --visible</code> in a terminal.</p></details>
 {% endblock %}

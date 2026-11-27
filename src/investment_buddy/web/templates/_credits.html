@@ -14,6 +14,13 @@
     </div>
     {% endfor %}
   </div>
+  {% if totals.unclassified.count %}
+  <div class="card strip">
+    <p>{{ _("{n} credit(s) ({total} {currency}) have no role yet.", n=totals.unclassified.count, total=totals.unclassified.total, currency=currency) }}</p>
+    <form method="post" action="/cash-flows/role-all" data-confirm="{{ _('Mark {n} credit(s) ({total} {currency}) as deposits?', n=totals.unclassified.count, total=totals.unclassified.total, currency=currency) }}">
+      <input type="hidden" name="next" value="/cash-flows"><button>{{ _("Mark them all as deposits") }}</button></form>
+  </div>
+  {% endif %}
   <div class="card">
     <div class="table-wrap tall">
       <table>

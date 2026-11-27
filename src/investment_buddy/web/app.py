@@ -158,11 +158,13 @@ templates.set_global("toast_seconds", _cfg.web.toast_seconds)  # how long a conf
 def home(request: Request):
     data = error = perf = brief = brief_error = None
     items: list[dict] = []
+    steps = _onboarding(None, False)
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 data = db.latest_snapshot(conn)
+                steps = _onboarding(conn, data is not None)
                 try:
                     brief, items = _todo(conn, fresh=True)
                 except Exception as e:  # noqa: BLE001 (the briefing is a help: whatever breaks in it must not take the page down)
@@ -182,7 +184,18 @@ def home(request: Request):
         hours = (datetime.now(timezone.utc) - datetime.fromisoformat(snap["captured_at_utc"])).total_seconds() / 3600
         age = tr("{n} h ago", n=round(hours)) if hours < 48 else tr("{n} days ago", n=round(hours / 24))
     return templates.TemplateResponse(request, "home.html", {"page": "home", "data": data, "error": error, "perf": perf, "age": age,
-                                                              "brief": brief, "brief_error": brief_error, "items": items})
+                                                              "brief": brief, "brief_error": brief_error, "items": items, "steps": steps})
+
+
+def _onboarding(conn: sqlite3.Connection | None, synced: bool) -> list[dict]:
+    """The first-use checklist (see todo.onboarding) from cheap reads: what exists in the database, nothing computed."""
+    if conn is None:
+        return todo.onboarding(False, False, None, False, False)
+    ledger = db.ledger_summary(conn)
+    return todo.onboarding(
+        synced, all(c["at"] for c in ig_catalog.view(conn)), ledger["credits"]["by_role"]["unclassified"]["count"] if ledger else None,
+        conn.execute("SELECT 1 FROM screener_run LIMIT 1").fetchone() is not None,
+        conn.execute("SELECT 1 FROM research_response WHERE valid = 1 LIMIT 1").fetchone() is not None)
 
 
 def _pct(ratio: str) -> str:
@@ -1254,6 +1267,22 @@ def cash_flow_role(request: Request, reference_id: str, role: str):
         action_error = str(e)
     page = templates.TemplateResponse(request, "_credits.html", {**_credits_context(), "action_error": action_error})
     return _toast(page, action_error, "bad") if action_error else _toast(page, tr("Classified as {role}", role=tr(role.capitalize())))
+
+
+@app.post("/cash-flows/role-all")
+async def cash_flow_role_all(request: Request):
+    """Every credit that has no role yet becomes a deposit (the button asks for confirmation first); a role already chosen stays."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    back = form.get("next") if form.get("next") in ("/", "/cash-flows") else "/cash-flows"
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            n = db.set_roles_unclassified(conn, "deposit")
+        finally:
+            conn.close()
+    except (ValueError, RuntimeError, sqlite3.Error) as e:
+        return _flash(RedirectResponse(back, status_code=303), str(e), "bad")
+    return _flash(RedirectResponse(back, status_code=303), tr("{n} credit(s) classified as deposits", n=n))
 
 
 @app.post("/raw-data/import")

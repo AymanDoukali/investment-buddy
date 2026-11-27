@@ -18,6 +18,19 @@
 {% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"/></svg>{% endmacro %}
 {# "To do now": the next steps in plain words, as a numbered list a first-time user can follow. Use it with a call block holding the <li> of the steps. #}
 {% macro guide(title=none) %}<div class="card guide"><h2 class="card-title">{{ title or _("To do now") }}</h2><ol>{{ caller() }}</ol></div>{% endmacro %}
+{# The first-use checklist (todo.onboarding): a ticked step has no button, the first open one has the strong button. #}
+{% macro checklist(steps) %}
+{% set text = {"sync": (_("Read your IG account"), _("A sync reads your positions, orders and transactions with Edge, in the background."), "/sync", _("Open Sync")),
+               "catalogue": (_("Capture IG's catalogue"), _("It tells Screening and ETFs which stocks and ETFs IG offers. It is on the Sync page, under the sync."), "/sync", _("Open Sync")),
+               "deposits": (_("Classify your deposits"), _("The comparison with an ETF counts the money you put in: say which credits are deposits."), "/cash-flows", _("Classify")),
+               "screener": (_("Capture a screener (optional)"), _("It ranks the stocks of the world to give you ideas."), "/screening", _("Open Screening")),
+               "analysis": (_("Make a first analysis (optional)"), _("Ask ChatGPT or Claude about one stock, then decide."), "/research", _("Open LLM analysis"))} %}
+{% set first = (steps|rejectattr("done")|first) %}
+<div class="card guide checklist"><div class="card-head"><h2 class="card-title">{{ _("Getting started") }}</h2><span class="tag">{{ _("{done} of {total} done", done=steps|selectattr("done")|list|length, total=steps|length) }}</span></div>
+<ol class="steps-list">{% for s in steps %}{% set t = text[s.key] %}
+<li class="{{ 'done' if s.done }}"><span class="check" aria-hidden="true">{% if s.done %}{{ icon("check") }}{% else %}{{ loop.index }}{% endif %}</span>
+  <div><strong>{{ t[0] }}</strong>{% if s.done %} <span class="tag ok">{{ _("done") }}</span>{% else %}<br><small>{{ t[1] }}</small><br><a class="btn{{ '' if s == first else ' secondary' }}" href="{{ t[2] }}">{{ t[3] }}</a>{% endif %}</div></li>{% endfor %}</ol></div>
+{% endmacro %}
 {# The buttons that open ChatGPT and Claude (config research.model_links) in a new tab. Opening them sends nothing: no referrer, no data. #}
 {% macro llm_links() %}{% for name, url in model_links.items() %}<a class="btn secondary" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ _("Open {name}", name=name) }}{{ icon("external") }}</a> {% endfor %}{% endmacro %}
 {# A page with nothing to show yet, in three parts: what is missing, why, and the button that fixes it. #}

@@ -205,8 +205,14 @@ Scheduled run, attempts: {{ s.attempts }}.
 	Lancement planifié, tentatives : {{ s.attempts }}.
 No run yet.
 	Aucun lancement pour l'instant.
-One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day. An expired session is renewed with the login from .env. To watch a run or log in by hand, run
-	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un relevé, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env. Pour suivre un lancement ou vous connecter à la main, exécutez
+One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day. An expired session is renewed with the login from .env.
+	Un clic lance Edge en arrière-plan sur votre session IG, charge les pages portefeuille, activité et ordres et enregistre un relevé, puis récupère une fois par jour les prix des ETF de référence. Une session expirée est renouvelée avec l'identifiant du fichier .env.
+Advanced
+	Avancé
+To watch a run or log in by hand, run
+	Pour suivre un lancement ou vous connecter à la main, exécutez
+in a terminal.
+	dans un terminal.
 
 # Portfolio
 Total value
@@ -2362,6 +2368,46 @@ Not followed. Following a stock puts it in your watchlist, with its figures and 
 	Non suivie. Suivre une valeur la met dans votre liste de suivi, avec ses chiffres et son graphique de prix.
 Follow this stock
 	Suivre cette valeur
+Mark {n} credit(s) ({total} {currency}) as deposits?
+	Marquer {n} crédit(s) ({total} {currency}) comme versements ?
+All are deposits
+	Tous sont des versements
+To go further:
+	Pour aller plus loin :
+Capture a screener
+	Capturer un screener
+Make a first analysis
+	Faire une première analyse
+{n} credit(s) ({total} {currency}) have no role yet.
+	{n} crédit(s) ({total} {currency}) n'ont pas encore de rôle.
+Mark them all as deposits
+	Tous les marquer comme versements
+Read your IG account
+	Lire votre compte IG
+A sync reads your positions, orders and transactions with Edge, in the background.
+	Une synchronisation lit vos positions, ordres et transactions avec Edge, en arrière-plan.
+Capture IG's catalogue
+	Capturer le catalogue d'IG
+It tells Screening and ETFs which stocks and ETFs IG offers. It is on the Sync page, under the sync.
+	Il indique à Screening et ETFs quelles actions et quels ETF IG propose. Il se lance sur la page Sync, sous la synchronisation.
+Classify your deposits
+	Classer vos versements
+The comparison with an ETF counts the money you put in: say which credits are deposits.
+	La comparaison avec un ETF compte l'argent que vous avez versé : indiquez quels crédits sont des versements.
+Capture a screener (optional)
+	Capturer un screener (facultatif)
+It ranks the stocks of the world to give you ideas.
+	Il classe les actions du monde pour vous donner des idées.
+Make a first analysis (optional)
+	Faire une première analyse (facultatif)
+Ask ChatGPT or Claude about one stock, then decide.
+	Demandez un avis à ChatGPT ou Claude sur une valeur, puis décidez.
+Getting started
+	Mise en route
+{done} of {total} done
+	{done} sur {total} faits
+{n} credit(s) classified as deposits
+	{n} crédit(s) classé(s) comme versements
 
 [js]
 Light mode

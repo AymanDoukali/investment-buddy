@@ -152,6 +152,16 @@ def test_credit_roles_drive_the_deposit_total(snapshots_dir, tmp_path):
             db.set_role(conn, ref, role)
 
 
+def test_classifying_all_the_unclassified_keeps_a_role_already_chosen(snapshots_dir, tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.import_captures(conn)
+    rows = db.credits(conn)
+    db.set_role(conn, rows[0]["reference_id"], "other")
+    assert db.set_roles_unclassified(conn) == 2
+    assert [r["role"] for r in db.credits(conn)] == ["other", "deposit", "deposit"]
+    assert db.set_roles_unclassified(conn) == 0  # nothing left: a second click changes nothing
+
+
 def test_a_changed_ledger_entry_is_reported_and_the_stored_one_kept(snapshots_dir, tmp_path):
     conn = db.connect(tmp_path / "t.db")
     db.import_captures(conn)

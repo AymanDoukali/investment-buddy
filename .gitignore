@@ -15,3 +15,6 @@ data/
 .env
 *.log
 *.har
+
+# Brouillons de logo (generes, a parcourir en local)
+logo-drafts/

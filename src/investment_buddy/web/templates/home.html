@@ -1,18 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Today · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, guide %}
+{% from "_macros.html" import sign, problem, guide, checklist %}
+{% set open_required = steps|rejectattr("done")|rejectattr("optional")|list %}
 {% macro cap(s) %}{{ s[:1]|upper }}{{ s[1:] }}{% endmacro %}
 <h1>Today</h1>
 {% if error %}
 {{ problem(error) }}
 {% elif not data %}
-{% call guide(_("Welcome: to start")) %}
-<li>{{ _("Open Sync and press Run sync.") }} <a class="btn" href="/sync">{{ _("Open Sync") }}</a></li>
-<li>{{ _("The sync reads your IG account in the background with Edge. If IG asks you to log in, the Sync page explains how.") }}</li>
-<li>{{ _("Wait: the menu shows the progress and tells you when it is done. Then come back here: your account, your to-do list and the comparison with an ETF appear.") }}</li>
-{% endcall %}
+{{ checklist(steps) }}
 {% else %}
+{% if open_required %}{{ checklist(steps) }}{% endif %}
 {% set s = data.snapshot %}
 {% set a = alert() %}
 {% set d = perf if perf and perf.has_data else none %}
@@ -91,7 +89,8 @@
       {% else %}<a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Deep dive</a>{% endif %}
       {% elif i.kind == "credits" %}
       <div>{{ cap(_("{n} deposit(s) to classify ({total} {currency})", n=i.count, total=i.total, currency=currency)) }}</div>
-      <a class="btn secondary" href="/cash-flows">Classify</a>
+      <span class="toolbar"><a class="btn secondary" href="/cash-flows">Classify</a>
+        <form method="post" action="/cash-flows/role-all" data-confirm="{{ _('Mark {n} credit(s) ({total} {currency}) as deposits?', n=i.count, total=i.total, currency=currency) }}"><input type="hidden" name="next" value="/"><button class="secondary">{{ _("All are deposits") }}</button></form></span>
       {% elif i.kind == "orders" %}
       <div>{{ cap(_("{n} order(s) to link", n=i.n)) }}</div>
       <a class="btn secondary" href="/orders/link">Link</a>
@@ -108,6 +107,9 @@
   {% elif not brief_error %}
   <p class="empty">Nothing to do today ✓</p>
   {% endif %}
+  {% set later = steps|selectattr("optional")|rejectattr("done")|list %}
+  {% if not open_required and later %}<p class="note">{{ _("To go further:") }}
+    {% for s in later %}<a href="{{ '/screening' if s.key == 'screener' else '/research' }}">{{ _("Capture a screener") if s.key == 'screener' else _("Make a first analysis") }}</a>{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
 </div>
 
 {% if brief %}

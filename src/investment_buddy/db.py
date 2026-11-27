@@ -578,6 +578,16 @@ def set_role(conn: sqlite3.Connection, reference_id: str, role: str) -> None:
         )
 
 
+def set_roles_unclassified(conn: sqlite3.Connection, role: str = "deposit") -> int:
+    """The same decision for every credit that has no role yet (a role already chosen is never overwritten). Returns how many were classified."""
+    if role not in ROLES:
+        raise ValueError(f"unknown role {role!r}")
+    with conn:
+        cur = conn.execute("INSERT INTO ledger_role SELECT e.reference_id, ?, ? FROM ledger_entry e LEFT JOIN ledger_role r USING (reference_id) "
+                           "WHERE e.type = ? AND r.reference_id IS NULL", (role, datetime.now(timezone.utc).isoformat(), CREDIT_TYPE))
+    return cur.rowcount
+
+
 def credit_totals(credit_rows: list[dict]) -> dict:
     by_role = {r: {"count": 0, "total": Decimal(0)} for r in (*ROLES, "unclassified")}
     for c in credit_rows:

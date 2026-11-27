@@ -4,6 +4,7 @@
   <p><strong>Last snapshot:</strong>
     {% if v.last_snapshot_at %}{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago
     {% else %}<span class="empty">none yet</span>{% endif %}</p>
+  <p class="gap-top"><button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.running }}" {{ "disabled" if v.running or v.catalog_running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button></p>
 
   {% if v.running %}
     {{ operation(_("Sync in progress"), v.op, _("It runs in the background: you can leave this page, the menu shows its progress and tells you when it is done.")) }}
@@ -44,7 +45,4 @@
   {% elif v.catalog_done %}{{ outcome(true, _("Catalogue captured"), _("The Screening and ETFs pages use the new list.")) }}
     {% if v.catalog_flags %}<p class="note"><span class="tag bad">ignored</span> Ignored by the capture (no ticker code or no name, so they cannot be matched):</p><pre>{{ v.catalog_flags }}</pre>{% endif %}{% endif %}
   <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.catalog_running }}" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
-
-  <hr>
-  <button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.running }}" {{ "disabled" if v.running or v.catalog_running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button>
 </div>

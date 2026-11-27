@@ -2,6 +2,14 @@
 No rule of its own: every item is something the briefing or the ledger already says, only ordered and counted once."""
 
 
+def onboarding(synced: bool, catalogue: bool, unclassified: int | None, screened: bool, analysed: bool) -> list[dict]:
+    """The first-use checklist: [{key, done, optional}] in the order to do them. `unclassified` is None while no transactions were read.
+    The first three steps are needed for the figures to be right; the last two only open the rest of the application."""
+    return [{"key": "sync", "done": synced, "optional": False}, {"key": "catalogue", "done": catalogue, "optional": False},
+            {"key": "deposits", "done": unclassified == 0, "optional": False},
+            {"key": "screener", "done": screened, "optional": True}, {"key": "analysis", "done": analysed, "optional": True}]
+
+
 def items(brief: dict | None, unclassified: dict | None) -> list[dict]:
     """[{kind, ...the fields of the briefing line}]: a broken rule, a kill criterion met, an entry condition met, a chance,
     results published, deposits to classify, orders to link, the capture to sort, a follow-up gone stale."""
