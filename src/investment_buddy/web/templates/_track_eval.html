@@ -1,0 +1,29 @@
+{% from "_macros.html" import sign, num %}
+<div id="track-eval"{% if b and not b.done %} hx-get="/track-record/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %} role="status">
+{% if b %}
+  {% if not b.done %}
+    <div class="card"><h2 class="card-title">{{ _("Fetching IG's prices") }}</h2>
+      <p>{{ _("Stock {n} of {total}: {ticker}. About a minute each: keep this page open, the evaluation appears when the last one is done.", n=b.total - b.queue|length, total=b.total, ticker=b.current.row.ticker if b.current else "") }}</p></div>
+  {% endif %}
+  {% if b.failed %}<div class="card error"><p>{{ _("Some prices could not be refreshed: the evaluation uses the latest ones stored (their date is shown).") }}</p>
+    <ul>{% for t, why in b.failed %}<li>{{ t }}{% if why %}: {{ why }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+  {% if b.done %}
+    {% if not rows %}<p class="card empty">{{ _("Nothing to evaluate.") }}</p>
+    {% else %}
+    <p class="card">{{ _("{right} right out of {judged} judged so far.", right=summary.right, judged=summary.judged) }}{% if not summary.enough %} <strong>{{ _("Too few to conclude: at least {n} are needed.", n=min_judged) }}</strong>{% endif %}</p>
+    <div class="card"><div class="table-wrap"><table>
+      <thead><tr><th>{{ _("Date") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Advice") }}</th><th>{{ _("Conviction") }}</th><th>{{ _("Price then") }}</th><th>{{ _("Price now") }}</th>
+        <th>{{ _("Stock %") }}</th><th>{{ _("World ETF %") }}</th><th>{{ _("Gap (points)") }}</th><th>{{ _("Verdict") }}</th></tr></thead>
+      <tbody>{% for r in rows %}<tr>
+        <td>{{ r.date }}</td><td class="name"><a href="/research/pack/{{ r.pack_id }}">{{ r.ticker }}</a>{% if r.done %} <span class="tag ok">{{ _("Done") }}</span>{% endif %}</td>
+        <td>{{ r.action }}</td><td>{{ _(r.conviction) }}</td>
+        <td>{{ num(r.then, "%.2f") }}</td><td>{{ num(r.now, "%.2f") }}{% if r.now_day %} <small>{{ r.now_day }}</small>{% endif %}</td>
+        <td class="{{ sign(r.stock) }}">{{ num(r.stock, "%+.1f") }}</td><td class="{{ sign(r.world) }}">{{ num(r.world, "%+.1f") }}</td><td class="{{ sign(r.gap) }}">{{ num(r.gap, "%+.1f") }}</td>
+        <td><span class="tag {{ 'ok' if r.verdict == 'right' else ('bad' if r.verdict == 'wrong' else '') }}">{{ _(r.verdict) }}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="note">{{ _("Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. This evaluation is not kept: tick the deep dives again to redo it.", n=min_days) }}</p></div>
+    {% endif %}
+  {% endif %}
+{% endif %}
+</div>

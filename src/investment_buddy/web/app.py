@@ -5,7 +5,7 @@ import subprocess
 import sys
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape as html_escape
 from pathlib import Path
@@ -222,20 +222,105 @@ async def order_links_action(request: Request):
     return _back(form, "/research", error)
 
 
+# The evaluation of the ticked packs: the short IG run of each stock whose prices are not fresh, one after the other (they share the browser profile),
+# then the evaluation. Driven by the polling of its own panel, like the other runs. shortcut: the batch lives in server memory, a restart forgets it.
+eval_batch: dict | None = None  # {ids, queue, total, current, failed, done}
+
+
+def _advance_eval() -> None:
+    """Move the batch on: note how the run that just ended went, start the next one, or finish."""
+    b = eval_batch
+    if b is None or b["done"] or _running(instrument_proc):
+        return
+    if datetime.now(timezone.utc) - b["started"] > timedelta(minutes=_cfg.track_record.batch_minutes):  # an old click does not start runs now
+        b["failed"] += [(q["row"]["ticker"], tr("dropped: the evaluation took too long")) for q in b["queue"]]
+        b["queue"].clear()
+    if b["current"]:
+        s = instrument_state()
+        if not (s and s["ok"]):
+            b["failed"].append((b["current"]["row"]["ticker"], s["message"] if s else ""))
+        b["current"] = None
+    while b["queue"] and not b["current"]:
+        plan_ = b["queue"].pop(0)
+        if _running(proc) or _running(sync_proc) or _running(catalog_proc):
+            b["failed"].append((plan_["row"]["ticker"], tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish.")))
+            continue
+        try:
+            _start_instrument(plan_)
+        except (ValueError, OSError) as e:  # an unusable id, or the process could not start: the others go on
+            b["failed"].append((plan_["row"]["ticker"], str(e)))
+            continue
+        b["current"] = plan_
+    b["done"] = not b["current"]
+
+
+def _eval_panel(request: Request):
+    _advance_eval()
+    b, rows = eval_batch, None
+    if b is not None and b["done"]:
+        conn = db.connect(migrate=False)
+        try:
+            rows = [r for r in (track_record.evaluate(conn, i) for i in b["ids"]) if r]
+        finally:
+            conn.close()
+    return templates.TemplateResponse(request, "_track_eval.html", {"b": b, "rows": rows, "summary": track_record.summary(rows) if rows else None,
+                                                                    "min_judged": _cfg.track_record.min_judged, "min_days": _cfg.track_record.min_days})
+
+
 @app.get("/track-record")
-def track_record_page(request: Request):
-    data = error = None
+def track_record_page(request: Request, error: str = ""):
+    data = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
-                data = track_record.view(conn)
+                data = track_record.packs(conn)
             finally:
                 conn.close()
         except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
-            error = str(e)
-    return templates.TemplateResponse(request, "track_record.html", {"page": "track_record", "data": data, "error": error, "min_days": _cfg.track_record.min_days,
-                                                                     "min_judged": _cfg.track_record.min_judged})
+            error = error or str(e)
+    return templates.TemplateResponse(request, "track_record.html", {"page": "track_record", "data": data, "error": error or None})
+
+
+@app.get("/track-record/status")
+def track_record_status(request: Request):
+    return _eval_panel(request)
+
+
+@app.post("/track-record/evaluate")
+async def track_record_evaluate(request: Request):
+    """The button: refreshes IG's prices of the ticked stocks (the owner's click is the order for these runs), then evaluates them."""
+    global eval_batch
+    form = parse_qs((await request.body()).decode(), keep_blank_values=True)
+    ids = [i for i in dict.fromkeys(form.get("pack", [])) if re.fullmatch(r"[0-9a-f]{16}", i)]
+    error = ""
+    try:
+        if not ids:
+            raise ValueError(tr("Tick at least one pack."))
+        if eval_batch and not eval_batch["done"]:
+            raise ValueError(tr("An evaluation is already running: wait for it to finish."))
+        if _running(instrument_proc) or _running(proc) or _running(sync_proc) or _running(catalog_proc):
+            raise ValueError(tr("A sync, a capture or the exploration is running and uses the same browser profile: wait for it to finish."))
+        conn = db.connect(migrate=False)
+        try:
+            queue, failed, seen = [], [], set()
+            for i in ids:
+                try:
+                    plan_ = track_record.refresh_plan(conn, i)
+                except ValueError as e:
+                    failed.append((str(e), ""))
+                    continue
+                if plan_ and plan_["instrument_id"] not in seen:
+                    seen.add(plan_["instrument_id"])
+                    queue.append(plan_)
+        finally:
+            conn.close()
+        eval_batch = {"ids": ids, "queue": queue, "total": len(queue), "current": None, "failed": failed, "done": False,
+                      "started": datetime.now(timezone.utc)}
+        _advance_eval()
+    except (RuntimeError, ValueError, sqlite3.Error) as e:
+        error = str(e)
+    return RedirectResponse("/track-record" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
 
 
 @app.get("/history")
@@ -574,6 +659,16 @@ def instrument_state() -> dict | None:
     return {"state": "done", "step": "done", "ok": False, "message": _tail(log) or tr("The run ended without a result.")}
 
 
+def _start_instrument(plan_: dict, profile: str = "") -> None:
+    """Start the short IG run of one stock (a subprocess: Playwright never runs inside the web server). Only after a click of the owner."""
+    global instrument_proc, instrument_job
+    captures.DATA_DIR.mkdir(exist_ok=True)
+    log = captures.INSTRUMENT_LOG_FILE.open("w", encoding="utf-8")
+    instrument_job = {"id": plan_["instrument_id"], "ticker": plan_["row"]["ticker"], "profile": profile, "started": datetime.now(timezone.utc).isoformat()}
+    instrument_proc = subprocess.Popen([sys.executable, *research.capture_argv(plan_)], cwd=captures.ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def _research_ctx(ticker: str = "", isin: str = "", profile: str = "") -> dict:
     return {"page": "research", "pack": None, "error": None, "ticker": ticker or isin, "profile": profile, "profiles": [screening.DEFAULT],
             "stored": [], "no_ig": None, "prepare": None, "capture": None, "to_link": 0}
@@ -610,7 +705,6 @@ def research_page(request: Request, ticker: str = "", isin: str = "", profile: s
 async def research_prepare(request: Request):
     """The Prepare button: checks the stock against the latest captures (no contact), then builds the pack at once if IG's prices of
     today are stored, else starts the short IG run (a click of the owner, never a page load) and shows its progress."""
-    global instrument_proc, instrument_job
     form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
     ticker, isin, profile = form.get("ticker", ""), form.get("isin", ""), form.get("profile", "")
     ctx = _research_ctx(ticker, isin, profile)
@@ -631,12 +725,7 @@ async def research_prepare(request: Request):
         elif _running(proc) or _running(sync_proc) or _running(catalog_proc):
             raise ValueError(tr("A sync or the exploration is running and uses the same browser profile: wait for it to finish."))
         else:
-            captures.DATA_DIR.mkdir(exist_ok=True)
-            log = captures.INSTRUMENT_LOG_FILE.open("w", encoding="utf-8")
-            instrument_job = {"id": plan["instrument_id"], "ticker": plan["row"]["ticker"], "profile": profile,
-                              "started": datetime.now(timezone.utc).isoformat()}
-            instrument_proc = subprocess.Popen([sys.executable, *research.capture_argv(plan)], cwd=captures.ROOT, stdout=log, stderr=subprocess.STDOUT,
-                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            _start_instrument(plan, profile)
         ctx["capture"] = instrument_state()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         ctx["error"] = str(e)

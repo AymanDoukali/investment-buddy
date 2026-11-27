@@ -190,6 +190,7 @@ class OrderLinks(BaseModel):
 class TrackRecord(BaseModel):
     min_days: int = Field(ge=0)  # an advice younger than this (days between its price and the latest IG price) is "too early" to judge
     min_judged: int = Field(ge=1)  # below this many advice judged, the page says there are too few to conclude
+    batch_minutes: int = Field(ge=1)  # an evaluation whose runs are still queued after this long is dropped: no run starts hours after the click
 
 
 class Costs(BaseModel):

@@ -391,3 +391,11 @@ Context: different models give different estimates and decisions on the same pac
 - Left out on purpose, for later (nothing is lost, the packs, answers and decisions are stored): scoring at the 12-month horizon (scenario reached, price error, Brier score), grouping by model, prompt version or action, the execution price of the linked orders, the review priorities. Nothing can be scored at 12 months before late 2027.
 - Observed on the real data (read-only, 2026-11-27): 3 deep dives, all of 2026-11-25 (IREN HOLD, NVDA HOLD marked done, SEZL WATCH), none judgeable: no advice to buy or sell yet and 2 days of IG prices.
 - Not verified: the page in a browser; an advice to buy or sell on real data.
+
+## 2026-11-27 — Track record: evaluated on the owner's click, with a refresh of IG's prices (owner's answers)
+
+- Supersedes the display of the previous entry: the page no longer computes anything on opening. It lists the deep dives (date, instrument, answers, day of the latest IG bar) with a checkbox each; the button "Evaluate the ticked deep dives" evaluates only those. The rules of the verdict and the sentence on top are unchanged.
+- The click is the order for real runs on IG (owner's choice, option B): for each ticked stock whose IG prices of today are not stored yet, the existing short IG run of one instrument is started, one after the other (they share the browser profile), about a minute each; then the evaluation is shown. The note under the button says so. A stock IG never priced (not in the watchlist, not found) or a run that fails is listed, and the evaluation then uses the latest stored prices with their date shown. The queue is driven by the polling of its own panel and dropped after `track_record.batch_minutes` (60), so no run starts hours after the click. The batch lives in server memory (a restart forgets it).
+- Nothing is stored (owner's choice, option A): the result disappears on the next opening; ticking again redoes it. The first evaluation to keep would need a table.
+- Defect found while testing and fixed: a run that could not start (unusable IG id) left the batch stuck "running" and blocked the next click; it is now listed as failed and the queue goes on.
+- Not verified: a real run from this button (the tests and the UI check replace the IG subprocess by a stub); the page in a browser.

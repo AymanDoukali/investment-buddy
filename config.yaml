@@ -129,9 +129,10 @@ order_links: # the decisions the owner carried out, linked to the IG orders that
   open_alert_days: 30 # a decision still followed after this many days is flagged
   over_tolerance_pct: 5 # executed more than this above the suggested amount is flagged
 
-track_record: # the page that compares each advice with the world ETF since its date (IG prices only)
+track_record: # the page that compares each advice with the world ETF since its date (IG prices only), for the packs the owner ticks
   min_days: 30 # an advice younger than this is too early to judge
   min_judged: 20 # below this many advice judged, the page says there are too few to conclude
+  batch_minutes: 60 # the IG runs queued by a click of Evaluate are dropped after this long
 
 costs: # pairing of the filled orders with the ledger, to find the transaction tax paid on each order
   pairing_before_seconds: 120 # a ledger entry may be booked this long before the order creation time (observed: 1 min early on 2 orders)

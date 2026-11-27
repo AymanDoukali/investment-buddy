@@ -1708,8 +1708,6 @@ The ticked rows are the proposals of Python. Untick an order to leave it for lat
 	{n} ordre(s) à rattacher à une décision
 Track record
 	Suivi des conseils
-Each advice of a deep dive against the world ETF since its date. The prices are IG's, in euros: the price of the pack, and the latest bar stored by the Sync.
-	Chaque conseil d'un deep dive face à l'ETF monde depuis sa date. Les prix sont ceux d'IG, en euros : le prix du pack et la dernière barre stockée par la synchronisation.
 No deep dive to follow yet.
 	Aucun deep dive à suivre pour l'instant.
 {right} right out of {judged} judged so far.
@@ -1736,8 +1734,34 @@ not judged
 	non jugé
 no price
 	pas de prix
-Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. The price now is the latest bar the Sync stored: run a Sync to refresh it.
-	Juste : un conseil d'achat dont l'action a battu l'ETF monde depuis, ou un conseil de vente ou d'évitement dont l'action a fait moins bien. HOLD et WATCH ne sont pas jugés. Avant {n} jours, le verdict est trop tôt. Le prix actuel est la dernière barre stockée par la synchronisation : lancez une synchronisation pour le rafraîchir.
+Tick the deep dives to evaluate: each advice is compared with the world ETF since its date. The prices are IG's, in euros.
+	Cochez les deep dives à évaluer : chaque conseil est comparé à l'ETF monde depuis sa date. Les prix sont ceux d'IG, en euros.
+Latest IG price
+	Dernier prix IG
+Evaluate this deep dive
+	Évaluer ce deep dive
+Evaluate the ticked deep dives
+	Évaluer les deep dives cochés
+The button contacts IG: it fetches the prices of each ticked stock whose prices of today are not stored yet (about a minute per stock, one after the other), then shows the evaluation. Nothing is kept.
+	Le bouton contacte IG : il récupère les prix de chaque action cochée dont les prix du jour ne sont pas encore stockés (environ une minute par action, l'une après l'autre), puis affiche l'évaluation. Rien n'est conservé.
+Fetching IG's prices
+	Récupération des prix IG
+Stock {n} of {total}: {ticker}. About a minute each: keep this page open, the evaluation appears when the last one is done.
+	Action {n} sur {total} : {ticker}. Environ une minute chacune : gardez cette page ouverte, l'évaluation apparaît quand la dernière est terminée.
+Some prices could not be refreshed: the evaluation uses the latest ones stored (their date is shown).
+	Certains prix n'ont pas pu être rafraîchis : l'évaluation utilise les derniers prix stockés (leur date est affichée).
+Nothing to evaluate.
+	Rien à évaluer.
+Right: a buy advice whose stock beat the world ETF since, or a sell or avoid advice whose stock lagged. HOLD and WATCH are not judged. Before {n} days the verdict is too early. This evaluation is not kept: tick the deep dives again to redo it.
+	Juste : un conseil d'achat dont l'action a battu l'ETF monde depuis, ou un conseil de vente ou d'évitement dont l'action a fait moins bien. HOLD et WATCH ne sont pas jugés. Avant {n} jours, le verdict est trop tôt. Cette évaluation n'est pas conservée : cochez à nouveau les deep dives pour la refaire.
+Tick at least one pack.
+	Cochez au moins un dossier.
+An evaluation is already running: wait for it to finish.
+	Une évaluation est déjà en cours : attendez qu'elle se termine.
+A sync, a capture or the exploration is running and uses the same browser profile: wait for it to finish.
+	Une synchronisation, une capture ou l'exploration est en cours et utilise le même profil de navigateur : attendez qu'elle se termine.
+dropped: the evaluation took too long
+	abandonné : l'évaluation a pris trop de temps
 
 [js]
 Light mode
