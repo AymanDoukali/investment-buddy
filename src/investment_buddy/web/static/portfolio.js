@@ -3,7 +3,7 @@
 (() => {
   const data = JSON.parse(document.getElementById('portfolio-data').textContent);
   const {total, currency: cur, heat, cap} = data;
-  const {pts, money, esc, fade, frame, timeAxis, valueAxis, axisTip, zoom, narrow} = Charts;
+  const {pts, money, num, esc, fade, frame, timeAxis, valueAxis, axisTip, zoom, narrow} = Charts;
 
   // Total value: IG's daily series, our snapshots, cumulative deposits. A null breaks the line (a day without data).
   const totalChart = Charts.mount('total-chart', (t, mode) => {
@@ -36,8 +36,8 @@
   const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
   const sum = heat.reduce((s, h) => s + h.value, 0);
-  const pctText = (p) => (p > 0 ? '▲ +' : p < 0 ? '▼ −' : '') + Math.abs(p).toFixed(1) + ' %';
-  const tileText = (p) => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(Math.abs(p) >= 10 ? 0 : 1) + '%';
+  const pctText = (p) => (p > 0 ? '▲ +' : p < 0 ? '▼ −' : '') + num(Math.abs(p), 1) + ' %';
+  const tileText = (p) => (p > 0 ? '+' : p < 0 ? '−' : '') + num(Math.abs(p), Math.abs(p) >= 10 ? 0 : 1) + '%';
   const line = (k, v) => `<div style="display:flex;justify-content:space-between;gap:20px"><span style="opacity:.7">${k}</span><b style="font-variant-numeric:tabular-nums">${esc(v)}</b></div>`;
 
   Charts.mount('heatmap', (t, mode) => {
@@ -53,8 +53,8 @@
     });
     return {textStyle: f.textStyle, animation: f.animation, aria: f.aria,
             tooltip: {...f.tooltip, trigger: 'item', formatter: (p) => { const h = p.data.h; return `<div style="margin-bottom:6px"><b>${esc(h.ticker)}</b> · ${esc(h.name)}</div>`
-              + line(tr('Value'), `${money(h.value, cur)} (${(h.value / sum * 100).toFixed(1)} % ${tr('of positions')})`) + line(tr('P&L'), `${h.pnl} ${cur} · ${pctText(h.pct)}`)
-              + line(tr('Quantity'), h.quantity) + line(tr('Avg price'), h.average_price) + line(tr('Last price'), h.last_price) + (h.isin ? line('ISIN', h.isin) : ''); }},
+              + line(tr('Value'), `${money(h.value, cur)} (${num(h.value / sum * 100, 1)} % ${tr('of positions')})`) + line(tr('P&L'), `${num(h.pnl, 2, true)} ${cur} · ${pctText(h.pct)}`)
+              + line(tr('Quantity'), num(h.quantity, 4)) + line(tr('Avg price'), num(h.average_price, 2)) + line(tr('Last price'), num(h.last_price, 2)) + (h.isin ? line('ISIN', h.isin) : ''); }},
             series: [{type: 'treemap', left: 0, right: 0, top: 0, bottom: 0, roam: false, nodeClick: false, breadcrumb: {show: false}, squareRatio: 1,
                       itemStyle: {borderColor: t.surface, borderWidth: 2, gapWidth: 2, borderRadius: 8},
                       label: {show: true, position: 'insideTopLeft', padding: [7, 8], overflow: 'truncate'}, data: tiles}]};

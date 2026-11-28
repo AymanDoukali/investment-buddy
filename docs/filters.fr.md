@@ -356,6 +356,18 @@ Exemple : chaque synchronisation enregistre un relevé.
 Ce que vaut un investissement maintenant moins ce que vous avez payé, taxe sur les transactions comprise. Il est latent tant que vous détenez la valeur et réalisé une fois vendue.
 Exemple : acheté 1 000 EUR et valant 1 100 EUR : un gain de 100 EUR, soit +10 %.
 
+### `term_gain` — Gain
+La valeur du compte moins tout l'argent que vous y avez versé (les crédits que vous avez classés comme versements). Il compte tout : ventes, lignes encore détenues, dividendes, impôt et frais. C'est le chiffre des pages Aujourd'hui et Performance, lu à la dernière valeur donnée par IG.
+Exemple : 4 000 EUR versés et un compte qui vaut 3 600 EUR : un gain de -400 EUR.
+
+### `term_gain_lines` — Gain, ligne par ligne
+Le même gain du compte, réparti par action et par ETF : ce que les ventes ont rapporté, ce que la part encore détenue vaut au-dessus ou au-dessous de son coût, et les dividendes. Il est lu au dernier jour clôturé de l'ETF de référence, pour que la comparaison avec l'ETF se fasse le même jour des deux côtés : il peut différer de la page Aujourd'hui des mouvements d'une journée.
+Exemple : une ligne achetée 100 EUR, moitié vendue 60 EUR, l'autre moitié valant 45 EUR : +5 EUR pour cette ligne.
+
+### `term_unrealized` — Plus-value latente des lignes détenues
+Le gain calculé par IG sur les positions que vous détenez encore, au dernier relevé : leur valeur moins ce qu'elles ont coûté. Ce que vos ventes passées ont gagné ou perdu et les dividendes n'y sont pas.
+Exemple : une ligne vendue le mois dernier avec 50 EUR de perte : cette perte n'est plus dans ce chiffre, elle reste dans le gain du compte.
+
 ### `term_twr` — Rendement pondéré par le temps
 La performance du compte lui-même, sans l'effet de vos versements et retraits. C'est le chiffre à comparer à un ETF ou à un autre investisseur.
 Exemple : un gros versement juste avant une baisse ne le change pas, car chaque période est enchaînée à la suivante.

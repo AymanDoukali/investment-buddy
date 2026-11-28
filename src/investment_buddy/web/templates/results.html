@@ -10,7 +10,7 @@
 <div class="card">
   <h2 class="card-title">Waiting for an update</h2>
   {% if data.due %}
-  <ul>{% for p in data.due %}<li>{{ p.date }} {% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
+  <ul>{% for p in data.due %}<li>{{ p.date|day }} {% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.held %} <span class="tag">{{ _("held") }}</span>{% endif %}
     {% if p.refresh %}<a href="/research/earnings?{{ {'isin': p.isin}|urlencode }}">Update the advice</a>{% else %}<a href="/research?{{ {'isin': p.isin}|urlencode }}">Deep dive</a> <small>{{ _("no recent analysis to update") }}</small>{% endif %}</li>{% endfor %}</ul>
   <p class="note">Results published in the last days, from the date of the latest TradingView capture, with no advice given since.</p>
   {% else %}<p class="empty">No stock waits for an update.</p>{% endif %}
@@ -26,13 +26,13 @@
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>Stock</th><th>Date</th><th>Thesis</th><th>Guidance</th><th>Before</th><th>Now</th><th>Expected return %</th><th>Beats the benchmark %</th><th>Model</th><th></th></tr></thead>
-    <tbody>{% for r in data.rows %}<tr><td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %} <small>{{ r.ticker }}</small>{% if r.hit %}<br><small class="error">{{ r.hit|join("; ") }}</small>{% endif %}</td><td>{{ r.date }}</td>
+    <tbody>{% for r in data.rows %}<tr><td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %} <small>{{ r.ticker }}</small>{% if r.hit %}<br><small class="error">{{ r.hit|join("; ") }}</small>{% endif %}</td><td>{{ r.date|day }}</td>
       <td><span class="tag {{ 'ok' if r.thesis == 'intact' else 'bad' if r.thesis == 'broken' else '' }}">{{ _(r.thesis) }}</span></td><td>{{ _(r.guidance) }}</td>
       <td>{{ r.before or "n/a" }}</td><td>{{ verdict(r.action) }} <small>{{ _(r.conviction) }}</small>{% if r.said != r.action %}<br><small>{{ _("the model said") }} {{ r.said }}</small>{% endif %}</td>
-      <td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(r.p_beat * 100) }}</td><td>{{ r.model }}</td>
+      <td class="{{ sign(r.expected_return) }}">{{ num(r.expected_return, "%+.1f") }}</td><td>{{ nfmt("%.0f", r.p_beat * 100) }}</td><td>{{ r.model }}</td>
       <td><a href="/research/pack/{{ r.pack_id }}">Open</a></td></tr>
       {% if r.earlier %}<tr><td colspan="10"><details><summary>{{ _("{n} earlier update(s)", n=r.earlier|length) }}</summary>
-        <ul>{% for e in r.earlier %}<li>{{ e.date }} · {{ _(e.thesis) }} · {{ e.before or "n/a" }} → {{ e.action }} · <a href="/research/pack/{{ e.pack_id }}">Open</a></li>{% endfor %}</ul></details></td></tr>{% endif %}{% endfor %}</tbody>
+        <ul>{% for e in r.earlier %}<li>{{ e.date|day }} · {{ _(e.thesis) }} · {{ e.before or "n/a" }} → {{ e.action }} · <a href="/research/pack/{{ e.pack_id }}">Open</a></li>{% endfor %}</ul></details></td></tr>{% endif %}{% endfor %}</tbody>
   </table></div>
   <p class="note">The change is the action of the advice it replaced, then the action of the new one after the rules of Python. The detail of the results, the figures against the consensus and the buttons to answer are on the page of each answer.</p>
   {% else %}<p class="empty">No update yet. When a stock has published, prepare one from the list above.</p>{% endif %}

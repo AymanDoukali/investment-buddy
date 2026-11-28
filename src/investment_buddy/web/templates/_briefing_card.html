@@ -5,10 +5,10 @@
 {% if c.events %}
 <div class="table-wrap"><table>
   <thead><tr><th>Date</th><th>Event</th><th>Lines it may move</th><th>Touches</th></tr></thead>
-  <tbody>{% for e in c.events %}<tr><td>{{ e.date }}</td>
+  <tbody>{% for e in c.events %}<tr><td>{{ e.date|day }}</td>
     <td class="name"><span class="tag">{{ _(e.kind) }}</span> <strong>{{ e.title }}</strong><br>{{ e.why }}{% if not e.src %} <span class="tag bad">{{ _("no source") }}</span>{% endif %}{% for s in e.src %} <small>[{{ s }}]</small>{% endfor %}</td>
-    <td class="name">{% for x in e.affected %}<span class="tag {{ 'ok' if x.direction == 'up' else 'bad' if x.direction == 'down' else '' }}">{{ "▲" if x.direction == "up" else "▼" if x.direction == "down" else "≈" }}</span> {{ x.name }} <small>{{ "%.1f"|format(x.weight) }} % · {{ _(x.size) }} · {{ x.channel }}</small>{% if not loop.last %}<br>{% endif %}{% else %}<span class="empty">no line named</span>{% endfor %}</td>
-    <td>{% if e.touched %}{{ "%.0f"|format(e.touched) }} %{% endif %}</td></tr>{% endfor %}</tbody>
+    <td class="name">{% for x in e.affected %}<span class="tag {{ 'ok' if x.direction == 'up' else 'bad' if x.direction == 'down' else '' }}">{{ "▲" if x.direction == "up" else "▼" if x.direction == "down" else "≈" }}</span> {{ x.name }} <small>{{ nfmt("%.1f", x.weight) }} % · {{ _(x.size) }} · {{ x.channel }}</small>{% if not loop.last %}<br>{% endif %}{% else %}<span class="empty">no line named</span>{% endfor %}</td>
+    <td>{% if e.touched %}{{ nfmt("%.0f", e.touched) }} %{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 <p class="note">The lines and their direction are the model's interpretation, not facts. "Touches" is the share of your account held in the lines named, at the weights of the pack.</p>
 {% else %}<p class="empty">The model reports nothing that touches your lines.</p>{% endif %}
@@ -18,15 +18,15 @@
 {% if c.known or c.calendar %}
 <div class="table-wrap"><table>
   <thead><tr><th>Date</th><th>What</th><th></th></tr></thead>
-  <tbody>{% for k in c.known %}<tr><td>{{ k.date }}</td><td class="name">{{ _("results") }} · {{ k.name }}</td><td><span class="tag ok">{{ _("checked") }}</span></td></tr>{% endfor %}
-    {% for i in c.calendar %}<tr><td>{{ i.date }}</td><td class="name"><span class="tag">{{ _(i.kind) }}</span> {% if i.region %}{{ i.region }} · {% endif %}{{ i.what }}{% if i.name %} <small>{{ i.name }}</small>{% endif %}{% for s in i.src %} <small>[{{ s }}]</small>{% endfor %}</td><td><span class="tag">{{ _("to check") }}</span></td></tr>{% endfor %}</tbody>
+  <tbody>{% for k in c.known %}<tr><td>{{ k.date|day }}</td><td class="name">{{ _("results") }} · {{ k.name }}</td><td><span class="tag ok">{{ _("checked") }}</span></td></tr>{% endfor %}
+    {% for i in c.calendar %}<tr><td>{{ i.date|day }}</td><td class="name"><span class="tag">{{ _(i.kind) }}</span> {% if i.region %}{{ i.region }} · {% endif %}{{ i.what }}{% if i.name %} <small>{{ i.name }}</small>{% endif %}{% for s in i.src %} <small>[{{ s }}]</small>{% endfor %}</td><td><span class="tag">{{ _("to check") }}</span></td></tr>{% endfor %}</tbody>
 </table></div>
 <p class="note">"Checked" dates come from TradingView's capture and are only as recent as it; "to check" dates are the model's: confirm them at the source.</p>
 {% else %}<p class="empty">No date announced.</p>{% endif %}
 {% endif %}
 
 <details><summary>Sources and what is missing</summary>
-  <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published or "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
+  <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published|day if s.published else "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
   {% if c.conflicts %}<h3>Differences with the pack</h3><ul>{% for x in c.conflicts %}<li><strong>{{ x.field }}</strong>: pack <strong>{{ x.pack_value }}</strong>, found <strong>{{ x.found_value }}</strong> <small>[{{ x.src }}]</small></li>{% endfor %}</ul>{% endif %}
   {% if c.missing %}<h3>Not found by the model</h3><ul>{% for m in c.missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
 </details>

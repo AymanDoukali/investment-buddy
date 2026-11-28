@@ -13,14 +13,14 @@
   {% else %}
   <form method="post" action="/orders/link" class="card">
     <div class="table-wrap"><table>
-      <thead><tr><th>{{ _("Link") }}</th><th>{{ _("Date (UTC)") }}</th><th>{{ _("Side") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Amount left ({currency})", currency=currency) }}</th><th>{{ _("Belongs to") }}</th></tr></thead>
+      <thead><tr><th>{{ _("Link") }}</th><th>{{ _("Date") }}</th><th>{{ _("Side") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Amount left ({currency})", currency=currency) }}</th><th>{{ _("Belongs to") }}</th></tr></thead>
       <tbody>{% for r in data.rows %}
       <tr>
         <td><input type="checkbox" name="confirm" value="{{ r.order_id }}"{% if r.proposed %} checked{% endif %} aria-label="{{ _('Link this order') }}"></td>
-        <td>{{ r.when }}</td><td><span class="tag {{ 'buy' if r.side == 'BUY' else 'sell' }}">{{ _(r.side) }}</span></td><td class="name">{{ r.name }}</td>
-        <td>{{ "%.2f"|format(r.remaining) }}{% if r.remaining != r.amount %} <small>{{ _("of {amount}", amount="%.2f"|format(r.amount)) }}</small>{% endif %}</td>
+        <td>{{ r.when|local }}</td><td><span class="tag {{ 'buy' if r.side == 'BUY' else 'sell' }}">{{ _(r.side) }}</span></td><td class="name">{{ r.name }}</td>
+        <td>{{ nfmt("%.2f", r.remaining) }}{% if r.remaining != r.amount %} <small>{{ _("of {amount}", amount=nfmt("%.2f", r.amount)) }}</small>{% endif %}</td>
         <td><select name="to_{{ r.order_id }}" aria-label="{{ _('Decision') }}">
-          {% for o in r.options %}<option value="{{ o.execution_id }}"{% if o.execution_id == r.proposed %} selected{% endif %}>{{ o.name }} · {{ o.decided }} · {{ _("{done} of {suggested} carried out", done="%.0f"|format(o.executed), suggested="%.0f"|format(o.suggested)) }}{% if not o.match %} ({{ _("other instrument") }}){% endif %}</option>{% endfor %}
+          {% for o in r.options %}<option value="{{ o.execution_id }}"{% if o.execution_id == r.proposed %} selected{% endif %}>{{ o.name }} · {{ o.decided }} · {{ _("{done} of {suggested} carried out", done=nfmt("%.0f", o.executed), suggested=nfmt("%.0f", o.suggested)) }}{% if not o.match %} ({{ _("other instrument") }}){% endif %}</option>{% endfor %}
           <option value="none"{% if not r.proposed %} selected{% endif %}>{{ _("No decision (my own initiative)") }}</option>
         </select>
         <details><summary>{{ _("Split between several decisions") }}</summary>
@@ -34,6 +34,6 @@
     <p class="note">{{ _("The ticked rows are the proposals of Python. Untick an order to leave it for later.") }}</p>
   </form>
   {% endif %}
-  {% if data.legacy %}<p class="note">{{ _("{n} older order(s), created before {date}, are history: they are never asked to be linked.", n=data.legacy, date=cutoff) }}</p>{% endif %}
+  {% if data.legacy %}<p class="note">{{ _("{n} older order(s), created before {date}, are history: they are never asked to be linked.", n=data.legacy, date=cutoff|day) }}</p>{% endif %}
 {% endif %}
 {% endblock %}

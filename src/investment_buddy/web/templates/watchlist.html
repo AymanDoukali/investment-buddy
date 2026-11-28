@@ -2,7 +2,7 @@
 {% block title %}Watchlist · {% endblock %}
 {% block content %}
 {% from "_macros.html" import sign, problem, empty_state, table_tools %}
-{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+{% macro num(x, fmt="%.1f") %}{{ nfmt(fmt, x) if x is not none else "n/a" }}{% endmacro %}
 <h1>Watchlist</h1>
 <p class="lead">The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.</p>
 {% if error %}{{ problem(error) }}{% endif %}
@@ -36,19 +36,19 @@
             <td data-c="cap" data-x>{{ num(it.tv.market_cap_basic / 1e9 if it.tv.market_cap_basic is not none else none, "%.2f") }}</td><td data-c="aum" data-x>{{ num(it.tv.aum / 1e6 if it.tv.aum is not none else none, "%.0f") }}</td><td data-c="fees" data-x>{{ num(it.tv.expense_ratio, "%.2f") }}</td>
             {% if it.is_etf %}{% for s in data.screens %}<td data-c="rank{{ loop.index }}">n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td data-c="rank{{ loop.index }}">{{ rank if rank else _("not ranked") }}</td>{% endfor %}{% endif %}
             {% set cat, st = it.catalogue.status, it.ig_status %}
-            <td data-c="avail" title="{{ it.catalogue.name or it.ig_name or '' }}{% if it.catalogue.at %} · {{ it.catalogue.at[:10] }}{% endif %}">{% if st == "found" %}<span class="tag ok">{{ _("On IG") }}</span>{% elif cat == "no" %}<span class="tag bad">{{ _("Not on IG") }}</span>{% elif st == "not_found" %}<span class="tag bad">{{ _("Not found") }}</span>{% elif st == "ambiguous" %}<span class="tag bad">{{ _("Ambiguous") }}</span>{% elif st == "to_find" %}<span class="tag">{{ _("To search") }}</span>{% else %}<span class="empty">?</span>{% endif %}</td>
-            <td data-c="catalogue" data-x>{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at[:10] }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at[:10] }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
+            <td data-c="avail" title="{{ it.catalogue.name or it.ig_name or '' }}{% if it.catalogue.at %} · {{ it.catalogue.at|day }}{% endif %}">{% if st == "found" %}<span class="tag ok">{{ _("On IG") }}</span>{% elif cat == "no" %}<span class="tag bad">{{ _("Not on IG") }}</span>{% elif st == "not_found" %}<span class="tag bad">{{ _("Not found") }}</span>{% elif st == "ambiguous" %}<span class="tag bad">{{ _("Ambiguous") }}</span>{% elif st == "to_find" %}<span class="tag">{{ _("To search") }}</span>{% else %}<span class="empty">?</span>{% endif %}</td>
+            <td data-c="catalogue" data-x>{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at|day }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at|day }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
             <td data-c="ig" data-x><span class="tag {{ 'ok' if it.ig_status == 'found' else ('bad' if it.ig_status != 'to_find' else '') }}" title="{{ it.ig_name or '' }}">{{ _({"found": "found", "not_found": "not on IG", "ambiguous": "ambiguous", "to_find": "to find"}[it.ig_status]) }}</span></td>
             <td data-c="igclose" data-x>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
             <td data-c="ig1m" data-x class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>
-            <td data-c="added" data-x>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
+            <td data-c="added" data-x data-v="{{ it.added_at_utc }}">{{ it.added_at_utc|day }}<br><small>{{ it.source }}</small></td>
             <td><form method="post" action="/watchlist/remove" data-confirm="{{ _('Remove {name} from the watchlist?', name=it.ig_name or it.name or it.isin) }}"><input type="hidden" name="isin" value="{{ it.isin }}"><button class="secondary" aria-label="Remove {{ it.isin }} from the watchlist">Remove</button></form></td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
+    <p class="note">Latest capture: {{ data.capture_at|local if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
   </div>
 {% endif %}
 

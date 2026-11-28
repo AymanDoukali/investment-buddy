@@ -7,12 +7,14 @@ template expression goes through tr(); the chart scripts get their own small dic
 import re
 from pathlib import Path
 from contextvars import ContextVar
+from functools import partial
 
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import FileSystemLoader
 
 from investment_buddy import config
+from investment_buddy.web import formats
 
 LANGS = ("en", "fr")
 FR_FILE = Path(__file__).with_name("fr.txt")
@@ -84,6 +86,11 @@ class Templates:
     def __init__(self, directory):
         self.by_lang = {code: Jinja2Templates(directory=directory) for code in LANGS}
         self.by_lang["fr"].env.loader = _FrenchLoader(directory)
+        for code, t in self.by_lang.items():  # numbers and dates as the reader of each language writes them (formats.py)
+            t.env.filters.update(local=partial(formats.local, lang=code), day=partial(formats.day, lang=code),
+                                 epoch_date=partial(formats.epoch_day, lang=code), qty=partial(formats.qty, lang=code),
+                                 plain=partial(formats.qty, lang=code))  # a figure with its own decimals, at most 4
+            t.env.globals["nfmt"] = partial(formats.nfmt, code)
         self.set_global("_", tr)
         self.set_global("lang", lang.get)
         self.set_global("js_strings", js_strings)

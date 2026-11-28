@@ -6,15 +6,16 @@ window.Charts = (() => {
   const theme = () => (root.dataset.theme === 'dark' ? 'dark' : 'light');
   const narrow = () => window.innerWidth < 700;
   const tokens = () => ({ink: css('--ink'), muted: css('--muted'), line: css('--line'), surface: css('--surface')});
-  const nf = (d) => new Intl.NumberFormat('en-GB', {minimumFractionDigits: d, maximumFractionDigits: d});
-  const compact = new Intl.NumberFormat('en-GB', {notation: 'compact', maximumFractionDigits: 1});
-  const money = (v, cur, d = 2) => (v == null ? '–' : nf(d).format(v) + (cur ? ' ' + cur : ''));
+  const locale = document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB'; // numbers and dates as in the tables of the page (formats.py)
+  const nf = (d) => new Intl.NumberFormat(locale, {minimumFractionDigits: d, maximumFractionDigits: d});
+  const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1});
+  const num = (v, d = 1, sign = false) => (v == null || v === '' ? 'n/a' : (sign && Number(v) > 0 ? '+' : '') + nf(d).format(Number(v)));
+  const money = (v, cur, d = 2) => (v == null ? '–' : nf(d).format(Number(v)) + (cur ? ' ' + cur : ''));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const ms = (t) => Date.parse(String(t).replace(' ', 'T'));
   const pts = (arr, key = 'y') => arr.map((p) => [p.t, p[key]]); // a null value breaks the line: a day without data
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
   const fade = (hex, a = 0.22) => ({type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{offset: 0, color: rgba(hex, a)}, {offset: 1, color: rgba(hex, 0)}]});
-  const dateLocale = document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB'; // numbers keep the format of the tables (point decimals)
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Axes, legend, tooltip frame and fonts that follow the page theme.
@@ -32,14 +33,14 @@ window.Charts = (() => {
                                           axisLabel: {color: t.muted, formatter: (v) => compact.format(v)}, splitLine: {lineStyle: {color: t.line}}, ...extra});
 
   // One row per series at the hovered date: name and value, the date as a header (with the time when the points have one).
-  const plainNumber = new Intl.NumberFormat('en-GB', {maximumFractionDigits: 6});
+  const plainNumber = new Intl.NumberFormat(locale, {maximumFractionDigits: 6});
   const axisTip = (cur, d = 2, plain = []) => (params) => {
     const list = (Array.isArray(params) ? params : [params]).filter((p) => p.value && p.value[1] != null);
     if (!list.length) return '';
     const when = new Date(list[0].axisValue);
     const timed = String(list[0].value[0]).length > 10;
-    const head = when.toLocaleDateString(dateLocale, {day: 'numeric', month: 'short', year: 'numeric'})
-      + (timed ? ' ' + when.toLocaleTimeString(dateLocale, {hour: '2-digit', minute: '2-digit'}) : '');
+    const head = when.toLocaleDateString(locale, {day: 'numeric', month: 'short', year: 'numeric'})
+      + (timed ? ' ' + when.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit'}) : '');
     const rows = list.map((p) => `<div style="display:flex;justify-content:space-between;gap:20px"><span>${p.marker}${esc(p.seriesName)}</span>`
       + `<b style="font-variant-numeric:tabular-nums">${plain.includes(p.seriesName) ? plainNumber.format(p.value[1]) : money(p.value[1], cur, d)}${p.value[2] != null ? ' · ' + esc(p.value[2]) : ''}</b></div>`).join('');
     return `<div style="margin-bottom:6px;opacity:.7">${head}</div>${rows}`;
@@ -100,5 +101,5 @@ window.Charts = (() => {
   const zoom = (t) => [{type: 'slider', show: !narrow(), height: 22, bottom: 4, brushSelect: false, borderColor: t.line, fillerColor: 'rgba(120,140,170,.18)',
                         textStyle: {color: t.muted}, dataBackground: {lineStyle: {color: t.line}, areaStyle: {color: t.line}}, handleSize: '90%'}];
 
-  return {theme, narrow, tokens, money, esc, ms, pts, rgba, fade, frame, timeAxis, valueAxis, axisTip, mount, bindRange, zoom};
+  return {theme, narrow, tokens, money, num, esc, ms, pts, rgba, fade, frame, timeAxis, valueAxis, axisTip, mount, bindRange, zoom};
 })();

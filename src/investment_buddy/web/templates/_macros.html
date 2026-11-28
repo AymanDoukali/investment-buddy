@@ -31,6 +31,9 @@
 {% macro words() %}<p class="words">{{ _("Words on this page:") }} {% for key in varargs %}{{ term(key) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endmacro %}
 {# A verdict (HOLD, ADD, TRIM, EXIT, WATCH…) as a tag: the word is always written, the colour is a second cue (green to buy or add, amber to trim, red to exit or avoid, blue to watch). #}
 {% macro verdict(a) %}<span class="tag {{ {'BUY': 'ok', 'ADD': 'ok', 'TRIM': 'sell', 'EXIT': 'bad', 'AVOID': 'bad', 'WATCH': 'buy'}.get(a, '') }}">{{ a }}</span>{% endmacro %}
+{# Why the gain figures of the pages differ: the three definitions of the glossary side by side, folded under the figures of a page. #}
+{% macro gains_why() %}<details class="gains-why"><summary>{{ _("Why these gain figures differ") }}</summary>
+<ul class="note flush">{% for k in ("term_gain", "term_gain_lines", "term_unrealized") %}{% set e = explain(k) %}{% if e %}<li><strong>{{ e.title }}</strong>: {{ e.short }}</li>{% endif %}{% endfor %}</ul></details>{% endmacro %}
 {# An icon of the sprite of base.html, in the colour of the text around it. #}
 {% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"/></svg>{% endmacro %}
 {# "To do now": the next steps in plain words, as a numbered list a first-time user can follow. Use it with a call block holding the <li> of the steps. #}
@@ -82,8 +85,8 @@
 {% for label in ["Prepare", "Copy the prompt", "Paste the answer", last] %}<li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="done"{% endif %}>{{ _(label) }}</li>{% endfor %}
 </ol>{% endmacro %}
 {# Numbers of the Screening tables: a percentile score as 0-100, a plain figure, "n/a" when missing. #}
-{% macro pct(x) %}{{ "%.0f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
-{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+{% macro pct(x) %}{{ nfmt("%.0f", x * 100) if x is not none else "n/a" }}{% endmacro %}
+{% macro num(x, fmt="%.1f") %}{{ nfmt(fmt, x) if x is not none else "n/a" }}{% endmacro %}
 {# The pager of a paged table: its buttons submit the form of the table (name=page), disabled at the ends. #}
 {% macro pager(t) %}<div class="toolbar pager">
   <button type="submit" name="page" value="{{ t.page - 1 }}" class="secondary"{{ " disabled" if t.page == 0 }}>{{ _("Previous") }}</button>
@@ -92,19 +95,19 @@
 </div>{% endmacro %}
 {# The suggested order of a position of a portfolio review: the amount, why that amount, the weight before and after, and for a sale IG's gain on the position (for the owner only). #}
 {# What a suggested order costs, in a line: the tax a sale adds and the cash left, or the transaction tax of a purchase. Information only. #}
-{% macro order_costs(o, currency) %}{% if o and o.costs %}{% set k = o.costs %}{% if k.kind == "sell" %}<br><small>{{ _("estimated gain {gain}, tax {tax}, cash left {net} {currency}", gain="%+.0f"|format(k.gain), tax="%.0f"|format(k.tax), net="%.0f"|format(k.net), currency=currency) }}{% if k.book_cost_used %} · {{ _("IG's book cost") }}{% endif %}</small>{% elif k.rate is none %}<br><small>{{ _("transaction tax unknown before a first purchase") }}</small>{% else %}<br><small>{{ _("transaction tax about {fee} {currency} ({rate} % seen on {n} purchase(s))", fee="%.2f"|format(k.fee), currency=currency, rate="%.2f"|format(k.rate * 100), n=k.orders) }}</small>{% endif %}{% endif %}{% endmacro %}
-{% macro order_cell(o, currency) %}{% if o and o.kind in ("buy", "sell") %}<strong>{{ _("Buy") if o.kind == "buy" else _("Sell") }} {{ "%.0f"|format(o.amount) }}</strong> <small>{{ currency }}</small><br><small>{{ _(o.note) }}</small><br><small>indicative: to confirm with a deep dive</small>{% if o.weight_now is not none %}<br><small>{{ num(o.weight_now, "%.1f") }} % → {{ num(o.weight_after, "%.1f") }} %</small>{% endif %}{% if o.pnl_amount is defined %}<br><small>IG's gain on this position: <strong>{{ "%+.0f"|format(o.pnl_amount|float) }}</strong> {{ currency }}</small>{% endif %}{{ order_costs(o, currency) }}{% elif o %}<small>{{ _(o.note) }}</small>{% else %}—{% endif %}{% endmacro %}
+{% macro order_costs(o, currency) %}{% if o and o.costs %}{% set k = o.costs %}{% if k.kind == "sell" %}<br><small>{{ _("estimated gain {gain}, tax {tax}, cash left {net} {currency}", gain=nfmt("%+.0f", k.gain), tax=nfmt("%.0f", k.tax), net=nfmt("%.0f", k.net), currency=currency) }}{% if k.book_cost_used %} · {{ _("IG's book cost") }}{% endif %}</small>{% elif k.rate is none %}<br><small>{{ _("transaction tax unknown before a first purchase") }}</small>{% else %}<br><small>{{ _("transaction tax about {fee} {currency} ({rate} % seen on {n} purchase(s))", fee=nfmt("%.2f", k.fee), currency=currency, rate=nfmt("%.2f", k.rate * 100), n=k.orders) }}</small>{% endif %}{% endif %}{% endmacro %}
+{% macro order_cell(o, currency) %}{% if o and o.kind in ("buy", "sell") %}<strong>{{ _("Buy") if o.kind == "buy" else _("Sell") }} {{ nfmt("%.0f", o.amount) }}</strong> <small>{{ currency }}</small><br><small>{{ _(o.note) }}</small><br><small>indicative: to confirm with a deep dive</small>{% if o.weight_now is not none %}<br><small>{{ num(o.weight_now, "%.1f") }} % → {{ num(o.weight_after, "%.1f") }} %</small>{% endif %}{% if o.pnl_amount is defined %}<br><small>IG's gain on this position: <strong>{{ nfmt("%+.0f", o.pnl_amount|float) }}</strong> {{ currency }}</small>{% endif %}{{ order_costs(o, currency) }}{% elif o %}<small>{{ _(o.note) }}</small>{% else %}—{% endif %}{% endmacro %}
 {# What became of a decision answered "Done": suggested and executed amounts, the orders linked to it (each can be unlinked), and the closing. `back` is the path to return to. #}
 {% macro execution(x, back) %}{% if x %}
 <div class="note">
   <span class="tag {{ 'buy' if x.side == 'BUY' else 'sell' }}">{{ _(x.side) }}</span>
-  {{ _("{done} of {suggested} {currency} carried out in {n} order(s)", done="%.0f"|format(x.executed), suggested="%.0f"|format(x.suggested), currency=currency, n=x.orders|length) }}{% if not x.closed and x.left %} · {{ _("{left} {currency} left", left="%.0f"|format(x.left), currency=currency) }}{% endif %}
-  {% if x.closed %}<span class="tag ok">{{ _("closed: complete") if x.closed.reason == "complete" else _("closed: abandoned") }}</span> <small>{{ x.closed.date }} {{ x.closed.note }}</small>{% endif %}
+  {{ _("{done} of {suggested} {currency} carried out in {n} order(s)", done=nfmt("%.0f", x.executed), suggested=nfmt("%.0f", x.suggested), currency=currency, n=x.orders|length) }}{% if not x.closed and x.left %} · {{ _("{left} {currency} left", left=nfmt("%.0f", x.left), currency=currency) }}{% endif %}
+  {% if x.closed %}<span class="tag ok">{{ _("closed: complete") if x.closed.reason == "complete" else _("closed: abandoned") }}</span> <small>{{ x.closed.date|day }} {{ x.closed.note }}</small>{% endif %}
   {% if x.over %}<span class="tag bad">{{ _("above the suggested amount") }}</span>{% endif %}
   {% if x.stale %}<span class="tag bad">{{ _("followed for {days} days: close it if nothing more is to be done", days=x.age_days) }}</span>{% endif %}
   {% if x.waiting and not x.closed %}<a href="/orders/link">{{ _("{n} order(s) to link", n=x.waiting) }}</a>{% endif %}
   <details><summary>{{ _("Orders and closing") }}</summary>
-    <ul>{% for o in x.orders %}<li>{{ o.when }} · {{ "%.2f"|format(o.amount) }} {{ currency }}
+    <ul>{% for o in x.orders %}<li>{{ o.when|local }} · {{ nfmt("%.2f", o.amount) }} {{ currency }}
       <form method="post" action="/orders/link/action" class="toolbar" data-confirm="{{ _('Unlink this order from the decision?') }}"><input type="hidden" name="do" value="unlink"><input type="hidden" name="link_id" value="{{ o.link_id }}"><input type="hidden" name="back" value="{{ back }}"><button class="secondary">{{ _("Unlink") }}</button></form></li>
     {% else %}<li class="empty">{{ _("No order linked yet.") }}</li>{% endfor %}</ul>
     {% if not x.closed %}<form method="post" action="/orders/link/action" class="toolbar">

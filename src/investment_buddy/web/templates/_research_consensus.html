@@ -12,10 +12,10 @@
         <div class="sub">{% if j.reasons %}{% for r in j.reasons %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}No rule lowers the action.{% endif %}</div></div>
       <div class="stat"><div class="label">Expected return</div><div class="value {{ sign(j.expected_return.median) }}">{{ num(j.expected_return.median, "%+.1f") }} %</div>
         <div class="sub">From <strong>{{ num(j.expected_return.low, "%+.1f") }} %</strong> to <strong>{{ num(j.expected_return.high, "%+.1f") }} %</strong></div></div>
-      <div class="stat"><div class="label">{{ term("term_p_beat", _("Probability of beating the benchmark")) }}</div><div class="value">{{ "%.0f"|format(j.p_beat.median * 100) }} %</div>
-        <div class="sub">From <strong>{{ "%.0f"|format(j.p_beat.low * 100) }} %</strong> to <strong>{{ "%.0f"|format(j.p_beat.high * 100) }} %</strong></div></div>
+      <div class="stat"><div class="label">{{ term("term_p_beat", _("Probability of beating the benchmark")) }}</div><div class="value">{{ nfmt("%.0f", j.p_beat.median * 100) }} %</div>
+        <div class="sub">From <strong>{{ nfmt("%.0f", j.p_beat.low * 100) }} %</strong> to <strong>{{ nfmt("%.0f", j.p_beat.high * 100) }} %</strong></div></div>
       <div class="stat"><div class="label">Suggested order</div>
-        <div class="value">{% if j.order.kind == "buy" %}{{ _("Buy") }} {{ "%.0f"|format(j.order.amount) }} <small>{{ currency }}</small>{% elif j.order.kind == "sell" %}{{ _("Sell") }} {{ "%.0f"|format(j.order.amount) }} <small>{{ currency }}</small>{% else %}—{% endif %}</div>
+        <div class="value">{% if j.order.kind == "buy" %}{{ _("Buy") }} {{ nfmt("%.0f", j.order.amount) }} <small>{{ currency }}</small>{% elif j.order.kind == "sell" %}{{ _("Sell") }} {{ nfmt("%.0f", j.order.amount) }} <small>{{ currency }}</small>{% else %}—{% endif %}</div>
         <div class="sub">{{ _(j.order.note) }}{% if j.order.weight_now is not none %} · Weight: <strong>{{ num(j.order.weight_now, "%.1f") }} %</strong> → <strong>{{ num(j.order.weight_after, "%.1f") }} %</strong>{% endif %}{{ order_costs(j.order, currency) }}</div></div>
     </div>
     {% for r in j.disagreement %}<p class="error" role="status">{{ _(r) }}</p>{% endfor %}
@@ -25,13 +25,13 @@
     <div class="table-wrap"><table>
       <thead><tr><th>Model</th><th>Decision of the model</th><th>After the rules of Python</th><th>Conviction</th><th>Expected return %</th><th>Probability of beating the benchmark %</th><th>Maximum buy price</th></tr></thead>
       <tbody>{% for v in j.voters %}<tr><td class="name"><a href="#answer-{{ v.answer_id }}">{{ v.model }}</a></td><td>{{ verdict(v.action) }}</td><td>{{ verdict(v.python_action) }}</td><td>{{ _(v.conviction) }}</td>
-        <td class="{{ sign(v.expected_return) }}">{{ num(v.expected_return, "%+.1f") }}</td><td>{{ "%.0f"|format(v.p_beat * 100) }}</td><td>{{ num(v.max_buy_price, "%.2f") }}</td></tr>{% endfor %}</tbody>
+        <td class="{{ sign(v.expected_return) }}">{{ num(v.expected_return, "%+.1f") }}</td><td>{{ nfmt("%.0f", v.p_beat * 100) }}</td><td>{{ num(v.max_buy_price, "%.2f") }}</td></tr>{% endfor %}</tbody>
     </table></div>
     <details><summary>Conditions that change the decision</summary>
       <h3>It is wrong if</h3>
-      <ul>{% for t in j.kill %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% endfor %}</ul>
+      <ul>{% for t in j.kill %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value|plain }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% endfor %}</ul>
       <h3>To buy it, wait for</h3>
-      <ul>{% for t in j.entry %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+      <ul>{% for t in j.entry %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value|plain }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
     </details>
     <form method="post" action="/research/consensus/decision" class="toolbar">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}">
@@ -41,5 +41,5 @@
       <button name="choice" value="disagree" class="secondary">I disagree</button>
     </form>
   {% endif %}
-  {% if j.decisions %}<ul>{% for d in j.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#consensus") }}</li>{% endfor %}</ul>{% endif %}
+  {% if j.decisions %}<ul>{% for d in j.decisions %}<li><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc|local }}</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#consensus") }}</li>{% endfor %}</ul>{% endif %}
 </div>

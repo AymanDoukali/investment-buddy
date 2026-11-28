@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Today · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, guide, checklist %}
+{% from "_macros.html" import sign, problem, guide, checklist, term, gains_why %}
 {% set open_required = steps|rejectattr("done")|rejectattr("optional")|list %}
 {% macro cap(s) %}{{ s[:1]|upper }}{{ s[1:] }}{% endmacro %}
 <h1>Today</h1>
@@ -23,43 +23,44 @@
 <div class="stats">
   {% if d %}
   <div class="stat">
-    <div class="label">{{ _("Account value on {date}", date=d.end) }}</div>
-    <div class="value">{{ "%.2f"|format(d.value) }} <small>{{ currency }}</small></div>
-    <div class="sub">{{ _("{amount} {currency} put in since {date}", amount="%.2f"|format(d.invested), currency=currency, date=d.first_flow) }}</div>
+    <div class="label">{{ _("Account value on {date}", date=d.end|day) }}</div>
+    <div class="value">{{ nfmt("%.2f", d.value) }} <small>{{ currency }}</small></div>
+    <div class="sub">{{ _("{amount} {currency} put in since {date}", amount=nfmt("%.2f", d.invested), currency=currency, date=d.first_flow|day) }}</div>
   </div>
   <div class="stat">
-    <div class="label">Gain</div>
-    <div class="value {{ sign(d.gain) }}">{{ "%+.2f"|format(d.gain) }} <small>{{ currency }}</small></div>
-    <div class="sub">{% if d.gain_ratio is not none %}{{ _("{ratio} % of the money put in", ratio="%+.1f"|format(d.gain_ratio * 100)) }}{% endif %}</div>
+    <div class="label">{{ term("term_gain") }}</div>
+    <div class="value {{ sign(d.gain) }}">{{ nfmt("%+.2f", d.gain) }} <small>{{ currency }}</small></div>
+    <div class="sub">{% if d.gain_ratio is not none %}{{ _("{ratio} % of the money put in", ratio=nfmt("%+.1f", d.gain_ratio * 100)) }}{% endif %}</div>
   </div>
   {% if best %}
   {% set gap = d.ref.gain - best.gain %}
   <div class="stat">
     <div class="label">{{ _("Versus {etf}, same deposits", etf=best.symbol.split(":")[-1]) }}</div>
-    <div class="value {{ sign(gap) }}">{{ "%+.2f"|format(gap) }} <small>{{ currency }}</small></div>
-    <div class="sub">{{ _("before tax, on {date}", date=d.ref.end) }}</div>
+    <div class="value {{ sign(gap) }}">{{ nfmt("%+.2f", gap) }} <small>{{ currency }}</small></div>
+    <div class="sub">{{ _("before tax, on {date}", date=d.ref.end|day) }}</div>
   </div>
   {% endif %}
   {% else %}
   <div class="stat">
     <div class="label">{% if s.total_value %}Total value{% else %}Positions value{% endif %}</div>
-    <div class="value">{{ s.total_value or s.positions_value }} <small>{{ s.currency }}</small></div>
+    <div class="value">{{ nfmt("%.2f", s.total_value or s.positions_value) }} <small>{{ s.currency }}</small></div>
   </div>
   <div class="stat">
-    <div class="label">Profit and loss on positions</div>
-    <div class="value {{ sign(s.total_pnl_amount) }}">{{ s.total_pnl_amount }} <small>{{ s.currency }} · {{ s.pnl_pct }} %</small></div>
+    <div class="label">{{ term("term_unrealized") }}</div>
+    <div class="value {{ sign(s.total_pnl_amount) }}">{{ nfmt("%+.2f", s.total_pnl_amount) }} <small>{{ s.currency }} · {{ nfmt("%+.2f", s.pnl_pct) }} %</small></div>
   </div>
   {% endif %}
 </div>
 {% if best %}
-<p>{% if gap >= 0 %}{{ _("Since {date}, your account is {gap} {currency} ahead of the {etf} bought with the same deposits, before tax.", date=d.first_flow, gap="%.2f"|format(gap), currency=currency, etf=best.symbol.split(":")[-1]) }}
-  {% else %}{{ _("Since {date}, your account is {gap} {currency} behind the {etf} bought with the same deposits, before tax.", date=d.first_flow, gap="%.2f"|format(-gap), currency=currency, etf=best.symbol.split(":")[-1]) }}{% endif %}
+<p>{% if gap >= 0 %}{{ _("Since {date}, your account is {gap} {currency} ahead of the {etf} bought with the same deposits, before tax.", date=d.first_flow|day, gap=nfmt("%.2f", gap), currency=currency, etf=best.symbol.split(":")[-1]) }}
+  {% else %}{{ _("Since {date}, your account is {gap} {currency} behind the {etf} bought with the same deposits, before tax.", date=d.first_flow|day, gap=nfmt("%.2f", -gap), currency=currency, etf=best.symbol.split(":")[-1]) }}{% endif %}
   {% if d.span_days < 365 %}{{ _("Only {days} days of history: too early to conclude.", days=d.span_days) }}{% endif %}</p>
 {% elif d %}
 <p class="note">No reference prices yet: the next sync fetches them.</p>
 {% else %}
 <p class="note">The comparison with an ETF needs the history of the account value and your deposits: run a sync.</p>
 {% endif %}
+{{ gains_why() }}
 <p class="toolbar"><a class="btn secondary" href="/portfolio">See the portfolio</a><a class="btn secondary" href="/performance">See the performance</a></p>
 
 <div class="card" id="todo">
@@ -72,7 +73,7 @@
   <ul class="todo">
     {% for i in items %}<li>
       {% if i.kind == "rule" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ "%.1f"|format(i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ nfmt("%.1f", i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "kill" %}
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{{ i.kill|join(", ") }}</small></div>
@@ -81,21 +82,21 @@
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ i.entry|join(", ") }}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "chance" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close="%.2f"|format(i.close), max="%.2f"|format(i.max), currency=i.currency, days=i.age_days, ret="%.0f"|format(i.expected_return)) }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close=nfmt("%.2f", i.close), max=nfmt("%.2f", i.max), currency=i.currency, days=i.age_days, ret=nfmt("%.0f", i.expected_return)) }}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "results" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} {% if i.held %}<span class="tag">{{ _("held") }}</span> {% endif %}<small>{{ _("results published on {date}", date=i.date) }}{% if not i.refresh %} · {{ _("no recent analysis to update") }}{% endif %}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} {% if i.held %}<span class="tag">{{ _("held") }}</span> {% endif %}<small>{{ _("results published on {date}", date=i.date|day) }}{% if not i.refresh %} · {{ _("no recent analysis to update") }}{% endif %}</small></div>
       {% if i.refresh %}<a class="btn secondary" href="/research/earnings?{{ {'isin': i.isin}|urlencode }}">Update the advice</a>
       {% else %}<a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Deep dive</a>{% endif %}
       {% elif i.kind == "credits" %}
-      <div>{{ cap(_("{n} deposit(s) to classify ({total} {currency})", n=i.count, total=i.total, currency=currency)) }}</div>
+      <div>{{ cap(_("{n} deposit(s) to classify ({total} {currency})", n=i.count, total=nfmt("%.2f", i.total), currency=currency)) }}</div>
       <span class="toolbar"><a class="btn secondary" href="/cash-flows">Classify</a>
-        <form method="post" action="/cash-flows/role-all" data-confirm="{{ _('Mark {n} credit(s) ({total} {currency}) as deposits?', n=i.count, total=i.total, currency=currency) }}"><input type="hidden" name="next" value="/"><button class="secondary">{{ _("All are deposits") }}</button></form></span>
+        <form method="post" action="/cash-flows/role-all" data-confirm="{{ _('Mark {n} credit(s) ({total} {currency}) as deposits?', n=i.count, total=nfmt("%.2f", i.total), currency=currency) }}"><input type="hidden" name="next" value="/"><button class="secondary">{{ _("All are deposits") }}</button></form></span>
       {% elif i.kind == "orders" %}
       <div>{{ cap(_("{n} order(s) to link", n=i.n)) }}</div>
       <a class="btn secondary" href="/orders/link">Link</a>
       {% elif i.kind == "triage" %}
-      <div>{{ cap(_("the stock capture of {date} is not sorted yet", date=i.capture)) }}</div>
+      <div>{{ cap(_("the stock capture of {date} is not sorted yet", date=i.capture|day)) }}</div>
       <a class="btn secondary" href="/research/triage">Sort</a>
       {% elif i.kind == "stale" %}
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("followed for {days} days: close it if nothing more is to be done", days=i.age_days) }}</small></div>
@@ -116,15 +117,15 @@
 {% if brief.moves.rows %}
 <div class="card">
   <h2 class="card-title">Moved</h2>
-  <p class="note flush">{{ _("since the snapshot of {date} UTC", date=brief.moves.since) }}</p>
-  <ul>{% for m in brief.moves.rows %}<li>{{ m.name }} <span class="{{ sign(m.change|string) }}">{{ "%+.1f"|format(m.change) }} %</span></li>{% endfor %}</ul>
+  <p class="note flush">{{ _("since the snapshot of {date}", date=brief.moves.since|local) }}</p>
+  <ul>{% for m in brief.moves.rows %}<li>{{ m.name }} <span class="{{ sign(m.change|string) }}">{{ nfmt("%+.1f", m.change) }} %</span></li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% if brief.week.rows %}
 <div class="card">
   <h2 class="card-title">Results this week</h2>
-  <ul>{% for i in brief.week.rows %}<li>{{ i.date }} {{ i.name }}{% if i.held %} <span class="tag">{{ _("held") }}</span>{% endif %}</li>{% endfor %}</ul>
-  <p class="note">{{ _("Dates of the TradingView capture of {date}: a company may have moved its date.", date=brief.week.capture) }}</p>
+  <ul>{% for i in brief.week.rows %}<li>{{ i.date|day }} {{ i.name }}{% if i.held %} <span class="tag">{{ _("held") }}</span>{% endif %}</li>{% endfor %}</ul>
+  <p class="note">{{ _("Dates of the TradingView capture of {date}: a company may have moved its date.", date=brief.week.capture|day) }}</p>
 </div>
 {% endif %}
 {% set w = brief.world %}
@@ -134,7 +135,7 @@
   <p class="note flush">{{ _("daily briefing of {days} day(s) ago", days=w.daily.age_days) }} · <a href="/briefings/{{ w.daily.pack_id }}">Open</a></p>
   <p>{{ w.daily.one_line }}</p>
   <details><summary>{{ _("{n} event(s)", n=w.daily.events|length) }}</summary>
-    <ul>{% for e in w.daily.events %}<li>{{ e.date }} {{ e.title }}{% if e.affected %} —
+    <ul>{% for e in w.daily.events %}<li>{{ e.date|day }} {{ e.title }}{% if e.affected %} —
       {% for x in e.affected %}<span class="tag {{ 'ok' if x.direction == 'up' else 'bad' if x.direction == 'down' else '' }}">{{ "▲" if x.direction == "up" else "▼" if x.direction == "down" else "≈" }}</span> {{ x.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</li>{% else %}<li class="empty">Nothing touches your lines.</li>{% endfor %}</ul>
   </details>
   {% endif %}

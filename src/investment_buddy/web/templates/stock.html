@@ -2,7 +2,7 @@
 {% block title %}{{ data.name if data else _("Stock") }} · {% endblock %}
 {% block content %}
 {% from "_macros.html" import sign, range_buttons, problem, empty_state, verdict, words %}
-{% macro num(x, fmt="%.1f") %}{{ fmt|format(x) if x is not none else "n/a" }}{% endmacro %}
+{% macro num(x, fmt="%.1f") %}{{ nfmt(fmt, x) if x is not none else "n/a" }}{% endmacro %}
 {% if error %}
   <h1>{{ _("Stock") }}</h1>
   {{ problem(error) }}
@@ -16,28 +16,28 @@
 
   <div class="stats">
     {% if h %}
-    <div class="stat"><div class="label">{{ _("Quantity") }}</div><div class="value">{{ h.quantity }}</div><div class="sub">{{ _("average price") }} {{ h.average_price }} {{ currency }}</div></div>
-    <div class="stat"><div class="label">{{ _("Value") }}</div><div class="value">{{ "%.2f"|format(h.value) }} <small>{{ currency }}</small></div>
-      <div class="sub">{{ _("{weight} % of the account", weight="%.1f"|format(h.weight)) }} · {{ _("snapshot of {date}", date=h["at"]|local) }}</div></div>
-    <div class="stat"><div class="label">{{ _("Gain / loss") }}</div><div class="value {{ sign(h.pnl_amount) }}">{{ h.pnl_amount }} <small>{{ currency }} · {{ h.pnl_pct }} %</small></div>
-      <div class="sub">{{ _("last price") }} {{ h.last_price }} {{ currency }}</div></div>
+    <div class="stat"><div class="label">{{ _("Quantity") }}</div><div class="value" title="{{ h.quantity }}">{{ h.quantity|qty }}</div><div class="sub">{{ _("average price") }} {{ nfmt("%.2f", h.average_price) }} {{ currency }}</div></div>
+    <div class="stat"><div class="label">{{ _("Value") }}</div><div class="value">{{ nfmt("%.2f", h.value) }} <small>{{ currency }}</small></div>
+      <div class="sub">{{ _("{weight} % of the account", weight=nfmt("%.1f", h.weight)) }} · {{ _("snapshot of {date}", date=h["at"]|local) }}</div></div>
+    <div class="stat"><div class="label">{{ _("Gain / loss") }}</div><div class="value {{ sign(h.pnl_amount) }}">{{ nfmt("%+.2f", h.pnl_amount) }} <small>{{ currency }} · {{ nfmt("%+.2f", h.pnl_pct) }} %</small></div>
+      <div class="sub">{{ _("last price") }} {{ nfmt("%.2f", h.last_price) }} {{ currency }}</div></div>
     {% else %}
     <div class="stat"><div class="label">{{ _("Position") }}</div><div class="value sm">{{ _("not held") }}</div><div class="sub">{{ _("no position in the latest snapshot") }}</div></div>
     {% endif %}
     {% if f and f.ig %}
     <div class="stat"><div class="label">{{ _("Last close (IG)") }}</div><div class="value">{{ num(f.ig.close, "%.2f") }} <small>{{ currency }}</small></div>
-      <div class="sub">{{ _("closed day {date}", date=f.ig.date) }}{% if f.ig.month is not none %} · <span class="{{ sign(f.ig.month) }}">{{ "%+.1f"|format(f.ig.month) }} % {{ _("in a month") }}</span>{% endif %}</div></div>
+      <div class="sub">{{ _("closed day {date}", date=f.ig.date|day) }}{% if f.ig.month is not none %} · <span class="{{ sign(f.ig.month) }}">{{ nfmt("%+.1f", f.ig.month) }} % {{ _("in a month") }}</span>{% endif %}</div></div>
     {% endif %}
   </div>
 
   <div class="card">
     <h2 class="card-title">{{ _("Latest advice") }}</h2>
     {% if a %}
-    <p>{{ verdict(a.action) }} <small>{{ _("conviction") }} <strong>{{ _(a.conviction) }}</strong> · {{ _("given on {date} ({days} days ago) by {model}", date=a.date, days=a.age_days, model=a.model) }}</small></p>
+    <p>{{ verdict(a.action) }} <small>{{ _("conviction") }} <strong>{{ _(a.conviction) }}</strong> · {{ _("given on {date} ({days} days ago) by {model}", date=a.date|day, days=a.age_days, model=a.model) }}</small></p>
     {% if a.kill_met %}<p class="error" role="status">{{ _("a kill criterion is met: review the thesis") }}</p>{% endif %}
     {% if a.met.entry %}<p><span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ a.met.entry|join(", ") }}</small></p>{% endif %}
     <p>{{ a.thesis }}</p>
-    <p class="note">{% if a.max_buy_price is not none %}{{ _("Maximum buy price") }} <strong>{{ "%.2f"|format(a.max_buy_price) }}</strong> {{ a.currency }} · {% endif %}{{ _("close then") }} {{ num(a.close, "%.2f") }} · {{ _("review by") }} {{ a.review_by }}</p>
+    <p class="note">{% if a.max_buy_price is not none %}{{ _("Maximum buy price") }} <strong>{{ nfmt("%.2f", a.max_buy_price) }}</strong> {{ a.currency }} · {% endif %}{{ _("close then") }} {{ num(a.close, "%.2f") }} · {{ _("review by") }} {{ a.review_by|day }}</p>
     {% if a.age_days > 90 %}<p class="note">{{ _("This advice is old: prices and the company have moved since.") }}</p>{% endif %}
     <p class="gap-top"><a class="btn" href="/research?{{ {'isin': data.isin, 'ticker': data.ticker}|urlencode }}">{{ _("Update the advice") }}</a>
       <a class="btn secondary" href="/research/pack/{{ a.pack_id }}#answer-{{ a.answer_id }}">{{ _("Open the full advice") }}</a></p>
@@ -66,7 +66,7 @@
   <div class="card">
     <h2 class="card-title">{{ _("Follow") }}</h2>
     {% if f %}
-    <p>{{ _("Followed since {date} ({source}).", date=f.added_at_utc[:10], source=f.source) }}
+    <p>{{ _("Followed since {date} ({source}).", date=f.added_at_utc|day, source=f.source) }}
       {% if f.ig_status == "found" %}{{ _("Found on IG.") }}{% elif f.ig_status == "to_find" %}{{ _("The next sync searches it on IG.") }}{% else %}{{ _("Not found on IG.") }}{% endif %}</p>
     {% if f.in_capture %}
     <div class="table-wrap"><table>

@@ -92,7 +92,8 @@ def reason_label(text: str) -> str:
         else:
             label = tr(label)
         out.append(label + sep + detail)
-    return "; ".join(out)
+    text = "; ".join(out)
+    return re.sub(r"(?<=\d)\.(?=\d)", ",", text) if lang.get() == "fr" else text  # 1.8 is written 1,8 in French
 
 
 def reason(label: str) -> str:

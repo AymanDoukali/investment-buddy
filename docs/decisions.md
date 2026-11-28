@@ -587,3 +587,11 @@ Context: different models give different estimates and decisions on the same pac
 - The stock page marks its section in the menu (the account when held, the ideas otherwise) and no tab; its close chart has no legend (the card title names it).
 - `.howto` is tucked under the lead only; the Watchlist lists first and folds the manual add, its rank column reads "Rank (screen)" and "not ranked", Remove asks for a confirmation; the catalogue capture and the orders search are secondary buttons.
 - The conditions of an advice and the warnings of a profile name a field by its plain title (`explain.field_title`: the glossary's, else the label of its table column).
+
+## 2026-11-28 — Increment 10: figures in the language of the page, one name per gain
+
+- `web/formats.py` writes numbers and dates for the reader of each language ("3 501,70" and "28 nov. 2026" in French, "3,501.70" and "28 Nov 2026" in English); `i18n.Templates` gives each language environment its filters (`local`, `day`, `epoch_date`, `qty`, `plain`) and the `nfmt(spec, ...)` function, which replaces the printf formats of the templates. Display only: stored values, form inputs, chart JSON and CSS widths keep the plain format.
+- The currency stays written "EUR" in both languages (owner's choice). Stored times are shown in this machine's local time; "UTC" is no longer written next to them (kept in a few titles).
+- Quantities show at most 4 decimals, the exact one in the title of the cell. The charts and the client-side sort and filters read and write the same formats (`charts.js` locale, `ui.js` number reading).
+- Rejection reasons in French write their decimals with a comma. Text written by a model (thesis, source titles, its own dates) is shown as it came.
+- Gains: "Gain" (value minus money put in) keeps its name; Portfolio's figure is "Unrealized gain of the held lines"; Gains per stock's total is "Gain, line by line". The latter includes the dividends and is the same account gain read on the reference ETF's last closed day, so the label is not "realized + unrealized" as first proposed. A fold "Why these gain figures differ" on Today, Portfolio, Gains per stock and Performance quotes the three glossary definitions (`term_gain`, `term_gain_lines`, `term_unrealized`).

@@ -18,7 +18,7 @@
             hx-vals='{{ {"pack_id": pack.pack_id, "window": pack.profile}|tojson }}'>Copy the prompt</button>
   </div>
   <p id="copy-status" role="status"></p>
-  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
+  <p>Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer. The first valid answer is shown; you may ask several models and browse their answers.</p>
   <h3>The prompt to copy</h3>

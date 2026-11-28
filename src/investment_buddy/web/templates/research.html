@@ -40,7 +40,7 @@
 {% if prepare and not capture %}
 <div class="card">
   <h2 class="card-title">{{ prepare.name }} <small>{{ prepare.row.ticker }} · {{ prepare.row.isin or "n/a" }}</small></h2>
-  <p>IG lists it as <strong>{{ prepare.presence.name or prepare.row.ticker }}</strong>{% if prepare.presence.at %} <small>({{ prepare.presence.at[:10] }})</small>{% endif %}.</p>
+  <p>IG lists it as <strong>{{ prepare.presence.name or prepare.row.ticker }}</strong>{% if prepare.presence.at %} <small>({{ prepare.presence.at|day }})</small>{% endif %}.</p>
   <p>IG's prices: {% if prepare.last %}last fetched on <strong>{{ prepare.last }}</strong>{% else %}never fetched{% endif %}. Press Prepare the pack to fetch today's.</p>
   <form method="post" action="/research/prepare" data-busy-label="{{ _('Preparing…') }}"><input type="hidden" name="ticker" value="{{ prepare.row.ticker }}"><input type="hidden" name="profile" value="{{ profile }}"><button>Prepare the pack</button></form>
 </div>
@@ -62,7 +62,7 @@
             hx-vals='{{ {"ticker": pack.ticker, "isin": pack.isin or "", "profile": profile, "pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
   </div>
   <p id="copy-status" role="status"></p>
-  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
+  <p>Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
   <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer.</p>
@@ -78,7 +78,7 @@
   <p class="note flush">What waits for you comes first: an answer to paste, then a decision to take.</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Stock</th><th>Data of</th><th>Status</th><th>Valid answers</th><th></th><th></th></tr></thead>
-    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }} <small>{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc[:10] }}</td>
+    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }} <small>{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc|day }}</td>
       <td><span class="tag {{ {'waiting': '', 'to_decide': 'sell', 'done': 'ok'}[s.status] }}">{{ _({"waiting": "Waiting for an answer", "to_decide": "To decide", "done": "Done"}[s.status]) }}</span></td>
       <td>{{ s.valid }} / {{ s.answers }}</td>
       <td>{% if s.status == "waiting" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Paste the answer</a>{% elif s.status == "to_decide" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Decide</a>{% else %}<a class="btn secondary" href="/research/pack/{{ s.pack_id }}">Open</a>{% endif %}</td>

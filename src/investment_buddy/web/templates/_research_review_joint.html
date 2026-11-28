@@ -18,7 +18,7 @@
           <input name="note" maxlength="300" autocomplete="off" aria-label="{{ _('Your note') }}">
           <button name="choice" value="done">Done</button><button name="choice" value="not_done" class="secondary">Not done</button><button name="choice" value="disagree" class="secondary">I disagree</button>
         </form>
-        {% for d in j.decisions if d.subject == p.ref %}<div><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc[:16].replace("T", " ") }} UTC</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#consensus") }}</div>{% endfor %}</td></tr>{% endfor %}</tbody>
+        {% for d in j.decisions if d.subject == p.ref %}<div><strong>{{ _(d.label) }}</strong> <small>{{ d.decided_at_utc|local }}</small> {{ d.note }}{{ execution(d.execution, "/research/pack/" ~ data.pack.pack_id ~ "#consensus") }}</div>{% endfor %}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p class="empty">No priority is shared by the models: nothing to do for now.</p>{% endif %}
 
@@ -28,7 +28,7 @@
       <tbody>{% for r in j.rows %}<tr><td class="name"><strong>{{ r.name }}</strong>{% if r.disagreement %} <span class="tag bad">disagreement</span>{% endif %}</td><td>{{ num(r.weight, "%.1f") }}</td>
         <td class="name">{% for m, a in r.votes %}{{ m }} {{ a }}{% if not loop.last %} · {% endif %}{% endfor %}</td><td>{{ verdict(r.action) }}</td><td>{{ _(r.conviction) }}</td><td>{{ _(r.thesis_status) }}</td>
         <td class="{{ sign(r.expected_return.median) }}">{{ num(r.expected_return.median, "%+.1f") }} <small>({{ num(r.expected_return.low, "%+.0f") }} / {{ num(r.expected_return.high, "%+.0f") }})</small></td>
-        <td>{{ "%.0f"|format(r.p_beat.median * 100) }}</td><td>{{ order_cell(r.order, currency) if r.order else "—" }}</td>
+        <td>{{ nfmt("%.0f", r.p_beat.median * 100) }}</td><td>{{ order_cell(r.order, currency) if r.order else "—" }}</td>
         <td>{% if r.needs_deep_dive %}<a href="/research?ticker={{ r.ref }}">Deep dive</a>{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
     <p class="note">The action is the median of the models against the status quo; the conviction is the lowest of them. An order appears only for a priority or an EXIT.</p>

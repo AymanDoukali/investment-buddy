@@ -2,7 +2,7 @@
 <div id="sync" class="card" hx-get="/sync/status" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML">
   {% if note %}<p class="error">{{ note }}</p>{% endif %}
   <p><strong>Last snapshot:</strong>
-    {% if v.last_snapshot_at %}{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago
+    {% if v.last_snapshot_at %}{{ v.last_snapshot_at|local }}, {{ nfmt("%.1f", v.age_hours) }} h ago
     {% else %}<span class="empty">none yet</span>{% endif %}</p>
   <p class="gap-top"><button hx-post="/sync/start" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.running }}" {{ "disabled" if v.running or v.catalog_running }}>{{ _("Sync running…") if v.running else _("Run sync") }}</button></p>
 
@@ -18,7 +18,7 @@
     {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), _(s.message)) }}
     <details>
       <summary>Run details</summary>
-      <p class="note">Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC.
+      <p class="note">Started {{ s.started_at_utc|local }}, finished {{ s.finished_at_utc|local }}.
         Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }}
         (full range: {{ _("yes") if s.full_history_seen else _("no") }}),
         transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }},
@@ -36,7 +36,7 @@
   <p class="note">The list of the stocks and ETFs that IG offers, read from IG's own search (about 36 requests, 200 per page). The Screening page marks each stock "In IG" or "Not in IG" with it. The list rarely changes: capture it from time to time.</p>
   <ul>{% for c in v.catalog %}
     <li><strong>{{ _(c.type) }}</strong> —
-      {% if c.at %}{{ c.rows }} instruments, captured {{ c.at[:10] }} ({{ c.days }} days ago){% if c.due %} <span class="tag bad">capture again</span>{% endif %}
+      {% if c.at %}{{ c.rows }} instruments, captured {{ c.at|day }} ({{ c.days }} days ago){% if c.due %} <span class="tag bad">capture again</span>{% endif %}
       {% else %}<span class="empty">never captured</span> <span class="tag bad">capture it</span>{% endif %}</li>
   {% endfor %}</ul>
   {% if v.catalog_running %}

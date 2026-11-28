@@ -13,10 +13,10 @@
   {% set k = data.costs %}
   <div class="stats">
     <div class="stat"><div class="label">Filled orders</div><div class="value">{{ c.stored }}</div>
-      <div class="sub">bought {{ "%.2f"|format(c.buys) }} · sold {{ "%.2f"|format(c.sells) }} {{ currency }}</div></div>
-    <div class="stat"><div class="label">Net invested</div><div class="value">{{ "%.2f"|format(c.net_invested) }} <small>{{ currency }}</small></div>
+      <div class="sub">bought {{ nfmt("%.2f", c.buys) }} · sold {{ nfmt("%.2f", c.sells) }} {{ currency }}</div></div>
+    <div class="stat"><div class="label">Net invested</div><div class="value">{{ nfmt("%.2f", c.net_invested) }} <small>{{ currency }}</small></div>
       <div class="sub">purchases minus sales, before tax</div></div>
-    <div class="stat"><div class="label">Transaction tax paid</div><div class="value">{{ "%.2f"|format(k.fee_total) }} <small>{{ currency }}</small></div>
+    <div class="stat"><div class="label">Transaction tax paid</div><div class="value">{{ nfmt("%.2f", k.fee_total) }} <small>{{ currency }}</small></div>
       <div class="sub">found by pairing each order with the cash ledger</div></div>
   </div>
   <div class="card">
@@ -32,19 +32,19 @@
       <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
     <div class="table-wrap" data-colset="orders">
       <table class="sticky-first">
-        <thead><tr>{{ th("when", _("Date (UTC)")) }}{{ th("direction", _("Side"), none, "Order") }}{{ th("instrument_name", _("Instrument"), none, "Order") }}{{ th("size_n", _("Quantity"), none, "Order") }}{{ th("amount_n", _("Amount ({currency})", currency=currency), none, "Order") }}
+        <thead><tr>{{ th("when", _("Date")) }}{{ th("direction", _("Side"), none, "Order") }}{{ th("instrument_name", _("Instrument"), none, "Order") }}{{ th("size_n", _("Quantity"), none, "Order") }}{{ th("amount_n", _("Amount ({currency})", currency=currency), none, "Order") }}
           {{ th("unit_price", _("Unit price (derived)"), _("Derived: amount / quantity. IG gives no execution price and does not say whether fees are inside the amount."), "Order", true) }}
           {{ th("order_type", _("Type"), none, "Order", true) }}
           {{ th("fee", _("Tax"), _("Ledger amount minus order amount. The transaction tax is IG's only transaction cost (owner confirmed); it is not part of the order amount."), "Cost") }}{{ th("fee_rate", _("Rate"), none, "Cost", true) }}{{ th("order_id", _("Order id"), none, "Order", true) }}</tr></thead>
         <tbody>
         {% for r in t.rows %}
         <tr>
-          <td>{{ r.when }}</td><td data-c="direction"><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td data-c="instrument_name" class="name">{{ r.instrument_name }}</td><td data-c="size_n">{{ r.size }}</td>
-          <td data-c="amount_n">{{ r.cash_amount }}</td>
-          <td data-c="unit_price" data-x>{{ "%.4f"|format(r.unit_price) if r.unit_price is not none else "" }}</td>
-          <td data-c="order_type" data-x>{{ r.order_type }}{% if r.limit_price %} @ {{ r.limit_price }}{% endif %}</td>
-          <td data-c="fee">{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else _("unknown") }}</span>{% elif r.fee %}{{ "%.2f"|format(r.fee) }}{% else %}0{% endif %}</td>
-          <td data-c="fee_rate" data-x>{{ "%.2f %%"|format(r.fee_rate * 100) if r.fee_rate else "" }}</td><td data-c="order_id" data-x>{{ r.order_id }}</td>
+          <td>{{ r.when|local }}</td><td data-c="direction"><span class="tag {{ 'buy' if r.direction == 'BUY' else 'sell' }}">{{ _(r.direction) }}</span></td><td data-c="instrument_name" class="name">{{ r.instrument_name }}</td><td data-c="size_n" title="{{ r.size }}">{{ r.size|qty }}</td>
+          <td data-c="amount_n">{{ nfmt("%.2f", r.cash_amount) }}</td>
+          <td data-c="unit_price" data-x>{{ nfmt("%.4f", r.unit_price) if r.unit_price is not none else "" }}</td>
+          <td data-c="order_type" data-x>{{ r.order_type }}{% if r.limit_price %} @ {{ nfmt("%.2f", r.limit_price) }}{% endif %}</td>
+          <td data-c="fee">{% if r.fee is none %}<span class="empty">{{ "" if r.direction == "SELL" else _("unknown") }}</span>{% elif r.fee %}{{ nfmt("%.2f", r.fee) }}{% else %}0{% endif %}</td>
+          <td data-c="fee_rate" data-x>{{ nfmt("%.2f %%", r.fee_rate * 100) if r.fee_rate else "" }}</td><td data-c="order_id" data-x>{{ r.order_id }}</td>
         </tr>
         {% else %}
         <tr><td colspan="10" class="empty">No order matches this filter.</td></tr>
@@ -62,8 +62,8 @@
         <thead><tr><th>Instrument</th><th>Buys</th><th>Bought ({{ currency }})</th><th>Tax ({{ currency }})</th><th>Rate</th></tr></thead>
         <tbody>
           {% for b in k.by_instrument if b.fee %}
-          <tr><td class="name">{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ "%.2f"|format(b.bought) }}</td><td>{{ "%.2f"|format(b.fee) }}</td>
-            <td>{{ "%.2f %%"|format(b.rate * 100) }}</td></tr>
+          <tr><td class="name">{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ nfmt("%.2f", b.bought) }}</td><td>{{ nfmt("%.2f", b.fee) }}</td>
+            <td>{{ nfmt("%.2f %%", b.rate * 100) }}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -82,9 +82,9 @@
     {% else %}
       {% set gap = c.ledger_net_invested - c.net_invested %}
       {% if gap == k.fee_total %}
-      <p><span class="tag ok">explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.</p>
+      <p><span class="tag ok">explained</span> Same count ({{ c.ledger }}). The ledger debits {{ nfmt("%.2f", gap) }} {{ currency }} more than the orders ({{ nfmt("%.2f", c.ledger_net_invested) }} against {{ nfmt("%.2f", c.net_invested) }}): exactly the transaction tax found below.</p>
       {% else %}
-      <p class="error"><span class="tag bad">not explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.</p>
+      <p class="error"><span class="tag bad">not explained</span> Same count ({{ c.ledger }}). The ledger debits {{ nfmt("%.2f", gap) }} {{ currency }} more than the orders, the tax found below is {{ nfmt("%.2f", k.fee_total) }} {{ currency }}.</p>
       {% endif %}
     {% endif %}
     {% if k.unpaired %}<p class="error">{{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.</p>{% endif %}

@@ -7,8 +7,8 @@
 [pages]
 The ETFs that IG offers, joined with TradingView's figures (net assets, fees, asset class), then filtered and scored on fees and size. IG's list comes from the Sync page; TradingView's list is captured here, once, in a few requests.
 	Les ETFs qu'IG propose, rapprochés des chiffres de TradingView (encours, frais, classe d'actifs), puis filtrés et notés sur les frais et la taille. La liste d'IG vient de la page Sync ; celle de TradingView est capturée ici, une fois, en quelques requêtes.
-Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.
-	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} cotations · {{ run.source }} {{ run.library_version }}.
+Last capture: {{ run.captured_at_utc|local }} · {{ run.row_count }} listings · {{ run.source }} {{ run.library_version }}.
+	Dernière capture : {{ run.captured_at_utc|local }} · {{ run.row_count }} cotations · {{ run.source }} {{ run.library_version }}.
 No ETF capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.
 	Aucune capture d'ETFs pour l'instant. Le bouton envoie quelques requêtes à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
 IG's ETF list is missing: capture the IG catalogue on the Sync page first, it is the list this page starts from.
@@ -109,8 +109,8 @@ Set role
 	Définir le rôle
 not classified
 	non classé
-Role of the credit of {{ r.date }}
-	Rôle du crédit du {{ r.date }}
+Role of the credit of {{ r.date|day }}
+	Rôle du crédit du {{ r.date|day }}
 
 # Raw data
 Exploration
@@ -185,16 +185,16 @@ status {{ entry.status }}, {{ entry.size }} bytes, sha256 {{ entry.sha256 }}, ca
 # Sync
 Last snapshot:
 	Dernier relevé :
-{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, {{ v.age_hours }} h ago
-	{{ v.last_snapshot_at[:19].replace("T", " ") }} UTC, il y a {{ v.age_hours }} h
+{{ v.last_snapshot_at|local }}, {{ nfmt("%.1f", v.age_hours) }} h ago
+	{{ v.last_snapshot_at|local }}, il y a {{ nfmt("%.1f", v.age_hours) }} h
 none yet
 	aucun pour l'instant
 unknown
 	inconnu
 Run details
 	Détails du lancement
-Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }} (full range: {{ _("yes") if s.full_history_seen else _("no") }}), transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }}, new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }},
-	Début {{ s.started_at_utc[:19].replace("T", " ") }} UTC, fin {{ s.finished_at_utc[:19].replace("T", " ") }} UTC. Pages du portefeuille : {{ s.assets_pages }}, historique de valeur : {{ _("yes") if s.history_seen else _("no") }} (période complète : {{ _("yes") if s.full_history_seen else _("no") }}), transactions : {{ _("yes") if s.ledger_seen else _("no") }}, pages d'instruments : {{ s.instruments_visited }}, nouveaux relevés : {{ s.snapshots_new }}, nouvelles écritures du journal : {{ s.ledger_new }},
+Started {{ s.started_at_utc|local }}, finished {{ s.finished_at_utc|local }}. Portfolio pages: {{ s.assets_pages }}, value history: {{ _("yes") if s.history_seen else _("no") }} (full range: {{ _("yes") if s.full_history_seen else _("no") }}), transactions: {{ _("yes") if s.ledger_seen else _("no") }}, instrument pages: {{ s.instruments_visited }}, new snapshots: {{ s.snapshots_new }}, new ledger entries: {{ s.ledger_new }},
+	Début {{ s.started_at_utc|local }}, fin {{ s.finished_at_utc|local }}. Pages du portefeuille : {{ s.assets_pages }}, historique de valeur : {{ _("yes") if s.history_seen else _("no") }} (période complète : {{ _("yes") if s.full_history_seen else _("no") }}), transactions : {{ _("yes") if s.ledger_seen else _("no") }}, pages d'instruments : {{ s.instruments_visited }}, nouveaux relevés : {{ s.snapshots_new }}, nouvelles écritures du journal : {{ s.ledger_new }},
 executed orders: {{ s.orders_pages }} of {{ s.orders_total_pages }} pages, {{ s.orders_new }} new.
 	ordres exécutés : {{ s.orders_pages }} pages sur {{ s.orders_total_pages }}, {{ s.orders_new }} nouveau(x).
 Daily bars (reference ETFs and watchlist): {{ s.benchmark_bars_new }} new.
@@ -219,14 +219,12 @@ Total value
 	Valeur totale
 Positions value
 	Valeur des positions
-positions + cash, value history of {{ s.total_value_date }}
-	positions + liquidités, historique de valeur du {{ s.total_value_date }}
+positions + cash, value history of {{ s.total_value_date|day }}
+	positions + liquidités, historique de valeur du {{ s.total_value_date|day }}
 no value history captured with this snapshot
 	aucun historique de valeur capturé avec ce relevé
-Profit and loss on positions
-	Plus et moins-values sur les positions
-positions value {{ s.positions_value }} {{ s.currency }}
-	valeur des positions {{ s.positions_value }} {{ s.currency }}
+positions value {{ nfmt("%.2f", s.positions_value) }} {{ s.currency }}
+	valeur des positions {{ nfmt("%.2f", s.positions_value) }} {{ s.currency }}
 Cash
 	Liquidités
 derived from the value history
@@ -289,50 +287,50 @@ Other credits (bonus, small credits)
 	Autres crédits (prime, petits crédits)
 Dividends received ({{ ledger.dividends.count }})
 	Dividendes reçus ({{ ledger.dividends.count }})
-{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is incomplete:
-	{{ c.unclassified.count }} crédit(s) pas encore classé(s) ({{ c.unclassified.total }} {{ currency }}), le total des versements est incomplet :
+{{ c.unclassified.count }} credit(s) not classified yet ({{ nfmt("%.2f", c.unclassified.total) }} {{ currency }}), the deposits total is incomplete:
+	{{ c.unclassified.count }} crédit(s) pas encore classé(s) ({{ nfmt("%.2f", c.unclassified.total) }} {{ currency }}), le total des versements est incomplet :
 Ledger details
 	Détails du journal
 Dividends by type:
 	Dividendes par type :
-. Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }} to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.
-	. Journal de {{ ledger.entries }} écritures, la première du {{ ledger.first_entry }}, demandé du {{ ledger.window_start }} au {{ ledger.window_end }}, capturé le {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Tout ce qui suit cette capture manque.
+. Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry|day }}, requested from {{ ledger.window_start|day }} to {{ ledger.window_end|day }}, captured {{ ledger.captured_at_utc|local }}. Anything after that capture is missing.
+	. Journal de {{ ledger.entries }} écritures, la première du {{ ledger.first_entry|day }}, demandé du {{ ledger.window_start|day }} au {{ ledger.window_end|day }}, capturé le {{ ledger.captured_at_utc|local }}. Tout ce qui suit cette capture manque.
 No transactions capture imported yet.
 	Aucune capture de transactions importée pour l'instant.
 
 # Performance
-Portfolio value on {{ d.end }}
-	Valeur du portefeuille au {{ d.end }}
-{{ "%.2f"|format(d.invested) }} {{ currency }} put in since {{ d.first_flow }}
-	{{ "%.2f"|format(d.invested) }} {{ currency }} investis depuis le {{ d.first_flow }}
-{{ "%+.1f %%"|format(d.gain_ratio * 100) }} of the money in ·
-	{{ "%+.1f %%"|format(d.gain_ratio * 100) }} de l'argent investi ·
-{{ "%+.2f"|format(d.gain_after_tax) }} after estimated tax
-	{{ "%+.2f"|format(d.gain_after_tax) }} après impôt estimé
+Portfolio value on {{ d.end|day }}
+	Valeur du portefeuille au {{ d.end|day }}
+{{ nfmt("%.2f", d.invested) }} {{ currency }} put in since {{ d.first_flow|day }}
+	{{ nfmt("%.2f", d.invested) }} {{ currency }} investis depuis le {{ d.first_flow|day }}
+{{ nfmt("%+.1f %%", d.gain_ratio * 100) }} of the money in ·
+	{{ nfmt("%+.1f %%", d.gain_ratio * 100) }} de l'argent investi ·
+{{ nfmt("%+.2f", d.gain_after_tax) }} after estimated tax
+	{{ nfmt("%+.2f", d.gain_after_tax) }} après impôt estimé
 Versus {{ best.symbol.split(":")[-1] }}, same deposits
 	Face à {{ best.symbol.split(":")[-1] }}, mêmes versements
-on {{ d.ref.end }}: portfolio {{ "%+.2f"|format(d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ "%+.2f"|format(best.gain) }}
-	au {{ d.ref.end }} : portefeuille {{ "%+.2f"|format(d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ "%+.2f"|format(best.gain) }}
+on {{ d.ref.end|day }}: portfolio {{ nfmt("%+.2f", d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ nfmt("%+.2f", best.gain) }}
+	au {{ d.ref.end|day }} : portefeuille {{ nfmt("%+.2f", d.ref.gain) }}, {{ best.symbol.split(":")[-1] }} {{ nfmt("%+.2f", best.gain) }}
 Value over time
 	Valeur dans le temps
 Chart of the portfolio value against the reference ETFs
 	Graphique de la valeur du portefeuille face aux ETF de référence
-Your portfolio is IG's daily value (from {{ d.first_point }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF, priced up to its last closed day. The dashed step is the money you put in.
-	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point }}). Une ligne témoin est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
+Your portfolio is IG's daily value (from {{ d.first_point|day }}). A shadow line is what the same credits, on the same dates, would be worth in that ETF, priced up to its last closed day. The dashed step is the money you put in.
+	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point|day }}). Une ligne témoin est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
 Portfolio against the shadow portfolios
 	Portefeuille face aux portefeuilles témoins
-Portfolio <small>{{ d.ref.end }}</small>
-	Portefeuille <small>{{ d.ref.end }}</small>
-Read on {{ d.ref.end }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.
-	Lu au {{ d.ref.end }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier relevé.
-The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ '%.2f %%'|format(d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until }}.
-	Les mêmes crédits aux mêmes dates placés dans cet ETF : chacun achète à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, coût de {{ '%.2f %%'|format(d.shadow_cost * 100) }} par achat. Valorisé à la clôture du {{ s.priced_until }}.
+Portfolio <small>{{ d.ref.end|day }}</small>
+	Portefeuille <small>{{ d.ref.end|day }}</small>
+Read on {{ d.ref.end|day }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.
+	Lu au {{ d.ref.end|day }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier relevé.
+The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ nfmt('%.2f %%', d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until|day }}.
+	Les mêmes crédits aux mêmes dates placés dans cet ETF : chacun achète à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, coût de {{ nfmt('%.2f %%', d.shadow_cost * 100) }} par achat. Valorisé à la clôture du {{ s.priced_until|day }}.
 Shadow {{ s.symbol.split(":")[-1] }}
 	Témoin {{ s.symbol.split(":")[-1] }}
 Gain after estimated tax
 	Gain après impôt estimé
-Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point }}.
-	Enchaîne les valeurs quotidiennes d'IG, chaque crédit étant retiré dès le jour où il arrive. À partir du {{ d.first_point }}.
+Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point|day }}.
+	Enchaîne les valeurs quotidiennes d'IG, chaque crédit étant retiré dès le jour où il arrive. À partir du {{ d.first_point|day }}.
 Time-weighted return
 	Rendement pondéré par le temps
 Yearly rate that makes the money in grow to today's value, each credit counted from its own date.
@@ -357,10 +355,10 @@ Not explained
 	Non expliqué
 Transaction tax paid, inside the gain
 	Taxe sur les transactions payée, incluse dans le gain
-Money in: deposits {{ "%.2f"|format(d.totals.deposit) }}, other credits {{ "%.2f"|format(d.totals.other) }}
-	Argent investi : versements {{ "%.2f"|format(d.totals.deposit) }}, autres crédits {{ "%.2f"|format(d.totals.other) }}
-, not classified {{ "%.2f"|format(d.totals.unclassified) }} (
-	, non classés {{ "%.2f"|format(d.totals.unclassified) }} (
+Money in: deposits {{ nfmt("%.2f", d.totals.deposit) }}, other credits {{ nfmt("%.2f", d.totals.other) }}
+	Argent investi : versements {{ nfmt("%.2f", d.totals.deposit) }}, autres crédits {{ nfmt("%.2f", d.totals.other) }}
+, not classified {{ nfmt("%.2f", d.totals.unclassified) }} (
+	, non classés {{ nfmt("%.2f", d.totals.unclassified) }} (
 classify them
 	les classer
 . All amounts in {{ currency }}.
@@ -383,34 +381,32 @@ What the carried loss could save later.
 	Ce que la moins-value reportée pourrait économiser plus tard.
 No sale yet.
 	Aucune vente pour l'instant.
-Estimate at {{ "%.1f %%"|format(t.rate * 100) }}, dividends included (added to the gains and offset by the losses; a tax already withheld abroad is not modelled).
-	Estimation à {{ "%.1f %%"|format(t.rate * 100) }}, dividendes inclus (ajoutés aux plus-values et compensés par les pertes ; un impôt déjà retenu à l'étranger n'est pas modélisé).
+Estimate at {{ nfmt("%.1f %%", t.rate * 100) }}, dividends included (added to the gains and offset by the losses; a tax already withheld abroad is not modelled).
+	Estimation à {{ nfmt("%.1f %%", t.rate * 100) }}, dividendes inclus (ajoutés aux plus-values et compensés par les pertes ; un impôt déjà retenu à l'étranger n'est pas modélisé).
 IG's book cost used for {{ t.no_cost|length }} position(s): {{ t.no_cost|join(", ") }}.
 	Coût comptable d'IG utilisé pour {{ t.no_cost|length }} position(s) : {{ t.no_cost|join(", ") }}.
 
 # Positions
-What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}
-	Ce que chaque instrument a rapporté au compte, du pire au meilleur. Lu au {{ d.at[:16].replace("T", " ") }} UTC, le relevé le plus proche du dernier jour clôturé de {{ d.etf or _("the reference ETF") }}
-Total gain
-	Gain total
+What each instrument brought to the account, worst first. Read on {{ d.at|local }}, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}
+	Ce que chaque instrument a rapporté au compte, du pire au meilleur. Lu au {{ d.at|local }}, le relevé le plus proche du dernier jour clôturé de {{ d.etf or _("the reference ETF") }}
 matches the account
 	correspond au compte
-{{ "%+.2f"|format(d.unexplained) }} not explained
-	{{ "%+.2f"|format(d.unexplained) }} non expliqué
+{{ nfmt("%+.2f", d.unexplained) }} not explained
+	{{ nfmt("%+.2f", d.unexplained) }} non expliqué
 {{ d.rows|length }} instruments
 	{{ d.rows|length }} instruments
 Losing instruments
 	Instruments perdants
 of {{ d.rows|length }}
 	sur {{ d.rows|length }}
-{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} together
-	{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} au total
+{{ nfmt("%+.2f", losing|map(attribute='total')|sum) }} {{ currency }} together
+	{{ nfmt("%+.2f", losing|map(attribute='total')|sum) }} {{ currency }} au total
 Better than {{ etf }}
 	Mieux que {{ etf }}
 same purchases and sales put into {{ etf }}
 	mêmes achats et ventes placés dans {{ etf }}
-{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).
-	{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} de dividendes n'ont pas pu être rattachés à un instrument par son nom (inclus dans le total).
+{{ nfmt("%+.2f", d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).
+	{{ nfmt("%+.2f", d.unmatched_dividends) }} {{ currency }} de dividendes n'ont pas pu être rattachés à un instrument par son nom (inclus dans le total).
 Cost not rebuilt from the orders for {{ d.no_cost|length }} position(s), IG's book cost used: {{ d.no_cost|join(", ") }}.
 	Coût non reconstitué à partir des ordres pour {{ d.no_cost|length }} position(s), coût comptable d'IG utilisé : {{ d.no_cost|join(", ") }}.
 Name, held or sold
@@ -437,8 +433,8 @@ All
 	Tout
 Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.
 	Taxe sur les transactions payée sur les achats. Elle est déjà dans le coût, donc dans les gains.
-Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.
-	Total moins ce qu'auraient rapporté les mêmes achats et ventes (mêmes jours, prix = moyenne de l'ouverture et de la clôture du jour, {{ '%.2f %%'|format(d.cost * 100) }} sur chaque achat, rien sur une vente) dans {{ d.etf }}. Négatif = l'instrument a fait moins bien que l'ETF. Une comparaison de flux de trésorerie, pas un portefeuille : une vente rend la position ETF négative.
+Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ nfmt('%.2f %%', d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.
+	Total moins ce qu'auraient rapporté les mêmes achats et ventes (mêmes jours, prix = moyenne de l'ouverture et de la clôture du jour, {{ nfmt('%.2f %%', d.cost * 100) }} sur chaque achat, rien sur une vente) dans {{ d.etf }}. Négatif = l'instrument a fait moins bien que l'ETF. Une comparaison de flux de trésorerie, pas un portefeuille : une vente rend la position ETF négative.
 How to read this table
 	Comment lire ce tableau
 Total = realized + unrealized + dividends. Bought and sold are the cash that moved (purchases include the tax). Sold-out instruments are listed too: their realized gain is part of the result. The "vs {{ etf }}" column adds up to a cash-flow comparison, which is not the gap of the Performance page (that one puts your deposits, not your orders, into the ETF).
@@ -471,8 +467,8 @@ None between the first and the last of the {{ data.snapshot_count }} snapshots.
 # Orders
 Filled orders
 	Ordres exécutés
-bought {{ "%.2f"|format(c.buys) }} · sold {{ "%.2f"|format(c.sells) }} {{ currency }}
-	acheté {{ "%.2f"|format(c.buys) }} · vendu {{ "%.2f"|format(c.sells) }} {{ currency }}
+bought {{ nfmt("%.2f", c.buys) }} · sold {{ nfmt("%.2f", c.sells) }} {{ currency }}
+	acheté {{ nfmt("%.2f", c.buys) }} · vendu {{ nfmt("%.2f", c.sells) }} {{ currency }}
 Net invested
 	Net investi
 purchases minus sales, before tax
@@ -493,12 +489,12 @@ Same count ({{ c.ledger }}) and same net amount.
 	Même nombre ({{ c.ledger }}) et même montant net.
 explained
 	expliqué
-Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.
-	Même nombre ({{ c.ledger }}). Le journal débite {{ "%.2f"|format(gap) }} {{ currency }} de plus que les ordres ({{ "%.2f"|format(c.ledger_net_invested) }} contre {{ "%.2f"|format(c.net_invested) }}) : exactement la taxe sur les transactions trouvée ci-dessous.
+Same count ({{ c.ledger }}). The ledger debits {{ nfmt("%.2f", gap) }} {{ currency }} more than the orders ({{ nfmt("%.2f", c.ledger_net_invested) }} against {{ nfmt("%.2f", c.net_invested) }}): exactly the transaction tax found below.
+	Même nombre ({{ c.ledger }}). Le journal débite {{ nfmt("%.2f", gap) }} {{ currency }} de plus que les ordres ({{ nfmt("%.2f", c.ledger_net_invested) }} contre {{ nfmt("%.2f", c.net_invested) }}) : exactement la taxe sur les transactions trouvée ci-dessous.
 not explained
 	non expliqué
-Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.
-	Même nombre ({{ c.ledger }}). Le journal débite {{ "%.2f"|format(gap) }} {{ currency }} de plus que les ordres, la taxe trouvée ci-dessous est de {{ "%.2f"|format(k.fee_total) }} {{ currency }}.
+Same count ({{ c.ledger }}). The ledger debits {{ nfmt("%.2f", gap) }} {{ currency }} more than the orders, the tax found below is {{ nfmt("%.2f", k.fee_total) }} {{ currency }}.
+	Même nombre ({{ c.ledger }}). Le journal débite {{ nfmt("%.2f", gap) }} {{ currency }} de plus que les ordres, la taxe trouvée ci-dessous est de {{ nfmt("%.2f", k.fee_total) }} {{ currency }}.
 {{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.
 	{{ k.unpaired|length }} ordre(s) n'ont pas pu être appariés à une écriture du journal : leur taxe est inconnue et n'est pas comptée.
 Tax by instrument
@@ -519,8 +515,6 @@ Search
 	Chercher
 Part of the name
 	Une partie du nom
-Date (UTC)
-	Date (UTC)
 Side
 	Sens
 Unit price (derived)
@@ -543,8 +537,8 @@ Screening
 	Screening
 Changes are TradingView's closes in the listing's unit (the exchange rate is ignored), equal weights, over the stocks priced in both captures. The latest capture has nothing after it yet. The ETFs are IG's closes of the last closed day on or before each date: a gap of a day or two is normal and short periods compare badly. The past performance of a screen says little about the next one.
 	Les variations sont les clôtures de TradingView dans l'unité de la cotation (le taux de change est ignoré), à poids égaux, sur les actions cotées dans les deux captures. La dernière capture n'a encore rien après elle. Les ETF sont les clôtures d'IG du dernier jour clôturé à cette date ou avant : un écart d'un jour ou deux est normal et les périodes courtes se comparent mal. La performance passée d'un screen en dit peu sur la suivante.
-Capture (UTC)
-	Capture (UTC)
+Capture
+	Capture
 Days since
 	Jours écoulés
 Stocks
@@ -555,8 +549,8 @@ Average change %
 	Variation moyenne %
 The stocks of each capture
 	Les actions de chaque capture
-{{ row.at[:16].replace("T", " ") }} UTC
-	{{ row.at[:16].replace("T", " ") }} UTC
+{{ row.at|local }}
+	{{ row.at|local }}
 Rank
 	Rang
 Price then
@@ -607,8 +601,8 @@ Remove
 	Retirer
 Remove {{ it.isin }} from the watchlist
 	Retirer {{ it.isin }} de la watchlist
-Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
-	Dernière capture : {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. « non classé » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
+Latest capture: {{ data.capture_at|local if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
+	Dernière capture : {{ data.capture_at|local if data.capture_at else _("none") }}. « non classé » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
 Daily closes in euros (IG)
 	Clôtures quotidiennes en euros (IG)
 One point per closed trading day, from IG's chart (the day in progress is not stored). No missing day is filled in.
@@ -619,8 +613,8 @@ Quality and growth, United States first. TradingView's figures (unofficial sourc
 	Qualité et croissance, États-Unis d'abord. Les chiffres de TradingView (source non officielle) sont capturés une fois, puis filtrés et classés ici avec le profil ci-dessous. Un changement de profil relit la capture enregistrée : aucune nouvelle requête.
 Capture
 	Capture
-Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.
-	Dernière capture : {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} actions · {{ run.source }} {{ run.library_version }}.
+Last capture: {{ run.captured_at_utc|local }} · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.
+	Dernière capture : {{ run.captured_at_utc|local }} · {{ run.row_count }} actions · {{ run.source }} {{ run.library_version }}.
 No capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.
 	Aucune capture pour l'instant. Le bouton envoie quelques requêtes à TradingView (rien n'est envoyé à IG) et enregistre la réponse.
 A capture holds what IG offers (its catalogue, plus the ISINs you hold or watch): ordinary shares, every listing, whatever the market cap (every amount of the capture is in dollars, prices are in the quote currency). The countries are chosen by the profile.
@@ -712,7 +706,7 @@ Reject the most expensive by {{ (explain(p.valuation.field) or {}).title or p.va
 Percentile of the sector (%)
 	Percentile du secteur (%)
 Warn if {{ field_title(f.field) }} {{ f.op }}
-	Alerter si {{ f.field }} {{ f.op }}
+	Alerter si {{ field_title(f.field) }} {{ f.op }}
 Evaluate
 	Évaluer
 Name
@@ -737,8 +731,8 @@ each with its reasons below
 	chacune avec ses raisons ci-dessous
 Changes since the previous capture
 	Changements depuis la capture précédente
-{{ changes.old_at[:16].replace("T", " ") }} to {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.
-	Du {{ changes.old_at[:16].replace("T", " ") }} au {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} ci-dessous ; ensemble classé de {{ changes.size_old }} à {{ changes.size_new }} actions.
+{{ changes.old_at|local }} to {{ changes.new_at|local }}. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.
+	Du {{ changes.old_at|local }} au {{ changes.new_at|local }}. Top {{ changes.n }} ci-dessous ; ensemble classé de {{ changes.size_old }} à {{ changes.size_new }} actions.
 The settings of this screen changed between the two captures: some of these moves come from the new settings, not from the market.
 	Les réglages de ce screen ont changé entre les deux captures : certains de ces mouvements viennent des nouveaux réglages, pas du marché.
 Entered the top {{ changes.n }}
@@ -802,8 +796,8 @@ IG catalogue
 	Catalogue IG
 The list of the stocks and ETFs that IG offers, read from IG's own search (about 36 requests, 200 per page). The Screening page marks each stock "In IG" or "Not in IG" with it. The list rarely changes: capture it from time to time.
 	La liste des actions et ETFs que propose IG, lue dans la recherche d'IG (environ 36 requêtes, 200 par page). La page Screening marque chaque action « Dans IG » ou « Pas dans IG » grâce à elle. La liste change rarement : capturez-la de temps en temps.
-{{ c.rows }} instruments, captured {{ c.at[:10] }} ({{ c.days }} days ago)
-	{{ c.rows }} instruments, capturé le {{ c.at[:10] }} (il y a {{ c.days }} jours)
+{{ c.rows }} instruments, captured {{ c.at|day }} ({{ c.days }} days ago)
+	{{ c.rows }} instruments, capturé le {{ c.at|day }} (il y a {{ c.days }} jours)
 capture again
 	à recapturer
 never captured
@@ -837,8 +831,8 @@ AAPL, NASDAQ:AAPL or an ISIN
 	AAPL, NASDAQ:AAPL ou un ISIN
 Copy the prompt
 	Copier le prompt
-Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
-	Données du {{ pack.as_of[:16].replace("T", " ") }} UTC · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
+Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
+	Données du {{ pack.as_of|local }} · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}
 Suggested model: {{ pack.model_hint }}.
 	Modèle conseillé : {{ pack.model_hint }}.
 Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.
@@ -1145,8 +1139,8 @@ The model judges these positions in full and gives the others a glance. They are
 	Le modèle juge ces positions en détail et jette un coup d'œil aux autres. Ce sont les plus signalées, puis les plus lourdes.
 The pack and the prompt
 	Le dossier et le prompt
-Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens
-	Données du {{ pack.as_of[:16].replace("T", " ") }} UTC · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens
+Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens
+	Données du {{ pack.as_of|local }} · dossier {{ pack.pack_id }} · prompt {{ pack.contract }} · environ {{ pack.tokens }} tokens
 Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.
 	Valeurs manquantes ({{ pack.missing|length }}) : {{ pack.missing|join("; ") }}.
 One prompt for the whole account: Python flags the positions that deserve a look and the model judges them. Nothing is fetched from IG: the pack is built from the captures already stored.
@@ -1196,8 +1190,8 @@ Dropped by
 	Écartée par
 The screen as a whole, by model
 	Le screening dans son ensemble, par modèle
-{{ p.as_of_utc[:16].replace("T", " ") }} UTC
-	{{ p.as_of_utc[:16].replace("T", " ") }} UTC
+{{ p.as_of_utc|local }}
+	{{ p.as_of_utc|local }}
 Back to the triage
 	Retour au tri
 An analysis is a point of view of its date: build a new pack before acting on it.
@@ -1928,8 +1922,8 @@ The snapshot is {days} days old: the weights and prices may have moved.
 	Le relevé a {days} jours : les poids et les prix ont pu bouger.
 close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %
 	cours {close} sous le maximum {max} {currency}, analyse d'il y a {days} jours, rendement attendu {ret} %
-since the snapshot of {date} UTC
-	depuis le relevé du {date} UTC
+since the snapshot of {date}
+	depuis le relevé du {date}
 Dates of the TradingView capture of {date}: a company may have moved its date.
 	Dates de la capture TradingView du {date} : une société a pu déplacer sa date.
 weekly
@@ -2620,6 +2614,8 @@ Remove {name} from the watchlist?
 	Retirer {name} de la liste ?
 Snapshot stored.
 	Relevé enregistré.
+Why these gain figures differ
+	Pourquoi ces chiffres de gain diffèrent
 
 [js]
 Light mode

@@ -15,7 +15,7 @@
   <h2 class="card-title">The stocks to sort <small>screen {{ pack.profile }}</small></h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Rank</th><th>Stock</th><th></th></tr></thead>
-    <tbody>{% for r in pack.rows %}<tr><td>{{ "%.0f"|format(r.rank) }}</td><td class="name">{{ r.name }} <small>{{ r.ref }}</small></td>
+    <tbody>{% for r in pack.rows %}<tr><td>{{ nfmt("%.0f", r.rank) }}</td><td class="name">{{ r.name }} <small>{{ r.ref }}</small></td>
       <td><a href="/research?{{ {'ticker': r.ref, 'profile': pack.profile}|urlencode }}">Deep dive</a></td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="note">The best ranked stocks of the latest capture under this profile, those you hold left out. The model sorts them: every stock goes either to the stocks worth a full analysis or to the dropped, with a reason.</p>
@@ -28,7 +28,7 @@
             hx-vals='{{ {"pack_id": pack.pack_id, "profile": pack.profile}|tojson }}'>Copy the prompt</button>
   </div>
   <p id="copy-status" role="status"></p>
-  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
+  <p>Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join("; ") }}.</p>{% endif %}
   <p class="note">The answer must end with one JSON block. The copy takes you to the page where you paste the answer. You may ask several models: their answers are shown together.</p>

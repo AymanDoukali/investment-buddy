@@ -118,6 +118,7 @@ dl.kv { display: grid; grid-template-columns: minmax(140px, 1fr) auto; gap: 6px 
 dl.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 dl.kv dt { color: var(--muted); }
 details { margin-top: var(--s3); }
+.gains-why { margin: 0 0 var(--s4); } .gains-why li + li { margin-top: var(--s2); } /* under the figures of a page, before its first card */
 summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
 summary:hover { color: var(--ink); }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--tag-bg); color: var(--tag-ink); }

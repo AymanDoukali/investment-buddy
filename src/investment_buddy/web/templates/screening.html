@@ -15,7 +15,7 @@
     <form method="post" action="/screening/capture" data-busy-label="{{ _('Capturing…') }}" data-busy="{{ _('Asking TradingView for the stocks. Keep this page open: the ranking appears when it is done.') }}"><button>{{ _("Capture again") if run else _("Capture now") }}</button></form>
   </div>
   {% if run %}
-    <p>Last capture: {{ run.captured_at_utc[:19].replace("T", " ") }} UTC · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>
+    <p>Last capture: {{ run.captured_at_utc|local }} · {{ run.row_count }} stocks · {{ run.source }} {{ run.library_version }}.</p>
   {% else %}
     <p class="empty">No capture yet. The button sends a few requests to TradingView (nothing is sent to IG) and stores the answer.</p>
   {% endif %}
@@ -156,7 +156,7 @@
   {% if changes %}
   <div class="card">
     <h2 class="card-title">Changes since the previous capture</h2>
-    <p class="note">{{ changes.old_at[:16].replace("T", " ") }} to {{ changes.new_at[:16].replace("T", " ") }} UTC. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.</p>
+    <p class="note">{{ changes.old_at|local }} to {{ changes.new_at|local }}. Top {{ changes.n }} below; ranked set {{ changes.size_old }} to {{ changes.size_new }} stocks.</p>
     {% if changes.config_changed %}<p class="error">The settings of this screen changed between the two captures: some of these moves come from the new settings, not from the market.</p>{% endif %}
     <div class="stats">
       <div class="stat"><div class="label">Entered the top {{ changes.n }}</div><div class="value">{{ changes.entered_top|length }}</div></div>

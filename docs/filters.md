@@ -355,6 +355,18 @@ Example: each sync stores one snapshot.
 What an investment is worth now minus what you paid for it, transaction tax included. It is unrealized while you hold it and realized once you sell.
 Example: bought for 1,000 EUR and worth 1,100 EUR now: a gain of 100 EUR, or +10 %.
 
+### `term_gain` — Gain
+The value of the account minus all the money you put in (the credits you classified as deposits). It counts everything: sales, lines still held, dividends, tax and costs. It is the figure of the Today and Performance pages, read at the latest value IG gives.
+Example: 4,000 EUR put in and an account worth 3,600 EUR: a gain of -400 EUR.
+
+### `term_gain_lines` — Gain, line by line
+The same gain of the account, split by stock and ETF: what the sales brought, what the part still held is worth above or below its cost, and the dividends. It is read on the last closed day of the reference ETF, so that the comparison with the ETF uses the same day on both sides: it can differ from the Today page by the moves of one day.
+Example: a line bought 100 EUR, half sold 60 EUR, the other half worth 45 EUR: +5 EUR for that line.
+
+### `term_unrealized` — Unrealized gain of the held lines
+IG's gain on the positions you still hold, at the latest snapshot: their value minus what they cost. What your past sales gained or lost and the dividends are not in it.
+Example: a line sold last month at a 50 EUR loss: that loss is no longer in this figure, it is still in the gain of the account.
+
 ### `term_twr` — Time-weighted return
 The performance of the account itself, with the effect of your own deposits and withdrawals removed. It is the figure to compare with an ETF or with another investor.
 Example: a large deposit just before a fall does not change it, because each period is chained to the next.

@@ -35,9 +35,10 @@
     });
   }
 
-  const numeric =/^(n\/a|[+\-−]?\d[\d.,]*(\s?%)?)$/;
+  const numeric = /^(n\/a|[+\-−]?\d[\d.,\s]*(\s?%)?)$/;  // \s: the narrow space that groups the thousands in French
   const text = (cell) => (cell.dataset.v !== undefined ? cell.dataset.v : cell.textContent).trim();
-  const value = (t) => parseFloat(t.replace('−', '-').replace(/[^\d.+\-]/g, ''));
+  const fr = document.documentElement.lang === 'fr';  // 3 501,70 in French, 3,501.70 in English (formats.py)
+  const value = (t) => parseFloat((fr ? t.replace(/\s/g, '').replace(',', '.') : t.replace(/,/g, '')).replace('−', '-').replace(/[^\d.+\-]/g, ''));
 
   // A column whose every filled cell is a number (or n/a) is right-aligned; a sortable table gets a button in each header.
   const enhance = (root) => {

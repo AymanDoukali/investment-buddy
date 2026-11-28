@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Gains per stock · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, empty_state, table_tools %}
+{% from "_macros.html" import sign, problem, empty_state, table_tools, term, gains_why %}
 <h1>Gains per stock</h1>
 {% if error %}
   {{ problem(error) }}
@@ -13,21 +13,21 @@
   {% set losing = d.rows|selectattr('total', 'lt', 0)|list %}
   {% set beating = d.rows|rejectattr('vs_etf', 'none')|selectattr('vs_etf', 'gt', 0)|list %}
   {% set m = d.rows|map(attribute='total')|map('abs')|max %}
-  <p class="lead">What each instrument brought to the account, worst first. Read on {{ d.at[:16].replace("T", " ") }} UTC, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}{% if d.etf_day %} ({{ d.etf_day }}){% endif %}.</p>
+  <p class="lead">What each instrument brought to the account, worst first. Read on {{ d.at|local }}, the snapshot closest to the last closed day of {{ d.etf or _("the reference ETF") }}{% if d.etf_day %} ({{ d.etf_day|day }}){% endif %}.</p>
   <div class="stats">
     <div class="stat">
-      <div class="label">Total gain</div>
-      <div class="value {{ sign(d.total) }}">{{ "%+.2f"|format(d.total) }} <small>{{ currency }}</small></div>
+      <div class="label">{{ term("term_gain_lines") }}</div>
+      <div class="value {{ sign(d.total) }}">{{ nfmt("%+.2f", d.total) }} <small>{{ currency }}</small></div>
       <div class="sub">
         {% if d.unexplained is not none and d.unexplained.copy_abs() < 0.05 %}<span class="tag ok">matches the account</span>
-        {% elif d.unexplained is not none %}<span class="tag bad">{{ "%+.2f"|format(d.unexplained) }} not explained</span>{% endif %}
+        {% elif d.unexplained is not none %}<span class="tag bad">{{ nfmt("%+.2f", d.unexplained) }} not explained</span>{% endif %}
         {{ d.rows|length }} instruments
       </div>
     </div>
     <div class="stat">
       <div class="label">Losing instruments</div>
       <div class="value neg">{{ losing|length }} <small>of {{ d.rows|length }}</small></div>
-      <div class="sub">{{ "%+.2f"|format(losing|map(attribute='total')|sum) }} {{ currency }} together</div>
+      <div class="sub">{{ nfmt("%+.2f", losing|map(attribute='total')|sum) }} {{ currency }} together</div>
     </div>
     <div class="stat">
       <div class="label">Better than {{ etf }}</div>
@@ -35,7 +35,8 @@
       <div class="sub">same purchases and sales put into {{ etf }}</div>
     </div>
   </div>
-  {% if d.unmatched_dividends %}<p class="card error">{{ "%+.2f"|format(d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).</p>{% endif %}
+  {{ gains_why() }}
+  {% if d.unmatched_dividends %}<p class="card error">{{ nfmt("%+.2f", d.unmatched_dividends) }} {{ currency }} of dividends could not be matched to an instrument by name (included in the total).</p>{% endif %}
   {% if d.no_cost %}<p class="card error">Cost not rebuilt from the orders for {{ d.no_cost|length }} position(s), IG's book cost used: {{ d.no_cost|join(", ") }}.</p>{% endif %}
 
   <div class="card">
@@ -53,23 +54,23 @@
           <th data-c="bought" data-g="{{ _('Cash moved') }}" data-x>Bought</th><th data-c="sold" data-g="{{ _('Cash moved') }}" data-x>Sold</th>
           <th data-c="realized" data-g="{{ _('Gain') }}">Realized</th><th data-c="unrealized" data-g="{{ _('Gain') }}">Unrealized</th><th data-c="dividends" data-g="{{ _('Gain') }}" data-x>Dividends</th><th data-c="total" data-g="{{ _('Gain') }}">Total</th>
           <th data-c="tax" data-g="{{ _('Gain') }}" data-x title="Transaction tax paid on the purchases. It is already inside the cost, so inside the gains.">Tax paid</th>
-          <th data-c="vs" data-g="{{ _('Gain') }}" title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ '%.2f %%'|format(d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ etf }}</th>
+          <th data-c="vs" data-g="{{ _('Gain') }}" title="Total minus what the same purchases and sales (same days, price = mean of open and close of that day, {{ nfmt('%.2f %%', d.cost * 100) }} on each purchase, none on a sale) would have made in {{ d.etf }}. Negative = the instrument did worse than the ETF. A comparison of cash flows, not a portfolio: a sale makes the ETF position negative.">vs {{ etf }}</th>
         </tr></thead>
         <tbody>
           {% for r in d.rows %}
           <tr>
             <td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td data-c="isin" data-x>{{ r.isin or "n/a" }}</td><td data-c="status"><span class="tag">{{ _("held") if r.held else _("sold") }}</span></td>
-            <td data-c="bought" data-x>{{ "%.2f"|format(r.bought) }}</td><td data-c="sold" data-x>{{ "%.2f"|format(r.sold) }}</td>
-            <td data-c="realized" class="{{ sign(r.realized) }}">{{ "%+.2f"|format(r.realized) }}</td><td data-c="unrealized" class="{{ sign(r.unrealized) }}">{{ "%+.2f"|format(r.unrealized) }}</td><td data-c="dividends" data-x>{{ "%.2f"|format(r.dividends) }}</td>
-            <td data-c="total" class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ "%+.2f"|format(r.total) }}</strong></td>
-            <td data-c="tax" data-x>{{ "%.2f"|format(r.tax) }}</td>
-            <td data-c="vs" class="{{ sign(r.vs_etf) }}">{{ "%+.2f"|format(r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
+            <td data-c="bought" data-x>{{ nfmt("%.2f", r.bought) }}</td><td data-c="sold" data-x>{{ nfmt("%.2f", r.sold) }}</td>
+            <td data-c="realized" class="{{ sign(r.realized) }}">{{ nfmt("%+.2f", r.realized) }}</td><td data-c="unrealized" class="{{ sign(r.unrealized) }}">{{ nfmt("%+.2f", r.unrealized) }}</td><td data-c="dividends" data-x>{{ nfmt("%.2f", r.dividends) }}</td>
+            <td data-c="total" class="{{ 'bar-pos' if r.total > 0 else 'bar-neg' }} {{ sign(r.total) }}" style="--w: {{ '%.0f'|format((r.total|abs / m * 100) if m else 0) }}%"><strong>{{ nfmt("%+.2f", r.total) }}</strong></td>
+            <td data-c="tax" data-x>{{ nfmt("%.2f", r.tax) }}</td>
+            <td data-c="vs" class="{{ sign(r.vs_etf) }}">{{ nfmt("%+.2f", r.vs_etf) if r.vs_etf is not none else "n/a" }}</td>
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><td>All</td><td data-c="isin" data-x></td><td data-c="status"></td><td data-c="bought" data-x>{{ "%.2f"|format(d.sum.bought) }}</td><td data-c="sold" data-x>{{ "%.2f"|format(d.sum.sold) }}</td>
-          <td data-c="realized">{{ "%+.2f"|format(d.sum.realized) }}</td><td data-c="unrealized">{{ "%+.2f"|format(d.sum.unrealized) }}</td><td data-c="dividends" data-x>{{ "%.2f"|format(d.sum.dividends) }}</td>
-          <td data-c="total">{{ "%+.2f"|format(d.total) }}</td><td data-c="tax" data-x>{{ "%.2f"|format(d.sum.tax) }}</td><td data-c="vs">{{ "%+.2f"|format(d.sum_vs_etf) }}</td></tr></tfoot>
+        <tfoot><tr><td>All</td><td data-c="isin" data-x></td><td data-c="status"></td><td data-c="bought" data-x>{{ nfmt("%.2f", d.sum.bought) }}</td><td data-c="sold" data-x>{{ nfmt("%.2f", d.sum.sold) }}</td>
+          <td data-c="realized">{{ nfmt("%+.2f", d.sum.realized) }}</td><td data-c="unrealized">{{ nfmt("%+.2f", d.sum.unrealized) }}</td><td data-c="dividends" data-x>{{ nfmt("%.2f", d.sum.dividends) }}</td>
+          <td data-c="total">{{ nfmt("%+.2f", d.total) }}</td><td data-c="tax" data-x>{{ nfmt("%.2f", d.sum.tax) }}</td><td data-c="vs">{{ nfmt("%+.2f", d.sum_vs_etf) }}</td></tr></tfoot>
       </table>
     </div>
     <details>

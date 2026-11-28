@@ -18,7 +18,7 @@
             hx-vals='{{ {"isin": pack.isin, "pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
   </div>
   <p id="copy-status" role="status"></p>
-  <p>Data of {{ pack.as_of[:16].replace("T", " ") }} UTC · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
+  <p>Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}
   <p class="note">The TradingView capture may not hold the new results yet: capture the stocks again on the Screening page for fresher figures. The model searches the web for the results themselves.</p>

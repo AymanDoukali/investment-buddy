@@ -19,7 +19,7 @@
 <h3>The screen as a whole</h3>
 <p>{{ c.comment }}</p>
 <details><summary>Sources and what is missing</summary>
-  <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published or "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
+  <ul>{% for s in c.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.published|day if s.published else "n/a" }}</small></li>{% else %}<li class="empty">no source</li>{% endfor %}</ul>
   {% if not c.web_search_used %}<p class="error">The model says it did not search the web.</p>{% endif %}
   {% if c.conflicts %}<h3>Differences with the pack</h3><ul>{% for x in c.conflicts %}<li><strong>{{ x.field }}</strong>: pack <strong>{{ x.pack_value }}</strong>, found <strong>{{ x.found_value }}</strong> <small>[{{ x.src }}]</small></li>{% endfor %}</ul>{% endif %}
   {% if c.missing %}<h3>Not found by the model</h3><ul>{% for m in c.missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}

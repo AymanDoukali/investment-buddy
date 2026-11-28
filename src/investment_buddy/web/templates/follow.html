@@ -2,7 +2,7 @@
 {% block title %}Follow-up · {% endblock %}
 {% block content %}
 {% from "_macros.html" import sign, problem, empty_state %}
-{% macro pct(x) %}{{ "%+.1f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
+{% macro pct(x) %}{{ nfmt("%+.1f", x * 100) if x is not none else "n/a" }}{% endmacro %}
 <h1>Follow-up</h1>
 <p class="lead">See how the best stocks of the screens you follow did afterwards.</p>
 <p class="note">This judges the ideas of the screener, not your own advice: <a href="/track-record">see the track record</a>.</p>
@@ -18,10 +18,10 @@
     <h2 class="card-title">{{ s.name }}</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Capture (UTC)</th><th>Days since</th><th>Stocks</th><th>Priced</th><th>Average change %</th>{% for r in data.refs %}<th>{{ r.symbol }} %</th>{% endfor %}</tr></thead>
+        <thead><tr><th>Capture</th><th>Days since</th><th>Stocks</th><th>Priced</th><th>Average change %</th>{% for r in data.refs %}<th>{{ r.symbol }} %</th>{% endfor %}</tr></thead>
         <tbody>
           {% for row in s.rows %}
-          <tr><td>{{ row.at[:16].replace("T", " ") }}</td><td>{{ "%.1f"|format(row.days) }}</td><td>{{ row.size }}</td><td>{{ row.priced }}</td>
+          <tr><td>{{ row.at|local }}</td><td>{{ nfmt("%.1f", row.days) }}</td><td>{{ row.size }}</td><td>{{ row.priced }}</td>
             <td class="{{ sign(row.mean) }}"><strong>{{ pct(row.mean) }}</strong></td>
             {% for b in row.bench %}<td class="{{ sign(b) }}">{{ pct(b) }}</td>{% endfor %}</tr>
           {% endfor %}
@@ -30,10 +30,10 @@
     </div>
     <details><summary>The stocks of each capture</summary>
       {% for row in s.rows %}
-      <div class="table-wrap"><table><caption>{{ row.at[:16].replace("T", " ") }} UTC</caption>
+      <div class="table-wrap"><table><caption>{{ row.at|local }}</caption>
         <thead><tr><th>Rank</th><th>Ticker</th><th>Name</th><th>Price then</th><th>Price now</th><th>Change %</th></tr></thead>
         <tbody>{% for i in row.stocks %}<tr><td>{{ i.rank }}</td><td>{{ i.ticker }}</td><td class="name">{{ i.name }}</td>
-          <td>{{ "%.2f"|format(i.entry) if i.entry else "n/a" }}</td><td>{{ "%.2f"|format(i.now) if i.now else "n/a" }}</td><td class="{{ sign(i.change) }}">{{ pct(i.change) }}</td></tr>{% endfor %}</tbody>
+          <td>{{ nfmt("%.2f", i.entry) if i.entry else "n/a" }}</td><td>{{ nfmt("%.2f", i.now) if i.now else "n/a" }}</td><td class="{{ sign(i.change) }}">{{ pct(i.change) }}</td></tr>{% endfor %}</tbody>
       </table></div>
       {% endfor %}
     </details>

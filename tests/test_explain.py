@@ -52,7 +52,7 @@ def test_rejection_labels_are_written_in_the_language_of_the_page():
         fr = explain.reason_label(text)
     finally:
         i18n.lang.reset(token)
-    assert "Altman" in fr and "pas > 1.8 (0.9)" in fr and "encours manquant" in fr and "pas assez de données pour" in fr and "capitalisation sous le minimum" in fr
+    assert "Altman" in fr and "pas > 1,8 (0,9)" in fr and "encours manquant" in fr and "pas assez de données pour" in fr and "capitalisation sous le minimum" in fr
 
 
 def test_a_field_without_a_glossary_entry_takes_the_label_of_its_column():

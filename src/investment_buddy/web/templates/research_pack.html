@@ -43,9 +43,9 @@
       <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
     </div>
   </div>
-  {% if data.kind == "triage" %}<p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile }}</strong>. <a href="/research/triage?{{ {'profile': p.profile}|urlencode }}">Back to the triage</a></p>
-  {% elif data.kind == "portfolio_review" %}<p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/research/review">Back to the portfolio review</a></p>
-  {% else %}<p>Data of <strong>{{ p.as_of_utc[:16].replace("T", " ") }} UTC</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>{% endif %}
+  {% if data.kind == "triage" %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile }}</strong>. <a href="/research/triage?{{ {'profile': p.profile}|urlencode }}">Back to the triage</a></p>
+  {% elif data.kind == "portfolio_review" %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/research/review">Back to the portfolio review</a></p>
+  {% else %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>{% endif %}
   <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
   <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
 </div>

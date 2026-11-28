@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Portfolio · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, range_buttons, problem, empty_state, table_tools %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state, table_tools, term, gains_why %}
 <h1>Portfolio</h1>
 {% if error %}
 {{ problem(error) }}
@@ -13,18 +13,18 @@
 <div class="stats">
   <div class="stat">
     <div class="label">{% if s.total_value %}Total value{% else %}Positions value{% endif %}</div>
-    <div class="value">{{ s.total_value or s.positions_value }} <small>{{ s.currency }}</small></div>
-    <div class="sub">{% if s.total_value %}positions + cash, value history of {{ s.total_value_date }}{% else %}no value history captured with this snapshot{% endif %}</div>
+    <div class="value">{{ nfmt("%.2f", s.total_value or s.positions_value) }} <small>{{ s.currency }}</small></div>
+    <div class="sub">{% if s.total_value %}positions + cash, value history of {{ s.total_value_date|day }}{% else %}no value history captured with this snapshot{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="label">Profit and loss on positions</div>
-    <div class="value {{ sign(s.total_pnl_amount) }}">{{ s.total_pnl_amount }} <small>{{ s.currency }} · {{ s.pnl_pct }} %</small></div>
-    <div class="sub">positions value {{ s.positions_value }} {{ s.currency }}</div>
+    <div class="label">{{ term("term_unrealized") }}</div>
+    <div class="value {{ sign(s.total_pnl_amount) }}">{{ nfmt("%+.2f", s.total_pnl_amount) }} <small>{{ s.currency }} · {{ nfmt("%+.2f", s.pnl_pct) }} %</small></div>
+    <div class="sub">positions value {{ nfmt("%.2f", s.positions_value) }} {{ s.currency }}</div>
   </div>
   <div class="stat">
     <div class="label">Cash</div>
     {% if s.cash is not none %}
-    <div class="value">{{ s.cash }} <small>{{ s.currency }}</small></div>
+    <div class="value">{{ nfmt("%.2f", s.cash) }} <small>{{ s.currency }}</small></div>
     <div class="sub" title="Derived: total value minus the positions value. Not an IG field.">derived from the value history</div>
     {% else %}
     <div class="value">n/a</div><div class="sub">no value history was captured with this snapshot</div>
@@ -35,6 +35,8 @@
     <div class="value">{{ s.position_count }}</div>
   </div>
 </div>
+
+{{ gains_why() }}
 
 {% if chart %}
 <div class="card">
@@ -77,10 +79,10 @@
           <tbody>
           {% for p in data.positions %}
           <tr>
-            <td class="name">{% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td data-c="ticker" data-x>{{ p.ticker_code }}</td><td data-c="isin" data-x class="empty">{{ p.isin or "" }}</td><td data-c="quantity">{{ p.quantity }}</td>
-            <td data-c="avg" data-x>{{ p.average_price }}</td><td data-c="last" data-x>{{ p.last_price }}</td><td data-c="book" data-x>{{ p.book_cost }}</td><td data-c="value">{{ p.current_value }}</td>
-            <td data-c="pnl" class="{{ sign(p.pnl_amount|string) }}">{{ p.pnl_amount }}</td><td data-c="pnlpct" class="{{ sign(p.pnl_pct|string) }}">{{ p.pnl_pct }}</td>
-            <td data-c="updated" data-x>{{ p.position_updated }}</td>
+            <td class="name">{% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td data-c="ticker" data-x>{{ p.ticker_code }}</td><td data-c="isin" data-x class="empty">{{ p.isin or "" }}</td><td data-c="quantity" title="{{ p.quantity }}">{{ p.quantity|qty }}</td>
+            <td data-c="avg" data-x>{{ nfmt("%.2f", p.average_price) }}</td><td data-c="last" data-x>{{ nfmt("%.2f", p.last_price) }}</td><td data-c="book" data-x>{{ nfmt("%.2f", p.book_cost) }}</td><td data-c="value">{{ nfmt("%.2f", p.current_value) }}</td>
+            <td data-c="pnl" class="{{ sign(p.pnl_amount|string) }}">{{ nfmt("%+.2f", p.pnl_amount) }}</td><td data-c="pnlpct" class="{{ sign(p.pnl_pct|string) }}">{{ nfmt("%+.2f", p.pnl_pct) }}</td>
+            <td data-c="updated" data-x data-v="{{ p.position_updated }}">{{ p.position_updated|local }}</td>
           </tr>
           {% endfor %}
           </tbody>
@@ -94,19 +96,19 @@
     {% if ledger %}
     {% set c = ledger.credits.by_role %}
     <dl class="kv">
-      <dt>Deposits, classified by you ({{ c.deposit.count }})</dt><dd>{{ c.deposit.total }} {{ currency }}</dd>
-      <dt>Other credits (bonus, small credits)</dt><dd>{{ c.other.total }} {{ currency }}</dd>
-      <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ ledger.dividends.total }} {{ currency }}</dd>
+      <dt>Deposits, classified by you ({{ c.deposit.count }})</dt><dd>{{ nfmt("%.2f", c.deposit.total) }} {{ currency }}</dd>
+      <dt>Other credits (bonus, small credits)</dt><dd>{{ nfmt("%.2f", c.other.total) }} {{ currency }}</dd>
+      <dt>Dividends received ({{ ledger.dividends.count }})</dt><dd>{{ nfmt("%.2f", ledger.dividends.total) }} {{ currency }}</dd>
     </dl>
     {% if c.unclassified.count %}
-    <p class="error gap-top">{{ c.unclassified.count }} credit(s) not classified yet ({{ c.unclassified.total }} {{ currency }}), the deposits total is
+    <p class="error gap-top">{{ c.unclassified.count }} credit(s) not classified yet ({{ nfmt("%.2f", c.unclassified.total) }} {{ currency }}), the deposits total is
        incomplete: <a href="/cash-flows">classify them</a>.</p>
     {% endif %}
     <details>
       <summary>Ledger details</summary>
-      <p class="note">Dividends by type: {% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ v.total }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %}.
-         Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry }}, requested from {{ ledger.window_start }}
-         to {{ ledger.window_end }}, captured {{ ledger.captured_at_utc[:19].replace("T", " ") }} UTC. Anything after that capture is missing.</p>
+      <p class="note">Dividends by type: {% for t, v in ledger.dividends.by_type.items() %}{{ t }}: {{ nfmt("%.2f", v.total) }} {{ currency }}, {{ v.count }}{% if not loop.last %}; {% endif %}{% endfor %}.
+         Ledger of {{ ledger.entries }} entries, first one {{ ledger.first_entry|day }}, requested from {{ ledger.window_start|day }}
+         to {{ ledger.window_end|day }}, captured {{ ledger.captured_at_utc|local }}. Anything after that capture is missing.</p>
     </details>
     {% else %}
     <p class="empty">No transactions capture imported yet.</p>

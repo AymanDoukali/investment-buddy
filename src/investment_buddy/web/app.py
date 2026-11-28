@@ -102,19 +102,6 @@ def _panel(request: Request, note: str | None = None):
     return templates.TemplateResponse(request, "_explore_panel.html", {"s": explore_state(), "note": note})
 
 
-def _local(iso: str) -> str:
-    """A stored UTC time as the wall clock of this machine (the owner's), without seconds."""
-    return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
-
-
-def _epoch_date(seconds: float) -> str:
-    """A TradingView date (seconds since 1970, UTC) as a day."""
-    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%d")
-
-
-for _t in templates.by_lang.values():
-    _t.env.filters["local"] = _local
-    _t.env.filters["epoch_date"] = _epoch_date
 
 # shortcut: the briefing takes about a third of a second and the menu badge needs it on every page, so it is kept until the database
 # changes or the day ends; something that moves without a write (a config edit) shows at the next change. Upgrade with a TTL if that bites.
@@ -1415,7 +1402,7 @@ def alert() -> str | None:
     s = v["status"]
     if s and s["state"] == "finished" and s["outcome"] != "success":
         tries = tr(" after {n} attempts", n=s["attempts"]) if s.get("attempts", 1) > 1 else ""
-        return tr("Last sync: {outcome}{tries}. {message}", outcome=s["outcome"], tries=tries, message=s["message"])
+        return tr("Last sync: {outcome}{tries}. {message}", outcome=tr(s["outcome"]), tries=tries, message=tr(s["message"]))
     if v["age_hours"] is not None and v["age_hours"] > _cfg.schedule.alert_after_hours:
         return tr("No snapshot for {h} h.", h=round(v["age_hours"]))
     return _screener_alert()
