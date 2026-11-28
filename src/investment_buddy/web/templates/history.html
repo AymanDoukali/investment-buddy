@@ -26,15 +26,15 @@
     {{ q.matching }} of {{ q.positions }} positions at the latest snapshot{% if q.wrong %} (differs: {{ q.wrong|join(", ") }}){% endif %}.</p>{% endif %}
   {% for w in data.positions.cost_warnings %}<p class="error">{{ w }}</p>{% endfor %}
 </div>
-<div class="card">
-  <h2 class="card-title">Days without a snapshot</h2>
+<details class="card">
+  <summary>Days without a snapshot <span class="tag{{ " bad" if data.missing_days }}">{{ data.missing_days|length }}</span></summary>
   {% if data.missing_days %}
   <p>{{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots):
     {{ data.missing_days|join(", ") }}</p>
   {% else %}
   <p class="empty">None between the first and the last of the {{ data.snapshot_count }} snapshots.</p>
   {% endif %}
-</div>
+</details>
 <script id="history-data" type="application/json">{{ data|tojson }}</script>
 <script src="/static/echarts.min.js"></script>
 <script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>

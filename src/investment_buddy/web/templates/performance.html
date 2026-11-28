@@ -11,6 +11,11 @@
   {% set d = data %}
   {% set t = d.tax %}
   {% set best = d.shadows|selectattr('error', 'none')|first %}
+  {% if best %}{% set gap = d.ref.gain - best.gain %}
+  <p class="answer">{% if gap >= 0 %}{{ _("Since {date}, your account is {gap} {currency} ahead of the {etf} bought with the same deposits, before tax.", date=d.first_flow, gap="%.2f"|format(gap), currency=currency, etf=best.symbol.split(":")[-1]) }}
+    {% else %}{{ _("Since {date}, your account is {gap} {currency} behind the {etf} bought with the same deposits, before tax.", date=d.first_flow, gap="%.2f"|format(-gap), currency=currency, etf=best.symbol.split(":")[-1]) }}{% endif %}
+    {% if d.span_days < 365 %}{{ _("Only {days} days of history: too early to conclude.", days=d.span_days) }}{% endif %}</p>
+  {% endif %}
   <div class="stats">
     <div class="stat">
       <div class="label">Portfolio value on {{ d.end }}</div>

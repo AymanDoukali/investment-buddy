@@ -4,6 +4,7 @@
 {% from "_macros.html" import problem, empty_state %}
 <h1>{{ _("Track record") }}</h1>
 <p class="lead">{{ _("Tick the deep dives to evaluate: each advice is compared with the world ETF since its date. The prices are IG's, in euros.") }}</p>
+<p class="note">{{ _("This judges your own advice, not the ideas of the screener:") }} <a href="/follow">{{ _("see the follow-up") }}</a>.</p>
 {% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
   {{ empty_state(_("No analysis to evaluate yet"), _("The track record compares your past advice with the world ETF. It needs at least one analysis: ask for one on the LLM analysis page."), "/research", _("Open LLM analysis")) }}

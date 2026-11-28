@@ -481,8 +481,6 @@ Transaction tax paid
 	Taxe sur les transactions payée
 found by pairing each order with the cash ledger
 	trouvée en appariant chaque ordre avec le journal de trésorerie
-Cross-check with the cash ledger
-	Recoupement avec le journal de trésorerie
 Impossible: no cash ledger imported yet.
 	Impossible : aucun journal de trésorerie importé pour l'instant.
 incomplete
@@ -1412,6 +1410,16 @@ See how the best stocks of the screens you follow did afterwards.
 	Voyez comment les meilleures actions des screens que vous suivez ont évolué ensuite.
 It is in your clipboard.
 	Il est dans votre presse-papiers.
+Profile:
+	Profil :
+Edit the profile
+	Modifier le profil
+Accounting checks: cross-check with the cash ledger
+	Contrôles comptables : rapprochement avec le journal de caisse
+This judges the ideas of the screener, not your own advice:
+	Cette page juge les idées du screener, pas vos propres avis :
+see the track record
+	voir la qualité des avis
 
 [strings]
 Capture the ETFs
@@ -2552,6 +2560,22 @@ Sort
 	Trier
 Filters
 	Filtres
+Available on IG
+	Disponible sur IG
+On IG
+	Sur IG
+Not on IG
+	Pas sur IG
+Not found
+	Introuvable
+Ambiguous
+	Ambigu
+To search
+	À chercher
+This judges your own advice, not the ideas of the screener:
+	Cette page juge vos propres avis, pas les idées du screener :
+see the follow-up
+	voir le suivi des screens
 
 [js]
 Light mode

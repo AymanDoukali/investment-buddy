@@ -5,6 +5,7 @@
 {% macro pct(x) %}{{ "%+.1f"|format(x * 100) if x is not none else "n/a" }}{% endmacro %}
 <h1>Follow-up</h1>
 <p class="lead">See how the best stocks of the screens you follow did afterwards.</p>
+<p class="note">This judges the ideas of the screener, not your own advice: <a href="/track-record">see the track record</a>.</p>
 <details class="howto" data-howto="follow"><summary>How it works</summary><p class="note">How the best {{ data.n if data else "" }} stocks of each followed screen did after each capture, next to the reference ETFs over the same dates. Followed screens are chosen on the Screening page.</p></details>
 {% if error %}
   {{ problem(error) }}

@@ -20,39 +20,6 @@
       <div class="sub">found by pairing each order with the cash ledger</div></div>
   </div>
   <div class="card">
-    <h2 class="card-title">Cross-check with the cash ledger</h2>
-    {% if c.ledger is none %}
-      <p class="empty">Impossible: no cash ledger imported yet.</p>
-    {% elif c.ledger != c.stored %}
-      <p class="error"><span class="tag bad">incomplete</span> The cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.</p>
-    {% elif c.ledger_net_invested == c.net_invested %}
-      <p><span class="tag ok">matches</span> Same count ({{ c.ledger }}) and same net amount.</p>
-    {% else %}
-      {% set gap = c.ledger_net_invested - c.net_invested %}
-      {% if gap == k.fee_total %}
-      <p><span class="tag ok">explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.</p>
-      {% else %}
-      <p class="error"><span class="tag bad">not explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.</p>
-      {% endif %}
-    {% endif %}
-    {% if k.unpaired %}<p class="error">{{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.</p>{% endif %}
-  </div>
-  <div class="card">
-    <h2 class="card-title">Tax by instrument</h2>
-    <div class="table-wrap">
-      <table class="sortable">
-        <thead><tr><th>Instrument</th><th>Buys</th><th>Bought ({{ currency }})</th><th>Tax ({{ currency }})</th><th>Rate</th></tr></thead>
-        <tbody>
-          {% for b in k.by_instrument if b.fee %}
-          <tr><td class="name">{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ "%.2f"|format(b.bought) }}</td><td>{{ "%.2f"|format(b.fee) }}</td>
-            <td>{{ "%.2f %%"|format(b.rate * 100) }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="note">Buys only, no tax on the sells observed. The rate differs by instrument. Instruments without any tax are left out.</p>
-  </div>
-  <div class="card">
     <h2 class="card-title">All orders</h2>
     {% macro th(key, label, title=none, g=none, x=false) %}{% set o = t.order.get(key) %}<th{% if g %} data-c="{{ key }}" data-g="{{ _(g) }}"{% if x %} data-x{% endif %}{% endif %}{% if title %} title="{{ title }}"{% endif %}{% if o %} aria-sort="{{ 'ascending' if o[1] else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn"{% if o and t.order|length > 1 %} data-n="{{ o[0] }}"{% endif %}>{{ label }}</button></th>{% endmacro %}
     <form method="get" action="/orders">
@@ -88,6 +55,40 @@
     {% if t.pages > 1 %}{{ pager(t) }}{% endif %}
     </form>
   </div>
+  <div class="card">
+    <h2 class="card-title">Tax by instrument</h2>
+    <div class="table-wrap">
+      <table class="sortable">
+        <thead><tr><th>Instrument</th><th>Buys</th><th>Bought ({{ currency }})</th><th>Tax ({{ currency }})</th><th>Rate</th></tr></thead>
+        <tbody>
+          {% for b in k.by_instrument if b.fee %}
+          <tr><td class="name">{{ b.name }}</td><td>{{ b.orders }}</td><td>{{ "%.2f"|format(b.bought) }}</td><td>{{ "%.2f"|format(b.fee) }}</td>
+            <td>{{ "%.2f %%"|format(b.rate * 100) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Buys only, no tax on the sells observed. The rate differs by instrument. Instruments without any tax are left out.</p>
+  </div>
+  {% set check_failed = c.ledger is none or c.ledger != c.stored or k.unpaired or (c.ledger_net_invested != c.net_invested and c.ledger_net_invested - c.net_invested != k.fee_total) %}
+  <details class="card"{% if check_failed %} open{% endif %}>
+    <summary>Accounting checks: cross-check with the cash ledger</summary>
+    {% if c.ledger is none %}
+      <p class="empty">Impossible: no cash ledger imported yet.</p>
+    {% elif c.ledger != c.stored %}
+      <p class="error"><span class="tag bad">incomplete</span> The cash ledger has {{ c.ledger }} order executions, {{ c.stored }} orders are stored. The next sync loads the missing pages.</p>
+    {% elif c.ledger_net_invested == c.net_invested %}
+      <p><span class="tag ok">matches</span> Same count ({{ c.ledger }}) and same net amount.</p>
+    {% else %}
+      {% set gap = c.ledger_net_invested - c.net_invested %}
+      {% if gap == k.fee_total %}
+      <p><span class="tag ok">explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders ({{ "%.2f"|format(c.ledger_net_invested) }} against {{ "%.2f"|format(c.net_invested) }}): exactly the transaction tax found below.</p>
+      {% else %}
+      <p class="error"><span class="tag bad">not explained</span> Same count ({{ c.ledger }}). The ledger debits {{ "%.2f"|format(gap) }} {{ currency }} more than the orders, the tax found below is {{ "%.2f"|format(k.fee_total) }} {{ currency }}.</p>
+      {% endif %}
+    {% endif %}
+    {% if k.unpaired %}<p class="error">{{ k.unpaired|length }} order(s) could not be paired with a ledger entry: their tax is unknown and not counted.</p>{% endif %}
+  </details>
 {% endif %}
 {% from "_macros.html" import words %}{{ words("term_spread", "term_isin") }}
 {% endblock %}

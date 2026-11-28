@@ -8,17 +8,7 @@
 {% if error %}{{ problem(error) }}{% endif %}
 {% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
 
-<div class="card">
-  <details>
-    <summary>How a stock is selected, step by step</summary>
-    <p class="note">Every stock of the capture goes through the same steps, in this order. The first steps remove stocks, the next ones rank those that remain, the last one only adds warnings. Each rejection is explained at the bottom of the page.</p>
-    <ol class="steps">
-      {% for k in ("countries", "excluded_sectors", "excluded_exchanges", "only_in_ig", "market_cap_min", "max_fundamentals_age_days", "gates", "peer_scope", "components", "valuation_cap", "flags") %}{% set e = explain(k) %}{% if e %}
-      <li><strong>{{ e.title }}</strong> {{ hint(k) }}</li>{% endif %}{% endfor %}
-    </ol>
-  </details>
-</div>
-
+{% set settings %}
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">Capture</h2>
@@ -33,7 +23,7 @@
   <p class="note">A capture holds what IG offers (its catalogue, plus the ISINs you hold or watch): ordinary shares, every listing, whatever the market cap (every amount of the capture is in dollars, prices are in the quote currency). The countries are chosen by the profile.</p>
 </div>
 
-<div class="card">
+<div class="card" id="profile">
   <div class="card-head">
     <h2 class="card-title">Profile: {{ name }}{% if edited %} <span class="tag">edited, not saved</span>{% endif %}</h2>
     <form method="get" action="/screening" class="toolbar">
@@ -132,11 +122,35 @@
   </details>
 </div>
 
+<div class="card">
+  <details>
+    <summary>How a stock is selected, step by step</summary>
+    <p class="note">Every stock of the capture goes through the same steps, in this order. The first steps remove stocks, the next ones rank those that remain, the last one only adds warnings. Each rejection is explained at the bottom of the page.</p>
+    <ol class="steps">
+      {% for k in ("countries", "excluded_sectors", "excluded_exchanges", "only_in_ig", "market_cap_min", "max_fundamentals_age_days", "gates", "peer_scope", "components", "valuation_cap", "flags") %}{% set e = explain(k) %}{% if e %}
+      <li><strong>{{ e.title }}</strong> {{ hint(k) }}</li>{% endif %}{% endfor %}
+    </ol>
+  </details>
+</div>
+{% endset %}
+{% if not run %}{{ settings }}{% endif %}
+
 {% if run %}
+  <p class="profile-line">Profile: <strong>{{ name }}</strong>{% if edited %} <span class="tag">edited, not saved</span>{% endif %} · <a href="#profile">Edit the profile</a></p>
   <div class="stats">
     <div class="stat"><div class="label">Captured</div><div class="value">{{ run.row_count }}</div><div class="sub">stocks in the capture</div></div>
     <div class="stat"><div class="label">Ranked</div><div class="value">{{ n_ranked }}</div><div class="sub">passed every filter</div></div>
     <div class="stat"><div class="label">Rejected</div><div class="value">{{ n_rejected }}</div><div class="sub">each with its reasons below</div></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Ranking</h2>
+    {% if n_ranked %}
+    {% set which = "ranked" %}{% set t = tables.ranked %}{% include "_screening_paged.html" %}
+    <details><summary>How to read this table</summary>
+      <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts and changes are in the unit TradingView gives (the exchange rate is ignored); ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
+    </details>
+    {% else %}<p class="empty">No stock passed every filter with these settings.</p>{% endif %}
   </div>
 
   {% if changes %}
@@ -173,16 +187,6 @@
   {% endif %}
 
   <div class="card">
-    <h2 class="card-title">Ranking</h2>
-    {% if n_ranked %}
-    {% set which = "ranked" %}{% set t = tables.ranked %}{% include "_screening_paged.html" %}
-    <details><summary>How to read this table</summary>
-      <p class="note">Scores are 0 to 100: the stock's percentile among the ranked stocks of its sector (0 = worst, 100 = best), never an absolute grade. Amounts and changes are in the unit TradingView gives (the exchange rate is ignored); ratios are percentages or multiples. A rank only compares stocks of this capture and this profile.</p>
-    </details>
-    {% else %}<p class="empty">No stock passed every filter with these settings.</p>{% endif %}
-  </div>
-
-  <div class="card">
     <h2 class="card-title">Why stocks were rejected</h2>
     {% if reasons %}
     <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Stocks</th><th>What it means</th></tr></thead>
@@ -191,5 +195,7 @@
     {% set which = "rejected" %}{% set t = tables.rejected %}{% include "_screening_paged.html" %}
     {% else %}<p class="empty">Nothing was rejected.</p>{% endif %}
   </div>
+
+  {{ settings }}
 {% endif %}
 {% endblock %}

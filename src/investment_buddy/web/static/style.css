@@ -338,3 +338,5 @@ dl.glossary dd em { display: block; margin-top: var(--s1); color: var(--muted); 
 button.linklike { min-height: 0; padding: 0; border: 0; background: none; color: var(--link, inherit); text-decoration: underline; font: inherit; cursor: pointer; }
 .colpop-row select:first-of-type { flex: 2 1 8rem; }
 .colpop-row input[type=text] { flex: 1 1 4rem; width: 4rem; }
+p.answer { font-size: var(--fs-md); font-weight: 600; margin: var(--s3) 0 var(--s4); }
+p.profile-line { margin: 0 0 var(--s4); }
