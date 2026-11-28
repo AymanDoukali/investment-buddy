@@ -18,7 +18,7 @@
   {% else %}
   <table>
     <thead><tr>{{ th("code", "Code") }}{{ th("name", "Name") }}{{ th("isin", "ISIN") }}{{ th("reasons", "Reasons") }}</tr></thead>
-    <tbody>{% for r in t.rows %}<tr><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in t.rows %}<tr><td>{{ r.code }}</td><td class="name">{{ r.name }}</td><td>{{ r.isin or "n/a" }}</td><td>{{ reason_label(r.reasons) }}</td></tr>{% endfor %}</tbody>
   </table>
   {% endif %}
 </div>

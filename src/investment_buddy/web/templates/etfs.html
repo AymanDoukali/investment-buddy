@@ -42,7 +42,7 @@
     <h2 class="card-title">Why ETFs were rejected</h2>
     {% if reasons %}
     <div class="table-wrap"><table><thead><tr><th>Reason</th><th>ETFs</th><th>What it means</th></tr></thead>
-      <tbody>{% for label, n in reasons %}<tr><td>{{ label }}</td><td>{{ n }}</td><td>{{ explain_reason(label) }}</td></tr>{% endfor %}</tbody></table></div>
+      <tbody>{% for label, n in reasons %}<tr><td>{{ reason_label(label) }}</td><td>{{ n }}</td><td>{{ explain_reason(label) }}</td></tr>{% endfor %}</tbody></table></div>
     <p class="note">An ETF can fail several filters, so the counts add up to more than the number of rejected ETFs.</p>
     {% set which = "rejected" %}{% set t = tables.rejected %}{% include "_etf_paged.html" %}
     {% else %}<p class="empty">Nothing was rejected.</p>{% endif %}

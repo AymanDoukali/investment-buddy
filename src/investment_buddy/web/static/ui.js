@@ -47,6 +47,7 @@
       const width = head.cells.length;
       const rows = [...table.tBodies].flatMap((b) => [...b.rows]).filter((r) => r.cells.length === width);
       const foot = table.tFoot ? [...table.tFoot.rows].filter((r) => r.cells.length === width) : [];
+      if (table.classList.contains('stack')) rows.forEach((r) => [...r.cells].forEach((c, i) => { c.dataset.label = head.cells[i].textContent.trim(); }));  // a row becomes a card on a phone (style.css)
       [...head.cells].forEach((th, i) => {
         const filled = rows.map((r) => text(r.cells[i])).filter(Boolean);
         const isNumber = filled.length > 0 && filled.every((v) => numeric.test(v));

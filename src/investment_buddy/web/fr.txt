@@ -2576,6 +2576,44 @@ This judges your own advice, not the ideas of the screener:
 	Cette page juge vos propres avis, pas les idées du screener :
 see the follow-up
 	voir le suivi des screens
+country not included
+	pays non retenu
+sector excluded
+	secteur exclu
+exchange excluded
+	place de cotation exclue
+missing market cap
+	capitalisation manquante
+market cap below the minimum
+	capitalisation sous le minimum
+missing results date
+	date des résultats manquante
+results too old
+	résultats trop anciens
+valuation above the sector cap
+	valorisation au-dessus du plafond du secteur
+not found on TradingView
+	introuvable sur TradingView
+not an equity fund
+	ce n'est pas un fonds actions
+AUM below the minimum
+	encours sous le minimum
+missing aum
+	encours manquant
+missing expense_ratio
+	frais manquants
+expense ratio above the maximum
+	frais au-dessus du maximum
+{field} not {op} {value}
+	{field} pas {op} {value}
+missing {field}
+	{field} manquant
+not enough data for {name}
+	pas assez de données pour {name}
+{field} unknown
+	{field} inconnu
+assets grew fast (asset-growth anomaly, Cooper et al. 2008)
+	actifs en forte croissance (anomalie de croissance des actifs, Cooper et al. 2008)
 
 [js]
 Light mode

@@ -63,6 +63,34 @@ def _short(key: str) -> str:
     return e["short"] if e else ""
 
 
+def _title(field: str) -> str:
+    f = explain(field)
+    return f["title"] if f else field
+
+
+def reason_label(text: str) -> str:
+    """The rejection labels and the warnings that screening.evaluate and etf.evaluate write ("a; b (detail)"), in the language of the page. A whole
+    label that has a translation is used as it is; the ones that carry a field name (a gate, a missing figure) put its plain title in the sentence."""
+    out = []
+    for part in text.split("; "):
+        label, sep, detail = part.partition(" (")
+        if (whole := tr(part)) != part:
+            out.append(whole)
+            continue
+        if m := _GATE.match(label):
+            label = tr("{field} not {op} {value}", field=_title(m[1]), op=m[2], value=m[3])
+        elif m := _MISSING.match(label):
+            label = tr("missing {field}", field=_title(m[1]))
+        elif label.startswith("not enough data for "):
+            label = tr("not enough data for {name}", name=tr(label[20:].replace("_", " ").capitalize()).lower())
+        elif m := re.match(r"^(\S+) unknown$", label):
+            label = tr("{field} unknown", field=_title(m[1]))
+        else:
+            label = tr(label)
+        out.append(label + sep + detail)
+    return "; ".join(out)
+
+
 def reason(label: str) -> str:
     """What a rejection label of the Screening page means, in a sentence ('' when unknown)."""
     if key := _REASONS.get(label):

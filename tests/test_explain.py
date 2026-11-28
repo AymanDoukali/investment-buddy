@@ -41,3 +41,15 @@ def test_every_rejection_label_has_an_explanation():
     assert len(labels) >= 11, labels  # the cases above all happened
     assert all(explain.reason(label) for label in labels), [label for label in labels if not explain.reason(label)]
     assert "must be >" in explain.reason("operating_margin_ttm not > 0") and "Operating margin" in explain.reason("operating_margin_ttm not > 0")
+
+
+def test_rejection_labels_are_written_in_the_language_of_the_page():
+    from investment_buddy.web import i18n
+    text = "altman_z_score_ttm not > 1.8 (0.9); missing aum; not enough data for growth; market cap below the minimum"
+    assert explain.reason_label(text).startswith("Altman Z score not > 1.8 (0.9); missing aum;")  # English: the field gets its plain title, the rest is the source text
+    token = i18n.lang.set("fr")
+    try:
+        fr = explain.reason_label(text)
+    finally:
+        i18n.lang.reset(token)
+    assert "Altman" in fr and "pas > 1.8 (0.9)" in fr and "encours manquant" in fr and "pas assez de données pour" in fr and "capitalisation sous le minimum" in fr

@@ -19,7 +19,7 @@
   {% else %}
   <table>
     <thead><tr>{{ th("ticker", "Ticker") }}{{ th("name", "Name") }}{{ th("sector", "Sector") }}{{ th("reasons", "Reasons") }}</tr></thead>
-    <tbody>{% for r in t.rows %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ r.reasons }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in t.rows %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ reason_label(r.reasons) }}</td></tr>{% endfor %}</tbody>
   </table>
   {% endif %}
 </div>

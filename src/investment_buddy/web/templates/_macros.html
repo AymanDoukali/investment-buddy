@@ -15,7 +15,8 @@
 <span class="note toolstate" data-toolstate="{{ key }}" aria-live="polite"></span>{% endmacro %}
 {# One cell of a choosable column of a table (table_columns.py): the format of the column says how its figure is written. #}
 {% macro cell(r, c) %}{% set v = r.get(c.key) %}<td data-c="{{ c.key }}"{% if not c.on %} data-x{% endif %}{% if c.fmt == "name" %} class="name"{% endif %}>
-{%- if c.fmt in ("text", "name") %}{{ v if v else "n/a" }}
+{%- if c.key == "flags" %}{{ reason_label(v) if v else "n/a" }}
+{%- elif c.fmt in ("text", "name") %}{{ v if v else "n/a" }}
 {%- elif c.fmt == "score" %}{% if c.key == "score" %}<strong>{{ pct(v) }}</strong>{% else %}{{ pct(v) }}{% endif %}
 {%- elif c.fmt == "etf_score" %}<strong>{{ num(v * 100 if v is not none else none, "%.0f") }}</strong>
 {%- elif c.fmt == "bn" %}{{ num(v / 1e9 if v is not none else none, "%.2f") }}

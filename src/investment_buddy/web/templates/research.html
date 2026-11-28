@@ -76,7 +76,7 @@
 <div class="card">
   <h2 class="card-title">My analyses</h2>
   <p class="note flush">What waits for you comes first: an answer to paste, then a decision to take.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Stock</th><th>Data of</th><th>Status</th><th>Valid answers</th><th></th><th></th></tr></thead>
     <tbody>{% for s in stored %}<tr><td>{{ s.ticker }} <small>{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc[:10] }}</td>
       <td><span class="tag {{ {'waiting': '', 'to_decide': 'sell', 'done': 'ok'}[s.status] }}">{{ _({"waiting": "Waiting for an answer", "to_decide": "To decide", "done": "Done"}[s.status]) }}</span></td>

@@ -59,7 +59,7 @@
                    lineStyle: {width: 2, color: colors.quantity}, itemStyle: {color: colors.quantity}, areaStyle: {color: fade(colors.quantity, 0.25)}});
     }
     const small = narrow();
-    return {...f, grid: [{top: small ? 110 : 76, left: 4, right: 12, height: small ? '42%' : '50%', containLabel: true},
+    return {...f, legend: small ? {...f.legend, type: 'scroll'} : f.legend, grid: [{top: small ? 40 : 76, left: 4, right: 12, height: small ? '42%' : '50%', containLabel: true},
                          {top: small ? '72%' : '75%', left: 4, right: 12, bottom: 4, containLabel: true}],
             tooltip: {...f.tooltip, formatter: axisTip(cur, 2, [tr('Quantity held')]), axisPointer: {...f.tooltip.axisPointer, link: [{xAxisIndex: 'all'}]}},
             axisPointer: {link: [{xAxisIndex: 'all'}]},

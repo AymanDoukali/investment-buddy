@@ -61,6 +61,7 @@ templates.set_global("language_cookie_days", _cfg.web.language_cookie_days)
 templates.set_global("etf_columns", table_columns.etf_columns())  # the columns of the ETF table
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
+templates.set_global("reason_label", explain.reason_label)  # the labels of the rejections and the warnings, in the language of the page
 templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
 templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))
 
