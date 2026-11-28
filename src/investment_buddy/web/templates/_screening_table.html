@@ -1,9 +1,9 @@
 {# The swappable part of a paged Screening table (its form is in _screening_paged.html): the table and its pager. #}
 {% from "_macros.html" import tip, pager, cell %}
-{% macro th(key, label, tipkey=none, c=none) %}<th{% if c %} data-c="{{ key }}" data-g="{{ _(c.group) }}"{% if not c.on %} data-x{% endif %}{% endif %}{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ _(label) }}</button></th>{% endmacro %}
+{% macro th(key, label, tipkey=none, c=none) %}{% set o = t.order.get(key) %}<th{% if c %} data-c="{{ key }}" data-g="{{ _(c.group) }}"{% if not c.on %} data-x{% endif %}{% endif %}{% if c and c.fmt in ("ig", "date") %} data-nofilter{% endif %}{% if c and c.fmt in ("bn", "m", "score", "etf_score") %} data-scale="{{ {'bn': 1000000000, 'm': 1000000, 'score': 0.01, 'etf_score': 0.01}[c.fmt] }}"{% endif %}{% if tipkey %}{{ tip(tipkey) }}{% endif %}{% if o %} aria-sort="{{ 'ascending' if o[1] else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn"{% if o and t.order|length > 1 %} data-n="{{ o[0] }}"{% endif %}>{{ _(label) }}</button></th>{% endmacro %}
 {% set tips = {"age_days": "results_age"} %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% else %}
-<input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
+<input type="hidden" name="sorts" value="{{ t.sorts_text }}"><input type="hidden" name="filters" value="{{ t.filters_text }}"><input type="hidden" name="extend" value="">
 <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
 {% if t.rows %}
 <div class="table-wrap"{% if which == "ranked" %} data-colset="screening"{% endif %}>

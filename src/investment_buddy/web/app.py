@@ -242,7 +242,7 @@ def portfolio(request: Request):
 
 
 @app.get("/orders")
-def orders_page(request: Request, q: str = "", sort: str = "", cur_sort: str = "", cur_dir: str = "asc", page: int = 0):
+def orders_page(request: Request, q: str = "", sort: str = "", sorts: str = "", extend: str = "", filters: str = "", page: int = 0):
     data = error = t = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
@@ -262,8 +262,8 @@ def orders_page(request: Request, q: str = "", sort: str = "", cur_sort: str = "
         r["fee_rate"] = f["fee"] / Decimal(r["cash_amount"]) if f["fee"] and Decimal(r["cash_amount"]) else None
         r["size_n"], r["amount_n"] = float(r["size"]), float(r["cash_amount"])  # the exact texts stay shown; these sort as numbers
     if data:
-        sort, ascending = paging.sort_choice(sort, cur_sort, cur_dir)
-        t = paging.page_of(pd.DataFrame(data["rows"]), _cfg.web.page_size, sort=sort, ascending=ascending, page=page)
+        t = paging.page_of(pd.DataFrame(data["rows"]), _cfg.web.page_size, sorts=paging.sort_choice(sort, sorts, extend == "1"),
+                           filters=paging.parse_filters(filters), page=page)
         t["total"] = data["check"]["stored"]  # the filter by name is the server's (orders_view): the total is every stored order
     return templates.TemplateResponse(request, "orders.html", {"page": "orders", "data": data, "error": error, "q": q, "t": t})
 
@@ -476,8 +476,8 @@ def positions_page(request: Request):
 _SEARCH = {"ranked": ("ticker", "name", "sector"), "rejected": ("ticker", "name", "sector", "reasons")}  # where the text of the filter box looks
 
 
-def _table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascending: bool = True, page: int = 0) -> dict:
-    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_SEARCH[which], sort=sort, ascending=ascending, page=page)
+def _table(res: pd.DataFrame, which: str, q: str = "", sorts: list | None = None, filters: list | None = None, page: int = 0) -> dict:
+    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_SEARCH[which], sorts=sorts or [], filters=filters or [], page=page)
 
 
 def _screening_view(name: str = screening.DEFAULT, p: config.Profile | None = None, edited: bool = False,
@@ -552,7 +552,7 @@ async def screening_table(request: Request):
         if which not in _SEARCH:
             raise ValueError(tr("invalid form"))
         p = config.Profile.model_validate_json(form["profile_json"])
-        sort, ascending = paging.sort_choice(form.get("sort", ""), form.get("cur_sort", ""), form.get("cur_dir", "asc"))
+        sorts = paging.sort_choice(form.get("sort", ""), form.get("sorts", ""), form.get("extend") == "1")
         conn = db.connect(migrate=False)
         try:
             res = screener.evaluated(conn, int(form["run_id"]), p)
@@ -562,7 +562,7 @@ async def screening_table(request: Request):
             conn.close()
         page = int(form["page"]) if form.get("page", "").isdigit() else 0
         ctx.update(which=which, p=p, name=form.get("profile_name", screening.DEFAULT), run_id=form["run_id"],
-                   t=_table(res, which, form.get("q", ""), sort, ascending, page))
+                   t=_table(res, which, form.get("q", ""), sorts, paging.parse_filters(form.get("filters", "")), page))
     except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:
         ctx.update(which=which, error=tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form")))
     return templates.TemplateResponse(request, "_screening_table.html", ctx)
@@ -571,10 +571,10 @@ async def screening_table(request: Request):
 _ETF_SEARCH = {"kept": ("code", "name", "isin", "first_country"), "rejected": ("code", "name", "isin", "reasons")}
 
 
-def _etf_table(res: pd.DataFrame, which: str, q: str = "", sort: str = "", ascending: bool = True, page: int = 0) -> dict:
-    kept = which == "kept"  # the kept ETFs are scored among the rows the search leaves, and start in the order of that score
-    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_ETF_SEARCH[which], sort=sort or ("rank" if kept else ""),
-                          ascending=ascending, page=page, prepare=etf.add_score if kept else None)
+def _etf_table(res: pd.DataFrame, which: str, q: str = "", sorts: list | None = None, filters: list | None = None, page: int = 0) -> dict:
+    kept = which == "kept"  # the kept ETFs are scored among the rows the search and the filters leave, and start in the order of that score
+    return paging.page_of(res[res["status"] == which], _cfg.web.page_size, q=q, search=_ETF_SEARCH[which], sorts=sorts or ([("rank", True)] if kept else []),
+                          filters=filters or [], page=page, prepare=etf.add_score if kept else None)
 
 
 def _etf_view(error: str | None = None) -> dict:
@@ -626,7 +626,7 @@ async def etfs_table(request: Request):
     try:
         if which not in _ETF_SEARCH:
             raise ValueError(tr("invalid form"))
-        sort, ascending = paging.sort_choice(form.get("sort", ""), form.get("cur_sort", ""), form.get("cur_dir", "asc"))
+        sorts = paging.sort_choice(form.get("sort", ""), form.get("sorts", ""), form.get("extend") == "1")
         conn = db.connect(migrate=False)
         try:
             data = etf.latest(conn)
@@ -636,7 +636,7 @@ async def etfs_table(request: Request):
         if data["res"] is None or str(data["run"]["run_id"]) != form.get("run_id"):
             raise ValueError(tr("The ETF capture changed: reload the page."))
         page = int(form["page"]) if form.get("page", "").isdigit() else 0
-        ctx.update(which=which, run=data["run"], t=_etf_table(data["res"], which, form.get("q", ""), sort, ascending, page))
+        ctx.update(which=which, run=data["run"], t=_etf_table(data["res"], which, form.get("q", ""), sorts, paging.parse_filters(form.get("filters", "")), page))
     except (ValueError, KeyError, RuntimeError, sqlite3.Error) as e:
         ctx.update(which=which, error=tr("Not applied: {why}", why=str(e).splitlines()[0] if str(e) else tr("invalid form")))
     return templates.TemplateResponse(request, "_etf_table.html", ctx)

@@ -63,37 +63,212 @@
     });
   };
 
+  // Sorting and filtering. A table class="sortable" is entirely in the page: sorted and filtered here. A table of a paged form (Screening, ETFs, Orders) is sorted and
+  // filtered by the server on the whole table: the form carries the sort ("column:asc,column:desc"), the filters (JSON) and `extend`, set by a shift-click.
+  // A click on a header sorts by it (again: reverses it), Shift+click adds it as the next criterion. The Sort and Filters panels do the same with a list.
+  const mk = (tag, text = '', props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+  const tableOf = (key) => document.querySelector(`[data-colset="${key}"] table`);
+  const numberOps = ['>=', '<=', '='];
+
+  const sortRows = (table) => {
+    const head = table.tHead.rows[0], body = table.tBodies[0], sorts = table._sorts || [];
+    if (!table._original) table._original = [...body.rows];
+    [...head.cells].forEach((th) => { th.removeAttribute('aria-sort'); const b = th.querySelector('.th-btn'); if (b) b.removeAttribute('data-n'); });
+    sorts.forEach((s, i) => {
+      const th = head.cells[s.col];
+      th.setAttribute('aria-sort', s.asc ? 'ascending' : 'descending');
+      if (sorts.length > 1) th.querySelector('.th-btn').dataset.n = i + 1;
+    });
+    const rows = (sorts.length ? [...body.rows] : table._original).filter((r) => r.cells.length === head.cells.length);
+    const key = (row, s) => { const t = text(row.cells[s.col]); return head.cells[s.col].dataset.type === 'num' ? value(t) : t.toLowerCase(); };
+    rows.sort((a, b) => {
+      for (const s of sorts) {
+        const x = key(a, s), y = key(b, s);
+        if (head.cells[s.col].dataset.type === 'num') {  // n/a goes last whichever the direction
+          if (Number.isNaN(x) || Number.isNaN(y)) { if (Number.isNaN(x) !== Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y); continue; }
+          if (x !== y) return s.asc ? x - y : y - x;
+        } else {
+          const c = x.localeCompare(y);
+          if (c) return s.asc ? c : -c;
+        }
+      }
+      return 0;
+    });
+    body.append(...rows);
+  };
+
+  const rowPasses = (row, f) => {
+    const t = text(row.cells[f.col]);
+    if (f.op === 'contains') return t.toLowerCase().includes(f.value.toLowerCase());
+    if (f.op === 'is') return t.toLowerCase() === f.value.toLowerCase();
+    const n = value(t), w = Number(f.value);
+    if (Number.isNaN(n)) return false;  // a missing figure fails a numeric filter
+    return f.op === '>=' ? n >= w : f.op === '<=' ? n <= w : Math.abs(n - w) <= 1e-9 * Math.max(1, Math.abs(w));
+  };
+
+  const showRows = (table) => {
+    const field = document.querySelector(`[data-filter="#${table.id}"]`);
+    const q = field ? field.value.trim().toLowerCase() : '', filters = table._filters || [];
+    const rows = [...table.tBodies[0].rows];
+    let shown = 0;
+    rows.forEach((r) => { r.hidden = (Boolean(q) && !r.textContent.toLowerCase().includes(q)) || filters.some((f) => !rowPasses(r, f)); if (!r.hidden) shown++; });
+    const count = field && document.querySelector(field.dataset.count);
+    if (count) count.textContent = q || filters.length ? shown + ' ' + tr('of') + ' ' + rows.length : rows.length + ' ' + tr('rows');
+  };
+
   document.addEventListener('click', (e) => {
     const button = e.target.closest('.th-btn');
     if (!button) return;
-    const th = button.closest('th'), table = th.closest('table'), index = th.cellIndex;
-    const ascending = th.getAttribute('aria-sort') !== 'ascending';
-    table.querySelectorAll('th').forEach((h) => h.removeAttribute('aria-sort'));
-    th.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
-    const body = table.tBodies[0];
-    const key = (row) => { const t = text(row.cells[index]); return th.dataset.type === 'num' ? value(t) : t.toLowerCase(); };
-    const rows = [...body.rows].filter((r) => r.cells.length === th.parentElement.cells.length);
-    rows.sort((a, b) => {
-      const x = key(a), y = key(b);
-      if (th.dataset.type === 'num') {  // n/a goes last whichever the direction
-        if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y);
-        return ascending ? x - y : y - x;
-      }
-      return ascending ? x.localeCompare(y) : y.localeCompare(x);
-    });
-    body.append(...rows);
+    const th = button.closest('th'), table = th.closest('table'), col = th.cellIndex, now = table._sorts || [];
+    table._sorts = e.shiftKey
+      ? (now.some((s) => s.col === col) ? now.map((s) => (s.col === col ? { ...s, asc: !s.asc } : s)) : [...now, { col, asc: true }])
+      : [{ col, asc: now.length && now[0].col === col ? !now[0].asc : true }];
+    sortRows(table);
+    showTools(table);
   });
+
+  document.addEventListener('click', (e) => {  // a shift-click on a header of a paged table asks the server for one more criterion
+    const b = e.target.closest('.sort-btn');
+    if (b && b.form && b.form.elements.extend) b.form.elements.extend.value = e.shiftKey ? '1' : '';
+  }, true);
 
   document.addEventListener('input', (e) => {
     const field = e.target.closest('[data-filter]');
-    if (!field) return;
-    const rows = [...document.querySelector(field.dataset.filter).tBodies[0].rows];
-    const q = field.value.trim().toLowerCase();
-    let shown = 0;
-    rows.forEach((r) => { r.hidden = Boolean(q) && !r.textContent.toLowerCase().includes(q); if (!r.hidden) shown++; });
-    const count = document.querySelector(field.dataset.count);
-    if (count) count.textContent = q ? shown + ' ' + tr('of') + ' ' + rows.length : rows.length + ' ' + tr('rows');
+    if (field) showRows(document.querySelector(field.dataset.filter));
   });
+
+  // What the Sort and Filters panels work on: the table of a key, its sortable columns, and the sort and the filters in force (the same shape in both kinds of table).
+  const tools = (key) => {
+    const table = tableOf(key);
+    if (!table || !table.tHead) return null;
+    const client = table.classList.contains('sortable'), form = client ? null : table.closest('form');
+    if (!client && !form) return null;
+    const heads = [...table.tHead.rows[0].cells].map((th) => {
+      const b = th.querySelector('.sort-btn, .th-btn');
+      return b && { col: String(client ? th.cellIndex : b.value), label: th.textContent.trim(), num: th.dataset.type === 'num', scale: Number(th.dataset.scale || 1), noFilter: th.hasAttribute('data-nofilter') };
+    }).filter(Boolean);
+    const scale = (col) => (heads.find((h) => h.col === col) || { scale: 1 }).scale;
+    const clean = (n) => String(Number(n.toPrecision(12)));
+    return {
+      table, heads,
+      getSorts: () => (client
+        ? (table._sorts || []).map((s) => ({ col: String(s.col), asc: s.asc }))
+        : form.elements.sorts.value.split(',').filter(Boolean).map((p) => ({ col: p.slice(0, p.lastIndexOf(':')), asc: p.endsWith(':asc') }))),
+      setSorts: (list) => {
+        if (client) { table._sorts = list.map((s) => ({ col: Number(s.col), asc: s.asc })); sortRows(table); showTools(table); return; }
+        form.elements.sorts.value = list.map((s) => s.col + ':' + (s.asc ? 'asc' : 'desc')).join(',');
+        form.requestSubmit();
+      },
+      getFilters: () => (client
+        ? (table._filters || []).map((f) => ({ col: String(f.col), op: f.op, value: f.value }))
+        : JSON.parse(form.elements.filters.value || '[]').map(([col, op, v]) => ({ col, op, value: numberOps.includes(op) ? clean(Number(v) / scale(col)) : v }))),
+      setFilters: (list) => {
+        if (client) { table._filters = list.map((f) => ({ ...f, col: Number(f.col) })); showRows(table); showTools(table); return; }
+        form.elements.filters.value = JSON.stringify(list.map((f) => [f.col, f.op, numberOps.includes(f.op) ? clean(Number(f.value) * scale(f.col)) : f.value]));
+        form.requestSubmit();
+      },
+    };
+  };
+
+  // The buttons say how many sort criteria and filters are in force, and a line names them (with a button to clear the filters): nothing is hidden silently.
+  const showTools = (table) => {
+    const holder = table.closest('[data-colset]');
+    const key = holder && holder.dataset.colset, t = key && tools(key);
+    if (!t) return;
+    const sorts = t.getSorts(), filters = t.getFilters(), label = (c) => (t.heads.find((h) => h.col === c) || { label: c }).label;
+    const sortButton = document.querySelector(`[data-sortbutton="${key}"]`), filterButton = document.querySelector(`[data-filterbutton="${key}"]`);
+    if (sortButton) sortButton.textContent = tr('Sort') + (sorts.length ? ' · ' + sorts.length : '');
+    if (filterButton) filterButton.textContent = tr('Filters') + (filters.length ? ' · ' + filters.length : '');
+    const state = document.querySelector(`[data-toolstate="${key}"]`);
+    if (!state) return;
+    const parts = [];
+    if (sorts.length) parts.push(tr('Sorted by') + ' ' + sorts.map((s) => label(s.col) + (s.asc ? ' ↑' : ' ↓')).join(', '));
+    if (filters.length) parts.push(tr('Filtered:') + ' ' + filters.map((f) => label(f.col) + ' ' + ({ contains: tr('contains'), is: tr('is'), '>=': '≥', '<=': '≤' }[f.op] || f.op) + ' ' + f.value).join(' ; '));
+    state.replaceChildren(mk('span', parts.join(' · ')));
+    if (filters.length) {
+      const clear = mk('button', tr('Clear the filters'), { type: 'button', className: 'linklike' });
+      clear.onclick = () => t.setFilters([]);
+      state.append(' ', clear);
+    }
+  };
+  const showAllTools = (root) => root.querySelectorAll('[data-colset]').forEach((h) => { const t = h.querySelector('table'); if (t) showTools(t); });
+
+  const sortPanel = (panel) => {
+    const t = tools(panel.dataset.sortpick);
+    if (!t) return;
+    const now = t.getSorts(), rows = [];
+    const body = mk('div', '', { className: 'colpop-body single' });
+    for (let i = 0; i < 3; i++) {
+      const col = mk('select', '', { ariaLabel: tr(i ? 'Then by' : 'Sort by') }), way = mk('select', '', { ariaLabel: tr('Direction') });
+      col.append(mk('option', '—', { value: '' }), ...t.heads.map((h) => mk('option', h.label, { value: h.col })));
+      way.append(mk('option', tr('Ascending'), { value: 'asc' }), mk('option', tr('Descending'), { value: 'desc' }));
+      if (now[i]) { col.value = now[i].col; way.value = now[i].asc ? 'asc' : 'desc'; }
+      const row = mk('div', '', { className: 'colpop-row' });
+      row.append(mk('span', tr(i ? 'Then by' : 'Sort by')), col, way);
+      body.append(row);
+      rows.push([col, way]);
+    }
+    const apply = mk('button', tr('Apply'), { type: 'button' }), clear = mk('button', tr('Clear'), { type: 'button', className: 'secondary' });
+    const close = mk('button', tr('Close'), { type: 'button', className: 'secondary' });
+    apply.onclick = () => {
+      const list = [];
+      rows.forEach(([c, w]) => { if (c.value && !list.some((s) => s.col === c.value)) list.push({ col: c.value, asc: w.value === 'asc' }); });
+      panel.hidePopover(); t.setSorts(list);
+    };
+    clear.onclick = () => { panel.hidePopover(); t.setSorts([]); };
+    close.onclick = () => panel.hidePopover();
+    const bar = mk('div', '', { className: 'colpop-bar' });
+    bar.append(apply, clear, close);
+    panel.replaceChildren(mk('strong', tr('Sort')), mk('p', tr('You can also click a header, and Shift+click to add a criterion.'), { className: 'note' }), body, bar);
+  };
+
+  const filterPanel = (panel) => {
+    const t = tools(panel.dataset.filterpick);
+    if (!t) return;
+    const columns = t.heads.filter((h) => !h.noFilter), list = mk('div', '', { className: 'colpop-body single' });
+    const kindOf = (c) => ((t.heads.find((h) => h.col === c) || {}).num ? 'num' : 'text');
+    const opsOf = (kind) => (kind === 'num' ? [['>=', '≥'], ['<=', '≤'], ['=', '=']] : [['contains', tr('contains')], ['is', tr('is')]]);
+    const addRow = (f = {}) => {
+      const col = mk('select', '', { ariaLabel: tr('Column') }), op = mk('select', '', { ariaLabel: tr('Condition') });
+      const value = mk('input', '', { type: 'text', ariaLabel: tr('Value'), size: 10 });
+      const remove = mk('button', '×', { type: 'button', className: 'secondary', ariaLabel: tr('Remove this filter') });
+      col.append(...columns.map((h) => mk('option', h.label, { value: h.col })));
+      const fill = () => { const before = op.value; op.replaceChildren(...opsOf(kindOf(col.value)).map(([v, l]) => mk('option', l, { value: v }))); if ([...op.options].some((o) => o.value === before)) op.value = before; };
+      if (f.col) col.value = f.col;
+      fill();
+      if (f.op) op.value = f.op;
+      value.value = f.value || '';
+      col.onchange = fill;
+      const row = mk('div', '', { className: 'colpop-row' });
+      remove.onclick = () => row.remove();
+      row.append(col, op, value, remove);
+      list.append(row);
+    };
+    const now = t.getFilters();
+    (now.length ? now : [{}]).forEach(addRow);
+    const add = mk('button', tr('Add a filter'), { type: 'button', className: 'secondary' }), apply = mk('button', tr('Apply'), { type: 'button' });
+    const clear = mk('button', tr('Clear'), { type: 'button', className: 'secondary' }), close = mk('button', tr('Close'), { type: 'button', className: 'secondary' });
+    add.onclick = () => addRow();
+    apply.onclick = () => {
+      const out = [];
+      let bad = null;
+      [...list.children].forEach((row) => {
+        const [col, op, input] = [row.children[0], row.children[1], row.children[2]];
+        input.removeAttribute('aria-invalid');
+        const v = input.value.trim();
+        if (!v) return;
+        if (numberOps.includes(op.value) && !Number.isFinite(Number(v.replace(',', '.')))) { input.setAttribute('aria-invalid', 'true'); bad = bad || input; return; }
+        out.push({ col: col.value, op: op.value, value: numberOps.includes(op.value) ? v.replace(',', '.') : v });
+      });
+      if (bad) { bad.focus(); return; }
+      panel.hidePopover(); t.setFilters(out);
+    };
+    clear.onclick = () => { panel.hidePopover(); t.setFilters([]); };
+    close.onclick = () => panel.hidePopover();
+    const bar = mk('div', '', { className: 'colpop-bar' });
+    bar.append(apply, add, clear, close);
+    panel.replaceChildren(mk('strong', tr('Filters')), mk('p', tr('All the conditions must hold. A missing figure fails a numeric condition.'), { className: 'note' }), list, bar);
+  };
 
   // A form with data-confirm="text" asks for confirmation before it is sent (the delete buttons).
   document.addEventListener('submit', (e) => {
@@ -162,7 +337,12 @@
     panel.replaceChildren(make('strong', tr('Columns shown')), body, bar);
   };
   document.querySelectorAll('[data-colpick]').forEach((p) => colStyle(p.dataset.colpick));
-  document.addEventListener('toggle', (e) => { if (e.newState === 'open' && e.target.matches('[data-colpick]')) colPanel(e.target); }, true);
+  document.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') return;
+    if (e.target.matches('[data-colpick]')) colPanel(e.target);
+    else if (e.target.matches('[data-sortpick]')) sortPanel(e.target);
+    else if (e.target.matches('[data-filterpick]')) filterPanel(e.target);
+  }, true);
 
   // A page that is slow to come shows a bar at the top (the stylesheet shows it only after a short delay): the click on a link of this site, or a form sent.
   const loading = () => document.body.classList.add('loading');
@@ -251,6 +431,7 @@
     }
   });
 
-  document.addEventListener('htmx:afterSwap', (e) => enhance(e.target));
+  document.addEventListener('htmx:afterSwap', (e) => { enhance(e.target); showAllTools(document); });
   enhance(document);
+  showAllTools(document);
 })();

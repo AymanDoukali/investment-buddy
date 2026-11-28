@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Orders · {% endblock %}
 {% block content %}
-{% from "_macros.html" import pager, problem, empty_state, colpicker %}
+{% from "_macros.html" import pager, problem, empty_state, table_tools %}
 <h1>Orders</h1>
 {% if data and data.to_link %}<p class="card"><a href="/orders/link">{{ _("{n} order(s) to link to a decision", n=data.to_link) }}</a></p>{% endif %}
 {% if error %}
@@ -54,13 +54,13 @@
   </div>
   <div class="card">
     <h2 class="card-title">All orders</h2>
-    {% macro th(key, label, title=none, g=none, x=false) %}<th{% if g %} data-c="{{ key }}" data-g="{{ _(g) }}"{% if x %} data-x{% endif %}{% endif %}{% if title %} title="{{ title }}"{% endif %}{% if t.sort == key %} aria-sort="{{ 'ascending' if t.ascending else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn">{{ label }}</button></th>{% endmacro %}
+    {% macro th(key, label, title=none, g=none, x=false) %}{% set o = t.order.get(key) %}<th{% if g %} data-c="{{ key }}" data-g="{{ _(g) }}"{% if x %} data-x{% endif %}{% endif %}{% if title %} title="{{ title }}"{% endif %}{% if o %} aria-sort="{{ 'ascending' if o[1] else 'descending' }}"{% endif %}><button type="submit" name="sort" value="{{ key }}" class="sort-btn"{% if o and t.order|length > 1 %} data-n="{{ o[0] }}"{% endif %}>{{ label }}</button></th>{% endmacro %}
     <form method="get" action="/orders">
-      <input type="hidden" name="cur_sort" value="{{ t.sort }}"><input type="hidden" name="cur_dir" value="{{ 'asc' if t.ascending else 'desc' }}">
+      <input type="hidden" name="sorts" value="{{ t.sorts_text }}"><input type="hidden" name="filters" value="{{ t.filters_text }}"><input type="hidden" name="extend" value="">
       <div class="filters">
         <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
         <button type="submit">Filter orders</button>
-        {{ colpicker("orders") }}
+        {{ table_tools("orders") }}
       </div>
       <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>
     <div class="table-wrap" data-colset="orders">

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Gains per stock · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, problem, empty_state, colpicker %}
+{% from "_macros.html" import sign, problem, empty_state, table_tools %}
 <h1>Gains per stock</h1>
 {% if error %}
   {{ problem(error) }}
@@ -44,7 +44,7 @@
         <input id="filter" type="search" data-filter="#positions" data-count="#filter-count" placeholder="Name, held or sold" autocomplete="off">
       </label>
       <span id="filter-count" class="count" aria-live="polite">{{ d.rows|length }} rows</span>
-      {{ colpicker("positions") }}
+      {{ table_tools("positions") }}
     </div>
     <div class="table-wrap tall" data-colset="positions">
       <table id="positions" class="sortable sticky-first">

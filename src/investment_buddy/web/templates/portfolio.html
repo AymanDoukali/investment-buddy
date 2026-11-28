@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Portfolio · {% endblock %}
 {% block content %}
-{% from "_macros.html" import sign, range_buttons, problem, empty_state, colpicker %}
+{% from "_macros.html" import sign, range_buttons, problem, empty_state, table_tools %}
 <h1>Portfolio</h1>
 {% if error %}
 {{ problem(error) }}
@@ -67,7 +67,7 @@
         <label for="filter">Filter
           <input id="filter" type="search" data-filter="#holdings" data-count="#filter-count" placeholder="Ticker, name or ISIN" autocomplete="off">
         </label>
-        {{ colpicker("holdings") }}
+        {{ table_tools("holdings") }}
         <span id="filter-count" class="count" aria-live="polite">{{ data.positions|length }} rows</span>
       </div>
       <div class="table-wrap tall" data-colset="holdings">

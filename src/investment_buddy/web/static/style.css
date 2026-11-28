@@ -284,6 +284,8 @@ th .th-btn, th .sort-btn { text-decoration: none; display: inline-flex; align-it
 th .th-btn:hover, th .sort-btn:hover { background: none; text-decoration: underline; }
 th[aria-sort="ascending"] .th-btn::after, th[aria-sort="ascending"] .sort-btn::after { content: "\25B2"; font-size: .65em; }
 th[aria-sort="descending"] .th-btn::after, th[aria-sort="descending"] .sort-btn::after { content: "\25BC"; font-size: .65em; }
+th[aria-sort="ascending"] [data-n]::after { content: "\25B2" attr(data-n); } /* the order of a criterion, when there are several */
+th[aria-sort="descending"] [data-n]::after { content: "\25BC" attr(data-n); }
 pre { background: var(--code-bg); padding: var(--s3); overflow: auto; max-height: 480px; font-size: .8125rem; border-radius: var(--radius-sm); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -328,3 +330,11 @@ dl.glossary dd em { display: block; margin-top: var(--s1); color: var(--muted); 
 .colpop label { display: flex; flex-direction: row; align-items: center; gap: var(--s2); min-height: 28px; font-size: var(--fs-sm); font-weight: 400; text-align: left; }
 .colpop input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .colpop-bar { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.colpop-body.single { columns: 1; }
+.colpop-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+.colpop-row > span { min-width: 5rem; font-size: var(--fs-sm); color: var(--muted); }
+.colpop select, .colpop input[type=text] { min-width: 0; max-width: 100%; }
+.toolstate { flex-basis: 100%; }
+button.linklike { min-height: 0; padding: 0; border: 0; background: none; color: var(--link, inherit); text-decoration: underline; font: inherit; cursor: pointer; }
+.colpop-row select:first-of-type { flex: 2 1 8rem; }
+.colpop-row input[type=text] { flex: 1 1 4rem; width: 4rem; }

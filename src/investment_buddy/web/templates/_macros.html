@@ -8,8 +8,11 @@
 {% macro hint(key) %}{% set e = explain(key) %}{% if e %}<span class="hint">{{ e.short }}{% if e.example %} <em>{{ _("Example:") }} {{ e.example }}</em>{% endif %}</span>{% endif %}{% endmacro %}
 {# The same text as a tooltip, to put inside a tag: <th{{ tip("score") }}>. #}
 {% macro tip(key) %}{% set e = explain(key) %}{% if e %} title="{{ e.title }}: {{ e.short }}{% if e.example %} {{ _("Example:") }} {{ e.example }}{% endif %}"{% endif %}{% endmacro %}
-{# The "Columns" button of a table: its th and td carry data-c (data-x when they start hidden) and the table sits in data-colset="key"; ui.js fills the panel and keeps the choice in the browser. #}
-{% macro colpicker(key) %}<button type="button" class="secondary" popovertarget="colpop-{{ key }}">{{ _("Columns") }}</button><div id="colpop-{{ key }}" popover class="colpop" data-colpick="{{ key }}"></div>{% endmacro %}
+{# The buttons of a table whose th and td carry data-c (data-x when they start hidden) and which sits in data-colset="key": Columns, Sort, Filters (ui.js fills each panel when it opens; the choice of columns stays in this browser, the sort and the filters do not). #}
+{% macro table_tools(key) %}<button type="button" class="secondary" popovertarget="colpop-{{ key }}">{{ _("Columns") }}</button><div id="colpop-{{ key }}" popover class="colpop" data-colpick="{{ key }}"></div>
+<button type="button" class="secondary" popovertarget="sortpop-{{ key }}" data-sortbutton="{{ key }}">{{ _("Sort") }}</button><div id="sortpop-{{ key }}" popover class="colpop" data-sortpick="{{ key }}"></div>
+<button type="button" class="secondary" popovertarget="filterpop-{{ key }}" data-filterbutton="{{ key }}">{{ _("Filters") }}</button><div id="filterpop-{{ key }}" popover class="colpop" data-filterpick="{{ key }}"></div>
+<span class="note toolstate" data-toolstate="{{ key }}" aria-live="polite"></span>{% endmacro %}
 {# One cell of a choosable column of a table (table_columns.py): the format of the column says how its figure is written. #}
 {% macro cell(r, c) %}{% set v = r.get(c.key) %}<td data-c="{{ c.key }}"{% if not c.on %} data-x{% endif %}{% if c.fmt == "name" %} class="name"{% endif %}>
 {%- if c.fmt in ("text", "name") %}{{ v if v else "n/a" }}

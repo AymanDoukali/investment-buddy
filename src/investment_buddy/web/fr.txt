@@ -2548,6 +2548,10 @@ Results age (days)
 	Âge des résultats (jours)
 Warnings
 	Alertes
+Sort
+	Trier
+Filters
+	Filtres
 
 [js]
 Light mode
@@ -2622,3 +2626,43 @@ All
 	Tout
 Columns shown
 	Colonnes affichées
+Add a filter
+	Ajouter un filtre
+All the conditions must hold. A missing figure fails a numeric condition.
+	Toutes les conditions doivent être vraies. Un chiffre manquant ne passe pas une condition numérique.
+Apply
+	Appliquer
+Ascending
+	Croissant
+Clear
+	Effacer
+Clear the filters
+	Effacer les filtres
+Column
+	Colonne
+Condition
+	Condition
+Descending
+	Décroissant
+Direction
+	Sens
+Filtered:
+	Filtré :
+Filters
+	Filtres
+Remove this filter
+	Retirer ce filtre
+Sort
+	Trier
+Sort by
+	Trier par
+Sorted by
+	Trié par
+Then by
+	Puis par
+You can also click a header, and Shift+click to add a criterion.
+	Vous pouvez aussi cliquer sur un en-tête, et Maj+clic pour ajouter un critère.
+contains
+	contient
+is
+	est

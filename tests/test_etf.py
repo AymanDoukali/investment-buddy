@@ -64,7 +64,7 @@ def test_the_score_compares_the_rows_that_the_search_leaves():
                       "first_country": ["US"] * 4, "expense_ratio": [0.10, 0.40, 0.20, 0.03], "aum": [5e9, 2e8, 1e9, 9e10]})
     everyone = etf.add_score(d).set_index("code")
     assert everyone.loc["d", "rank"] == 1 and everyone.loc["b", "rank"] == 4  # compared with all the rows
-    sp = paging.page_of(d, 10, q="SP", search=("name",), prepare=etf.add_score, sort="rank")
+    sp = paging.page_of(d, 10, q="SP", search=("name",), prepare=etf.add_score, sorts=[("rank", True)])
     assert [r["code"] for r in sp["rows"]] == ["a", "c", "b"] and sp["rows"][0]["score"] == 1.0 and sp["rows"][2]["score"] < 0.5  # recomputed among the 3 funds
     assert etf.add_score(d.head(1))["score"].isna().all()  # one row has nothing to be compared with
 

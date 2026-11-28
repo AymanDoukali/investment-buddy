@@ -1,11 +1,11 @@
 {# A paged Screening table: the form that carries the profile and the run, the search box, then the swappable part. #}
-{% from "_macros.html" import colpicker %}
+{% from "_macros.html" import table_tools %}
 <form id="t-{{ which }}" hx-post="/screening/table" hx-target="#tb-{{ which }}" hx-swap="innerHTML" hx-sync="this:replace">
   <input type="hidden" name="which" value="{{ which }}"><input type="hidden" name="profile_json" value="{{ p.model_dump_json() }}">
   <input type="hidden" name="profile_name" value="{{ name }}"><input type="hidden" name="run_id" value="{{ run.run_id }}">
   <div class="toolbar">
     <label for="q-{{ which }}">Filter<input id="q-{{ which }}" name="q" type="search"{% if which == "ranked" %} placeholder="Name, sector, ticker"{% else %} placeholder="Name, sector or reason"{% endif %} autocomplete="off" hx-post="/screening/table" hx-trigger="input changed delay:300ms, search" hx-include="closest form"></label>
-  {% if which == "ranked" %}{{ colpicker("screening") }}{% endif %}
+  {% if which == "ranked" %}{{ table_tools("screening") }}{% endif %}
   </div>
   <div id="tb-{{ which }}">{% include "_screening_table.html" %}</div>
 </form>
