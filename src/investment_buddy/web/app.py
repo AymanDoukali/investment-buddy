@@ -62,6 +62,7 @@ templates.set_global("etf_columns", table_columns.etf_columns())  # the columns 
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
 templates.set_global("reason_label", explain.reason_label)  # the labels of the rejections and the warnings, in the language of the page
+templates.set_global("field_title", explain.field_title)  # a capture field (gross_margin_ttm) by its plain title
 templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
 templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))
 
@@ -474,7 +475,7 @@ def positions_page(request: Request):
     return templates.TemplateResponse(request, "positions.html", {"page": "positions", "data": data, "error": error})
 
 
-_SEARCH = {"ranked": ("ticker", "name", "sector"), "rejected": ("ticker", "name", "sector", "reasons")}  # where the text of the filter box looks
+_SEARCH = {"ranked": ("ticker", "company", "sector"), "rejected": ("ticker", "company", "sector", "reasons")}  # where the text of the filter box looks
 
 
 def _table(res: pd.DataFrame, which: str, q: str = "", sorts: list | None = None, filters: list | None = None, page: int = 0) -> dict:
@@ -746,7 +747,7 @@ def stock_page(request: Request, isin: str):
                   "closes": {"chart": data["followed"]["chart"], "name": data["name"], "currency": config.get().general.currency,
                             "height": cfg.chart_height_px, "colors": cfg.palette()} if data["followed"] and len(data["followed"]["chart"]) > 1 else None}
     # the menu shows where the stock is looked at from: the account when it is held, the ideas otherwise
-    return templates.TemplateResponse(request, "stock.html", {"page": "portfolio" if data and data["held"] else "watchlist", "data": data, "error": error, "charts": charts})
+    return templates.TemplateResponse(request, "stock.html", {"page": "portfolio" if data and data["held"] else "watchlist", "detail": True, "data": data, "error": error, "charts": charts})
 
 
 def _normalize(ticker: str, isin: str) -> tuple[str | None, str | None]:

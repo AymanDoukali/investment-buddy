@@ -33,7 +33,7 @@
     <p><strong>{{ c.why }}</strong></p>
     <p>Close now <strong>{{ num(c.close, "%.2f") }}</strong> <small>{{ c.currency }}</small> · {{ term("term_max_buy", _("maximum buy price")) }} <strong>{{ num(c.max_buy_price, "%.2f") }}</strong> · review by <strong>{{ c.review_by }}</strong></p>
     <h3>It is wrong if</h3>
-    <ul>{% for t in c.kill %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for t in c.kill %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %}</li>{% endfor %}</ul>
 
     {% if not data.joint_decides %}<form method="post" action="/research/decision" class="toolbar">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}"><input type="hidden" name="answer_id" value="{{ a.answer_id }}">
@@ -69,7 +69,7 @@
       </table></div>
       <p class="note">Base rate: <span>{{ c.base_rate }}</span></p>
       <h3>To buy it, wait for</h3>
-      <ul>{% for t in c.entry %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+      <ul>{% for t in c.entry %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %}</li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
       {% if c.thesis %}
       <h3>Thesis, evidence and risks</h3>
       <p><strong>What the market misses:</strong> {{ c.thesis.variant_view }}</p>

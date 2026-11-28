@@ -67,7 +67,7 @@ def changes(conn: sqlite3.Connection, name: str, n: int | None = None) -> dict |
 
     info = _fields(conn, new["run_id"], entered_top | entered_set | left_top | left_set)
     info |= {t: v for t, v in _fields(conn, old["run_id"], [t for t in left_top | left_set if t not in info]).items()}
-    row = lambda t, rank, extra=None: {"ticker": t, "name": info.get(t, {}).get("name"), "sector": info.get(t, {}).get("sector"),  # noqa: E731
+    row = lambda t, rank, extra=None: {"ticker": t, "name": info.get(t, {}).get("description") or info.get(t, {}).get("name"), "sector": info.get(t, {}).get("sector"),  # noqa: E731
                                        "rank": rank, **(extra or {})}
     by_rank = lambda m, ts: sorted(ts, key=lambda t: m[t][0])  # noqa: E731
     return {

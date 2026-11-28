@@ -138,8 +138,9 @@ def test_the_capture_asks_the_global_address_for_the_whole_world():
 
 def test_the_rest_of_the_capture_is_kept_for_the_columns_panel():
     from investment_buddy.web import table_columns
-    df = pd.DataFrame([stock("A", RSI=55.0, description="A Inc", type="stock")])
-    r = screening.evaluate(df, profile(), NOW)
-    assert r.loc[0, "RSI"] == 55.0 and "country" in r and "description" not in r and "type" not in r
+    df = pd.DataFrame([stock("A", RSI=55.0, description="A Inc", type="stock"), stock("B", description=None)])
+    r = screening.evaluate(df, profile(), NOW).set_index("ticker")
+    assert r.loc["A", "RSI"] == 55.0 and "country" in r and "description" not in r and "type" not in r
+    assert r.loc["A", "company"] == "A Inc" and r.loc["B", "company"] == "B"  # the company name, else the ticker code
     keys = [c["key"] for c in table_columns.stock_columns(screening.default_profile().valuation.field, ["growth"])]
     assert len(keys) == len(set(keys)) and keys.count(screening.default_profile().valuation.field) == 1  # the valuation of the profile appears once

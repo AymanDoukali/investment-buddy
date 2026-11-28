@@ -7,7 +7,7 @@ from investment_buddy.web.explain import explain
 
 # (key, English label, group, format, shown at first). Formats: text, score (0-1 as a percentage), bn (billions), date (epoch seconds), ig (tag), flags, or a % format of a number.
 _STOCK = [
-    ("in_ig", "IG", "Identity", "ig", True), ("sector", "Sector", "Identity", "text", False), ("industry", "Industry", "Identity", "text", False),
+    ("in_ig", "IG", "Identity", "ig", True), ("sector", "Sector", "Identity", "text", True), ("industry", "Industry", "Identity", "text", False),
     ("country", "Country", "Identity", "text", False), ("exchange", "Exchange", "Identity", "text", False),
     ("currency", "Currency", "Identity", "text", False), ("isin", "ISIN", "Identity", "text", False),
     ("rank", "Rank", "Ranking", "%.0f", True), ("score", "Score", "Ranking", "score", True),

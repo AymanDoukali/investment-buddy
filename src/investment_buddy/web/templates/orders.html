@@ -26,7 +26,7 @@
       <input type="hidden" name="sorts" value="{{ t.sorts_text }}"><input type="hidden" name="filters" value="{{ t.filters_text }}"><input type="hidden" name="extend" value="">
       <div class="filters">
         <label for="q">Instrument <input id="q" type="search" name="q" value="{{ q }}" placeholder="Part of the name"></label>
-        <button type="submit">Filter orders</button>
+        <button type="submit" class="secondary">Search</button>
         {{ table_tools("orders") }}
       </div>
       <p class="count" aria-live="polite">{% if t.matched %}{{ _("Rows {first} to {last} of {matched}", first=t.first, last=t.last, matched=t.matched) }}{% else %}{{ _("No row") }}{% endif %}{% if t.matched != t.total %} {{ _("(filtered from {total})", total=t.total) }}{% endif %}</p>

@@ -144,6 +144,8 @@ def evaluate(df: pd.DataFrame, p: config.Profile, now: datetime | None = None) -
     for extra in ("return_on_invested_capital_fq", "operating_margin_ttm", p.valuation.field):  # figures shown next to the score
         out[extra] = d[extra]
     out["age_days"] = age
+    desc = d["description"] if "description" in d else pd.Series(None, index=d.index, dtype=object)
+    out["company"] = desc.where(desc.map(lambda v: isinstance(v, str) and bool(v.strip())), d["name"])  # TradingView's "name" is the ticker code
     for col in PERF_COLUMNS:  # TradingView's own changes, in the listing's unit (no conversion at this stage)
         out[col] = pd.to_numeric(d[col], errors="coerce") if col in d else np.nan
     for col in d.columns.difference(out.columns).difference(_NOT_SHOWN):  # the rest of the capture, only shown (the Columns panel of the table)

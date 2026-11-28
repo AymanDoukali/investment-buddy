@@ -15,7 +15,7 @@
     {{ outcome(false, _("The state of the last sync is unknown"), _("A run was in progress when the server restarted. See data/sync.log, then run the sync again.")) }}
   {% elif v.status %}
     {% set s = v.status %}
-    {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), s.message) }}
+    {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), _(s.message)) }}
     <details>
       <summary>Run details</summary>
       <p class="note">Started {{ s.started_at_utc[:19].replace("T", " ") }} UTC, finished {{ s.finished_at_utc[:19].replace("T", " ") }} UTC.
@@ -44,5 +44,5 @@
   {% elif v.catalog_died %}{{ outcome(false, _("The catalogue capture stopped"), _("Nothing is stored for the type that failed. Its last lines are below; capture it again.")) }}<pre>{{ v.catalog_log }}</pre>
   {% elif v.catalog_done %}{{ outcome(true, _("Catalogue captured"), _("The Screening and ETFs pages use the new list.")) }}
     {% if v.catalog_flags %}<p class="note"><span class="tag bad">ignored</span> Ignored by the capture (no ticker code or no name, so they cannot be matched):</p><pre>{{ v.catalog_flags }}</pre>{% endif %}{% endif %}
-  <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" class="{{ 'busy' if v.catalog_running }}" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
+  <button hx-post="/sync/catalog" hx-target="#sync" hx-swap="outerHTML" class="secondary{{ ' busy' if v.catalog_running }}" {{ "disabled" if v.catalog_running or v.running }}>{{ _("Capture running…") if v.catalog_running else _("Capture the IG catalogue") }}</button>
 </div>

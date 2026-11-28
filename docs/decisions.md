@@ -580,3 +580,10 @@ Context: different models give different estimates and decisions on the same pac
 - D5: the History tab is taken out of the tab bar (the stock page shows the same chart); the `/history` route stays.
 - D6: a "Breakdown" card on Portfolio reuses the sector weights already computed for the portfolio review.
 - Reason: the second audit, from a beginner's point of view, found the company name missing from the ranking, three gain figures with no explanation of their difference, English number and date formats in the French UI, the to-do list below the first screen on a phone, and no view of the concentration of the account.
+
+## 2026-11-28 — Increment 9: visible fixes
+
+- The Screening tables and the screen changes show the company name (TradingView's `description`, the ticker code when it is empty) in a `company` column; `name` stays the ticker code. The Sector column is shown at first.
+- The stock page marks its section in the menu (the account when held, the ideas otherwise) and no tab; its close chart has no legend (the card title names it).
+- `.howto` is tucked under the lead only; the Watchlist lists first and folds the manual add, its rank column reads "Rank (screen)" and "not ranked", Remove asks for a confirmation; the catalogue capture and the orders search are secondary buttons.
+- The conditions of an advice and the warnings of a profile name a field by its plain title (`explain.field_title`: the glossary's, else the label of its table column).

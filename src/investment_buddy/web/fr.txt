@@ -82,7 +82,7 @@ Cash flows
 Follow-up ·
 	Suivi ·
 Follow-up
-	Suivi
+	Suivi des screens
 Watchlist ·
 	Watchlist ·
 Raw data ·
@@ -515,8 +515,8 @@ Buys only, no tax on the sells observed. The rate differs by instrument. Instrum
 	Achats uniquement, aucune taxe observée sur les ventes. Le taux diffère selon l'instrument. Les instruments sans taxe sont omis.
 All orders
 	Tous les ordres
-Filter orders
-	Filtrer les ordres
+Search
+	Chercher
 Part of the name
 	Une partie du nom
 Date (UTC)
@@ -569,8 +569,6 @@ Change %
 # Watchlist
 The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.
 	Les instruments que vous suivez de près. Ils viennent du classement d'un screen (bouton Watch) ou sont saisis ci-dessous. Cette liste appartient à cette application ; ce n'est pas la watchlist de votre compte IG.
-Add by hand
-	Ajouter à la main
 ISIN (required)
 	ISIN (obligatoire)
 TradingView ticker
@@ -593,8 +591,6 @@ YTD %
 	YTD %
 1Y %
 	1A %
-Rank in the latest evaluation of the followed screen {{ s }}
-	Rang dans la dernière évaluation du screen suivi {{ s }}
 On IG
 	Sur IG
 IG close (EUR)
@@ -611,8 +607,8 @@ Remove
 	Retirer
 Remove {{ it.isin }} from the watchlist
 	Retirer {{ it.isin }} de la watchlist
-Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
-	Dernière capture : {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. « hors » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
+Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.
+	Dernière capture : {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. « non classé » signifie que l'instrument n'est pas parmi les actions classées de ce screen suivi. « absent d'IG » et « ambigu » sont recherchés à nouveau après 30 jours.
 Daily closes in euros (IG)
 	Clôtures quotidiennes en euros (IG)
 One point per closed trading day, from IG's chart (the day in progress is not stored). No missing day is filled in.
@@ -715,7 +711,7 @@ Reject the most expensive by {{ (explain(p.valuation.field) or {}).title or p.va
 	Rejeter les plus chères selon {{ (explain(p.valuation.field) or {}).title or p.valuation.field }}
 Percentile of the sector (%)
 	Percentile du secteur (%)
-Warn if {{ f.field }} {{ f.op }}
+Warn if {{ field_title(f.field) }} {{ f.op }}
 	Alerter si {{ f.field }} {{ f.op }}
 Evaluate
 	Évaluer
@@ -768,7 +764,7 @@ This screen is followed. Its entries and exits appear once it has been evaluated
 Ranking
 	Classement
 {{ data["items"]|length }} rows
-	lignes
+	{{ data["items"]|length }} lignes
 Name, sector, ticker
 	Nom, secteur, ticker
 Name, sector or reason
@@ -1845,7 +1841,7 @@ The ticked rows are the proposals of Python. Untick an order to leave it for lat
 {n} order(s) to link to a decision
 	{n} ordre(s) à rattacher à une décision
 Track record
-	Suivi des conseils
+	Qualité des avis
 No deep dive to follow yet.
 	Aucune analyse complète à suivre pour l'instant.
 {right} right out of {judged} judged so far.
@@ -2236,8 +2232,8 @@ Capture the stocks on the Screening page first: its ranking has a Watch button n
 	Capturez d'abord les actions sur la page Screening : son classement a un bouton Watch à côté de chaque valeur.
 Your watchlist is empty
 	Votre liste de suivi est vide
-Press Watch next to a stock in the Screening ranking, or type an ISIN above.
-	Appuyez sur Watch à côté d'une valeur du classement Screening, ou saisissez un ISIN ci-dessus.
+Press Watch next to a stock in the Screening ranking, or type an ISIN below.
+	Appuyez sur Suivre à côté d'une valeur du classement Screening, ou saisissez un ISIN ci-dessous.
 No analysis to evaluate yet
 	Aucune analyse à évaluer pour l'instant
 The track record compares your past advice with the world ETF. It needs at least one analysis: ask for one on the LLM analysis page.
@@ -2614,6 +2610,16 @@ not enough data for {name}
 	{field} inconnu
 assets grew fast (asset-growth anomaly, Cooper et al. 2008)
 	actifs en forte croissance (anomalie de croissance des actifs, Cooper et al. 2008)
+Add a stock by hand
+	Ajouter une action à la main
+Rank ({screen})
+	Rang ({screen})
+Rank in the latest evaluation of the followed screen {screen}
+	Rang dans la dernière évaluation du screen suivi {screen}
+Remove {name} from the watchlist?
+	Retirer {name} de la liste ?
+Snapshot stored.
+	Relevé enregistré.
 
 [js]
 Light mode

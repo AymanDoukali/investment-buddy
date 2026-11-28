@@ -50,7 +50,7 @@
       {% set a = alert() if page not in ('sync', 'home') %}  {# the Today page shows it in its own strip #}
       {% if a %}<p class="alert" role="status"><a href="/sync">{{ a }}</a></p>{% endif %}
       <main id="main">
-        {% if here.tabs and here.tabs|length > 1 %}<nav class="tabs" aria-label="{{ _(here.name) }}">{% for key, label in here.tabs %}<a href="/{{ key.replace('_', '-') }}"{% if page == key %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</nav>{% endif %}
+        {% if here.tabs and here.tabs|length > 1 %}<nav class="tabs" aria-label="{{ _(here.name) }}">{% for key, label in here.tabs %}<a href="/{{ key.replace('_', '-') }}"{% if page == key and not detail %} aria-current="page"{% endif %}>{{ _(label) }}</a>{% endfor %}</nav>{% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>

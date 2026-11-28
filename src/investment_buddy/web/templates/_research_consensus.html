@@ -29,9 +29,9 @@
     </table></div>
     <details><summary>Conditions that change the decision</summary>
       <h3>It is wrong if</h3>
-      <ul>{% for t in j.kill %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% endfor %}</ul>
+      <ul>{% for t in j.kill %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag bad">met</span>{% elif t.met is not none %} <span class="tag ok">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% endfor %}</ul>
       <h3>To buy it, wait for</h3>
-      <ul>{% for t in j.entry %}<li>{% if t.field %}{{ t.field }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
+      <ul>{% for t in j.entry %}<li>{% if t.field %}{{ field_title(t.field) }} {{ t.op }} {{ t.value }} <small>{{ t.why }}</small>{% else %}{{ t.manual }}{% endif %}{% if t.met %} <span class="tag ok">met</span>{% elif t.met is not none %} <span class="tag">not met</span>{% endif %} <small>{{ t.models|join(", ") }}</small></li>{% else %}<li class="empty">none</li>{% endfor %}</ul>
     </details>
     <form method="post" action="/research/consensus/decision" class="toolbar">
       <input type="hidden" name="pack_id" value="{{ data.pack.pack_id }}">

@@ -7,21 +7,10 @@
 <p class="lead">The instruments you follow closely. They come from the ranking of a screen (the Watch button) or are typed in below. This list belongs to this application; it is not the watchlist of your IG account.</p>
 {% if error %}{{ problem(error) }}{% endif %}
 
-<div class="card">
-  <h2 class="card-title">Add by hand</h2>
-  <form method="post" action="/watchlist/manual" class="toolbar">
-    <label>ISIN (required)<input type="text" name="isin" maxlength="12" required placeholder="US8168511090" autocomplete="off"></label>
-    <label>TradingView ticker<input type="text" name="ticker" placeholder="NASDAQ:SEZL" autocomplete="off"></label>
-    <label>Name<input type="text" name="name" autocomplete="off"></label>
-    <button>Add</button>
-  </form>
-  <p class="note">The ISIN is what identifies an instrument (a ticker is not unique). The next sync searches each new instrument on IG by its ISIN, then fetches its daily bars (euros). TradingView's figures come from the latest capture, in the listing's unit.</p>
-</div>
-
 {% if data is none %}
   {{ empty_state(_("Nothing to follow yet"), _("Capture the stocks on the Screening page first: its ranking has a Watch button next to each stock."), "/screening", _("Open Screening")) }}
 {% elif not data["items"] %}
-  {{ empty_state(_("Your watchlist is empty"), _("Press Watch next to a stock in the Screening ranking, or type an ISIN above."), "/screening", _("Open Screening")) }}
+  {{ empty_state(_("Your watchlist is empty"), _("Press Watch next to a stock in the Screening ranking, or type an ISIN below."), "/screening", _("Open Screening")) }}
 {% else %}
   <div class="card">
     <div class="toolbar">
@@ -35,7 +24,7 @@
           <th data-c="isin" data-g="{{ _('Identity') }}" data-x>ISIN</th><th data-c="sector" data-g="{{ _('Identity') }}" data-x>Sector</th><th data-c="industry" data-g="{{ _('Identity') }}" data-x>{{ _("Industry") }}</th><th data-c="country" data-g="{{ _('Identity') }}" data-x>{{ _("Country") }}</th><th data-c="exchange" data-g="{{ _('Identity') }}" data-x>{{ _("Exchange") }}</th>
           <th data-c="price" data-g="{{ _('Performance') }}">Price</th><th data-c="day" data-g="{{ _('Performance') }}">Day %</th><th data-c="week" data-g="{{ _('Performance') }}" data-x>{{ _("Week %") }}</th><th data-c="m1" data-g="{{ _('Performance') }}">1M %</th><th data-c="m3" data-g="{{ _('Performance') }}" data-x>{{ _("3M %") }}</th><th data-c="m6" data-g="{{ _('Performance') }}" data-x>{{ _("6M %") }}</th><th data-c="ytd" data-g="{{ _('Performance') }}" data-x>YTD %</th><th data-c="y1" data-g="{{ _('Performance') }}">1Y %</th><th data-c="y5" data-g="{{ _('Performance') }}" data-x>{{ _("5Y %") }}</th>
           <th data-c="cap" data-g="{{ _('Size and cost') }}" data-x>{{ _("Market cap (B)") }}</th><th data-c="aum" data-g="{{ _('Size and cost') }}" data-x>{{ _("AUM (M$)") }}</th><th data-c="fees" data-g="{{ _('Size and cost') }}" data-x>{{ _("Fees %") }}</th>
-          {% for s in data.screens %}<th data-c="rank{{ loop.index }}" data-g="{{ _('Ranking') }}" title="Rank in the latest evaluation of the followed screen {{ s }}">{{ s }}</th>{% endfor %}
+          {% for s in data.screens %}<th data-c="rank{{ loop.index }}" data-g="{{ _('Ranking') }}" title="{{ _('Rank in the latest evaluation of the followed screen {screen}', screen=s) }}">{{ _("Rank ({screen})", screen=s) }}</th>{% endfor %}
           <th data-c="avail" data-g="{{ _('IG') }}">{{ _("Available on IG") }}</th><th data-c="catalogue" data-g="{{ _('IG') }}" data-x>IG catalogue</th><th data-c="ig" data-g="{{ _('IG') }}" data-x>On IG</th><th data-c="igclose" data-g="{{ _('IG') }}" data-x>IG close (EUR)</th><th data-c="ig1m" data-g="{{ _('IG') }}" data-x>IG 1M %</th><th data-c="added" data-g="{{ _('Identity') }}" data-x>Added</th><th></th></tr></thead>
         <tbody>
           {% for it in data["items"] %}
@@ -45,7 +34,7 @@
             <td data-c="price">{{ num(it.tv.close, "%.2f") }} <small>{{ it.tv.currency or "" }}</small></td>
             {% for c, k, x in (("day", "change", false), ("week", "Perf.W", true), ("m1", "Perf.1M", false), ("m3", "Perf.3M", true), ("m6", "Perf.6M", true), ("ytd", "Perf.YTD", true), ("y1", "Perf.Y", false), ("y5", "Perf.5Y", true)) %}<td data-c="{{ c }}"{% if x %} data-x{% endif %} class="{{ sign(it.tv[k]) }}">{{ num(it.tv[k], "%+.1f") }}</td>{% endfor %}
             <td data-c="cap" data-x>{{ num(it.tv.market_cap_basic / 1e9 if it.tv.market_cap_basic is not none else none, "%.2f") }}</td><td data-c="aum" data-x>{{ num(it.tv.aum / 1e6 if it.tv.aum is not none else none, "%.0f") }}</td><td data-c="fees" data-x>{{ num(it.tv.expense_ratio, "%.2f") }}</td>
-            {% if it.is_etf %}{% for s in data.screens %}<td data-c="rank{{ loop.index }}">n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td data-c="rank{{ loop.index }}">{{ rank if rank else _("out") }}</td>{% endfor %}{% endif %}
+            {% if it.is_etf %}{% for s in data.screens %}<td data-c="rank{{ loop.index }}">n/a</td>{% endfor %}{% else %}{% for s, rank in it.ranks %}<td data-c="rank{{ loop.index }}">{{ rank if rank else _("not ranked") }}</td>{% endfor %}{% endif %}
             {% set cat, st = it.catalogue.status, it.ig_status %}
             <td data-c="avail" title="{{ it.catalogue.name or it.ig_name or '' }}{% if it.catalogue.at %} · {{ it.catalogue.at[:10] }}{% endif %}">{% if st == "found" %}<span class="tag ok">{{ _("On IG") }}</span>{% elif cat == "no" %}<span class="tag bad">{{ _("Not on IG") }}</span>{% elif st == "not_found" %}<span class="tag bad">{{ _("Not found") }}</span>{% elif st == "ambiguous" %}<span class="tag bad">{{ _("Ambiguous") }}</span>{% elif st == "to_find" %}<span class="tag">{{ _("To search") }}</span>{% else %}<span class="empty">?</span>{% endif %}</td>
             <td data-c="catalogue" data-x>{% if it.catalogue.status == "yes" %}<span class="tag ok" title="{{ it.catalogue.name }} · {{ it.catalogue.at[:10] }}">{{ _("listed") }}</span>{% elif it.catalogue.status == "no" %}<span class="tag bad" title="{{ it.catalogue.at[:10] }}">{{ _("not listed") }}</span>{% else %}<span class="empty" title="{{ _(it.catalogue.why or 'no IG catalogue captured yet') }}">?</span>{% endif %}</td>
@@ -53,14 +42,25 @@
             <td data-c="igclose" data-x>{{ num(it.ig.close if it.ig else none, "%.2f") }}</td>
             <td data-c="ig1m" data-x class="{{ sign(it.ig.month if it.ig else none) }}">{{ num(it.ig.month if it.ig else none, "%+.1f") }}</td>
             <td data-c="added" data-x>{{ it.added_at_utc[:10] }}<br><small>{{ it.source }}</small></td>
-            <td><form method="post" action="/watchlist/remove"><input type="hidden" name="isin" value="{{ it.isin }}"><button class="secondary" aria-label="Remove {{ it.isin }} from the watchlist">Remove</button></form></td>
+            <td><form method="post" action="/watchlist/remove" data-confirm="{{ _('Remove {name} from the watchlist?', name=it.ig_name or it.name or it.isin) }}"><input type="hidden" name="isin" value="{{ it.isin }}"><button class="secondary" aria-label="Remove {{ it.isin }} from the watchlist">Remove</button></form></td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "out" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
+    <p class="note">Latest capture: {{ data.capture_at[:16].replace("T", " ") + " UTC" if data.capture_at else _("none") }}. "Not ranked" means the instrument is not in the ranked stocks of that followed screen. "not on IG" and "ambiguous" are searched again after 30 days.</p>
   </div>
 {% endif %}
+
+<details class="card"{% if not data or not data["items"] %} open{% endif %}>
+  <summary>{{ _("Add a stock by hand") }}</summary>
+  <form method="post" action="/watchlist/manual" class="toolbar gap-top">
+    <label>ISIN (required)<input type="text" name="isin" maxlength="12" required placeholder="US8168511090" autocomplete="off"></label>
+    <label>TradingView ticker<input type="text" name="ticker" placeholder="NASDAQ:SEZL" autocomplete="off"></label>
+    <label>Name<input type="text" name="name" autocomplete="off"></label>
+    <button>Add</button>
+  </form>
+  <p class="note">The ISIN is what identifies an instrument (a ticker is not unique). The next sync searches each new instrument on IG by its ISIN, then fetches its daily bars (euros). TradingView's figures come from the latest capture, in the listing's unit.</p>
+</details>
 {% from "_macros.html" import words %}{{ words("term_isin", "term_entry", "term_kill", "term_thesis") }}
 {% endblock %}

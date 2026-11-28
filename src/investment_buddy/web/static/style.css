@@ -136,7 +136,9 @@ summary:hover { color: var(--ink); }
 .state p:last-child { margin-bottom: 0; }
 .op-icon.info { background: var(--tag-bg); color: var(--link); }
 .state.bad { border-left: 4px solid var(--neg); }
-.howto { margin: calc(-1 * var(--s3)) 0 var(--s5); }
+.howto { margin: 0 0 var(--s5); }
+.lead + .howto { margin-top: calc(-1 * var(--s3)); }
+p.note + .card { margin-top: var(--s4); } /* a note right above a card does not touch it */ /* tucked under the lead only: after any other block it keeps its own space */
 .howto > p { max-width: 75ch; margin-top: var(--s2); }
 
 /* Icons (one sprite, in the colour of the text), the bar of a page that is slow to come, the placeholder of what is loading, and the main action kept in reach on a phone */

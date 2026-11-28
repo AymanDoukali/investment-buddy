@@ -63,9 +63,13 @@ def _short(key: str) -> str:
     return e["short"] if e else ""
 
 
-def _title(field: str) -> str:
-    f = explain(field)
-    return f["title"] if f else field
+def field_title(field: str) -> str:
+    """A capture field by its plain title: the glossary's, else the label of its table column, else the field itself."""
+    if f := explain(field):
+        return f["title"]
+    from investment_buddy.web.table_columns import _STOCK  # here: table_columns imports this module
+    label = next((r[1] for r in _STOCK if r[0] == field), None)
+    return tr(label).removesuffix(" %") if label else field
 
 
 def reason_label(text: str) -> str:
@@ -78,13 +82,13 @@ def reason_label(text: str) -> str:
             out.append(whole)
             continue
         if m := _GATE.match(label):
-            label = tr("{field} not {op} {value}", field=_title(m[1]), op=m[2], value=m[3])
+            label = tr("{field} not {op} {value}", field=field_title(m[1]), op=m[2], value=m[3])
         elif m := _MISSING.match(label):
-            label = tr("missing {field}", field=_title(m[1]))
+            label = tr("missing {field}", field=field_title(m[1]))
         elif label.startswith("not enough data for "):
             label = tr("not enough data for {name}", name=tr(label[20:].replace("_", " ").capitalize()).lower())
         elif m := re.match(r"^(\S+) unknown$", label):
-            label = tr("{field} unknown", field=_title(m[1]))
+            label = tr("{field} unknown", field=field_title(m[1]))
         else:
             label = tr(label)
         out.append(label + sep + detail)

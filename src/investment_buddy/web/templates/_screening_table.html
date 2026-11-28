@@ -9,17 +9,17 @@
 <div class="table-wrap"{% if which == "ranked" %} data-colset="screening"{% endif %}>
   {% if which == "ranked" %}
   <table class="sticky-first">
-    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("name", "Name") }}{% for c in columns %}{{ th(c.key, c.label, tips.get(c.key) or ("theme_" ~ c.key[6:] if c.key.startswith("score_") else c.key), c) }}{% endfor %}<th{{ tip("watch") }}>Watch</th></tr></thead>
+    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("company", "Name") }}{% for c in columns %}{{ th(c.key, c.label, tips.get(c.key) or ("theme_" ~ c.key[6:] if c.key.startswith("score_") else c.key), c) }}{% endfor %}<th{{ tip("watch") }}>Watch</th></tr></thead>
     <tbody>{% for r in t.rows %}
-      <tr><td><a href="/research?{{ {"ticker": r.ticker, "profile": name}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ r.ticker }}</a></td><td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <tr><td><a href="/research?{{ {"ticker": r.ticker, "profile": name}|urlencode }}" title="{{ _("LLM analysis of this stock") }}">{{ r.ticker }}</a></td><td class="name">{% if r.isin %}<a href="/stock/{{ r.isin }}">{{ r.company }}</a>{% else %}{{ r.company }}{% endif %}</td>
         {% for c in columns %}{{ cell(r, c) }}{% endfor %}
-        <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.name, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
+        <td>{% if r.isin in watched %}<span class="tag ok">watching</span>{% elif r.isin %}<button type="button" class="secondary" hx-post="/watchlist/add" hx-target="this" hx-swap="outerHTML" hx-vals='{{ {"isin": r.isin, "ticker": r.ticker, "name": r.company, "source": "screening:" ~ name}|tojson }}'>Watch</button>{% else %}n/a{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table>
   {% else %}
   <table>
-    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("name", "Name") }}{{ th("sector", "Sector") }}{{ th("reasons", "Reasons") }}</tr></thead>
-    <tbody>{% for r in t.rows %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.name }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ reason_label(r.reasons) }}</td></tr>{% endfor %}</tbody>
+    <thead><tr>{{ th("ticker", "Ticker") }}{{ th("company", "Name") }}{{ th("sector", "Sector") }}{{ th("reasons", "Reasons") }}</tr></thead>
+    <tbody>{% for r in t.rows %}<tr><td>{{ r.ticker }}</td><td class="name">{{ r.company }}</td><td>{{ r.sector or "n/a" }}</td><td>{{ reason_label(r.reasons) }}</td></tr>{% endfor %}</tbody>
   </table>
   {% endif %}
 </div>
