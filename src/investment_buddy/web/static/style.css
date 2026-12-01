@@ -173,6 +173,10 @@ body.loading main { opacity: .7; transition: opacity var(--t); }
 .llm-status.on .dot { background: var(--pos); }
 .llm-status button { min-height: 28px; padding: 2px var(--s3); }
 .llm-generate { display: inline-flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.paste .toolbar { align-items: end; }
+.paste .note.error { color: var(--neg); }
+.paste-by-hand { margin-top: var(--s3); }
+.paste-by-hand textarea { width: 100%; margin: var(--s2) 0 var(--s3); }
 .llm-pick select { min-height: 36px; min-width: 11rem; }
 button.primary-fixed:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); border-color: var(--line-strong); } /* the bar of a phone stays readable over the page, and says why it is off */
 main:has(#llm-job[hx-get]) :is([data-generate], .llm-generate) { display: none; }

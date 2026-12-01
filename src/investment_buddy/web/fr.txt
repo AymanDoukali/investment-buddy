@@ -1378,8 +1378,6 @@ Details of the analysis
 	Détails de l'analyse
 Prompt copied ✓
 	Prompt copié ✓
-Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.
-	Choisissez le modèle dans la liste : seuls les modèles nommés comptent dans l'avis conjoint, et seulement la première réponse de chacun.
 Fair value
 	Valeur juste
 How it works
@@ -2692,6 +2690,23 @@ Choose a model first
 	Choisissez d'abord un modèle
 Choose a model in the list, then press Generate.
 	Choisissez un modèle dans la liste, puis appuyez sur Générer.
+
+Paste your answer
+	Coller votre réponse
+Name the model first
+	Nommez d'abord le modèle
+Checking…
+	Vérification…
+Your browser did not let the page read the clipboard: paste the reply in the box below.
+	Votre navigateur n'a pas laissé la page lire le presse-papiers : collez la réponse dans la zone ci-dessous.
+The clipboard is empty: copy the whole reply of the model first.
+	Le presse-papiers est vide : copiez d'abord toute la réponse du modèle.
+Copy the whole reply of the model, name it, then press Paste your answer: it is read from your clipboard and checked. Only named models count in the joint opinion, and only the first answer of each.
+	Copiez toute la réponse du modèle, nommez-le, puis appuyez sur Coller votre réponse : elle est lue dans votre presse-papiers et vérifiée. Seuls les modèles nommés comptent dans l'avis conjoint, et seulement leur première réponse.
+Paste by hand instead
+	Coller à la main
+Copy the entire reply, name the model below, then press Paste your answer: it is read from your clipboard and checked.
+	Copiez toute la réponse, nommez le modèle ci-dessous, puis appuyez sur Coller votre réponse : elle est lue dans votre presse-papiers et vérifiée.
 
 [js]
 Light mode

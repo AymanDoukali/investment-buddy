@@ -66,6 +66,24 @@
 {{ generate_picker(endpoint, vals) }}
 <button type="button" class="{{ 'secondary' if gateway_models else 'primary-fixed' }}" data-copy="#prompt" hx-post="{{ endpoint }}" hx-target="#copy-status" hx-swap="innerHTML" hx-vals='{{ vals|tojson }}'>{{ _("Copy the prompt") }}</button>
 </div>{% endmacro %}
+{# The card where a reply is given back: name the model, then one button reads the reply in the clipboard and sends it to be checked (ui.js, data-paste). The box to type or paste it
+   by hand is folded: it opens by itself when the browser does not let the page read the clipboard. `names` are the models offered in the list. #}
+{% macro paste_card(pack_id, names) %}<div class="card" id="paste">
+  <h2 class="card-title">{{ _("Paste the answer") }}</h2>
+  <form method="post" action="/research/answer" class="paste">
+    <input type="hidden" name="pack_id" value="{{ pack_id }}">
+    <div class="toolbar"><label>{{ _("Model used") }} <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
+      <datalist id="models">{% for m in names %}<option value="{{ m }}">{% endfor %}</datalist>
+      <button type="button" class="primary" data-paste disabled data-ready="{{ _('Paste your answer') }}" data-wait="{{ _('Name the model first') }}" data-checking="{{ _('Checking…') }}"
+              data-denied="{{ _('Your browser did not let the page read the clipboard: paste the reply in the box below.') }}" data-empty="{{ _('The clipboard is empty: copy the whole reply of the model first.') }}">{{ icon("clipboard") }}<span data-paste-text>{{ _("Name the model first") }}</span></button></div>
+    <p class="note flush" role="status" data-paste-status>{{ _("Copy the whole reply of the model, name it, then press Paste your answer: it is read from your clipboard and checked. Only named models count in the joint opinion, and only the first answer of each.") }}</p>
+    <details class="paste-by-hand"><summary>{{ _("Paste by hand instead") }}</summary>
+      <label>{{ _("Reply of the model") }} <textarea name="text" rows="8" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
+      <button>{{ _("Check the answer") }}</button>
+    </details>
+  </form>
+  <p class="note">{{ _("The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.") }}</p>
+</div>{% endmacro %}
 {# The first steps of the guide of a prompt page: with a gateway, Generate does everything and Copy is the way to do it by hand. #}
 {% macro prompt_steps() %}{% if gateway_models %}<li>{{ _("Choose a model, then press Generate: the prompt is sent to its web chat for you, and in a minute or two you are taken to its answer.") }}</li>
 <li>{{ _("Or press Copy the prompt, send it to a model yourself and paste its reply on the next page: the box below holds the data and the question.") }}</li>

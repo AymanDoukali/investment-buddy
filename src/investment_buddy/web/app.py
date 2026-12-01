@@ -933,7 +933,7 @@ async def llm_generate(request: Request):
 
 def _model_names(data: dict | None) -> list[str]:
     """The names offered for the model of a reply: the configured ones first (so one model is always spelt the same), then the ones already used."""
-    named = list(_cfg.research.models)
+    named = list(_cfg.research.models) + [label for label, _model in GATEWAY.values() if label.casefold() not in {m.casefold() for m in _cfg.research.models}]
     return named + [m for m in (data or {}).get("models", []) if m.casefold() not in {n.casefold() for n in named}]
 
 

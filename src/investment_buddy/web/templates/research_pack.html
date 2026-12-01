@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}LLM answer · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, llm_chip %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, paste_card, llm_chip %}
 <h1>LLM answer</h1>
 {% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
@@ -16,7 +16,7 @@
 <li>{{ _("Or by hand: open ChatGPT or Claude") if gateway_models else _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
 <li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
 <li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
-<li>{{ _("Copy the entire reply, paste it in the box below, pick the model in the list, then press Check the answer.") }}</li>
+<li>{{ _("Copy the entire reply, name the model below, then press Paste your answer: it is read from your clipboard and checked.") }}</li>
 {% endcall %}
 {% elif data.kind == "triage" %}
 {% call guide() %}
@@ -54,18 +54,7 @@
 </div>
 {% with j = llm %}{% include "_llm_job.html" %}{% endwith %}
 
-<div class="card" id="paste">
-  <h2 class="card-title">Paste the answer</h2>
-  <form method="post" action="/research/answer">
-    <input type="hidden" name="pack_id" value="{{ p.pack_id }}">
-    <div class="toolbar"><label>Model used <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
-      <datalist id="models">{% for m in model_names %}<option value="{{ m }}">{% endfor %}</datalist></div>
-    <p class="note flush">Pick the model from the list: only named models count in the joint opinion, and only the first answer of each.</p>
-    <label>Reply of the model <textarea name="text" rows="12" required placeholder="Paste the whole reply: Python takes its last JSON block."></textarea></label>
-    <button>Check the answer</button>
-  </form>
-  <p class="note">The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.</p>
-</div>
+{{ paste_card(p.pack_id, model_names) }}
 
 {% if data.consensus %}{% include ({"triage": "_research_triage_joint.html", "portfolio_review": "_research_review_joint.html"}.get(data.kind, "_research_consensus.html")) %}{% endif %}
 {% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}

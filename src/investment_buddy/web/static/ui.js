@@ -312,6 +312,32 @@
   window.addEventListener('pageshow', syncAllGenerate); // the browser gives back a chosen model when the owner returns to the page
   syncAllGenerate();
 
+  // "Paste your answer" (macro paste_card): the button stays off until the model is named, then reads the clipboard into the box of the form and sends the form. When the browser does not
+  // allow the read (or the clipboard is empty) the page says so and opens the box to paste by hand.
+  const pasteSync = (form) => {
+    const button = form.querySelector('[data-paste]');
+    if (!button) return;
+    const named = form.elements.model_label.value.trim() !== '';
+    button.disabled = !named;
+    button.querySelector('[data-paste-text]').textContent = named ? button.dataset.ready : button.dataset.wait;
+  };
+  document.addEventListener('input', (e) => { if (e.target.name === 'model_label' && e.target.form) pasteSync(e.target.form); });
+  window.addEventListener('pageshow', () => document.querySelectorAll('form.paste').forEach(pasteSync));
+  document.querySelectorAll('form.paste').forEach(pasteSync);
+  document.addEventListener('click', async (e) => {
+    const button = e.target.closest('[data-paste]');
+    if (!button) return;
+    const form = button.form, status = form.querySelector('[data-paste-status]');
+    const stop = (message, open) => { status.textContent = message; status.classList.add('error'); if (open) form.querySelector('details').open = true; };
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch { return stop(button.dataset.denied, true); }
+    if (!text.trim()) return stop(button.dataset.empty, false);
+    form.elements.text.value = text;
+    button.disabled = true;
+    button.querySelector('[data-paste-text]').textContent = button.dataset.checking;
+    form.requestSubmit();
+  });
+
   // The "Columns" panel of a table (macro colpicker): the th/td of a choosable column carry data-c (and data-x when it starts hidden), the table sits in data-colset.
   // What the owner changes from that start is kept in this browser, per table: {on: [columns shown], off: [columns hidden]}. A style sheet applies it, so a table that
   // HTMX replaces keeps it. The panel is built when it opens, from the headers of the table as it is then.
