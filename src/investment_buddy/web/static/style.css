@@ -172,7 +172,10 @@ body.loading main { opacity: .7; transition: opacity var(--t); }
 .llm-status .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
 .llm-status.on .dot { background: var(--pos); }
 .llm-status button { min-height: 28px; padding: 2px var(--s3); }
-main:has(#llm-job[hx-get]) [data-generate] { display: none; }
+.llm-generate { display: inline-flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.llm-pick select { min-height: 36px; min-width: 11rem; }
+button.primary-fixed:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); border-color: var(--line-strong); } /* the bar of a phone stays readable over the page, and says why it is off */
+main:has(#llm-job[hx-get]) :is([data-generate], .llm-generate) { display: none; }
 #llm-job .op + .toolbar { margin-top: var(--s4); }
 
 /* A run in progress (spinner, steps, bar), what it ends with, the confirmation messages and the list of runs in the menu */

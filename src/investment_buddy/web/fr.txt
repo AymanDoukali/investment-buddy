@@ -2645,8 +2645,6 @@ Gateway online: the Generate button sends the prompt to the web chat for you.
 	Passerelle active : le bouton Générer envoie le prompt au chat web à votre place.
 Gateway offline. Start data\lab_gateway\start.bat to use Generate, or copy the prompt.
 	Passerelle éteinte. Lancez data\lab_gateway\start.bat pour utiliser Générer, ou copiez le prompt.
-Press Generate with {model}: the prompt is sent to the web chat for you, and in a minute or two you are taken to its answer.
-	Appuyez sur Générer avec {model} : le prompt est envoyé au chat web à votre place, et en une ou deux minutes vous arrivez sur sa réponse.
 Or press Copy the prompt, send it to a model yourself and paste its reply on the next page: the box below holds the data and the question.
 	Ou appuyez sur Copier le prompt, envoyez-le vous-même à un modèle et collez sa réponse sur la page suivante : la zone ci-dessous contient les données et la question.
 Or by hand: open ChatGPT or Claude
@@ -2685,6 +2683,15 @@ Nothing is sent to the gateway until you press Generate.
 	Rien n'est envoyé à la passerelle avant que vous appuyiez sur Générer.
 Check the gateway
 	Vérifier la passerelle
+
+Choose a model, then press Generate: the prompt is sent to its web chat for you, and in a minute or two you are taken to its answer.
+	Choisissez un modèle, puis appuyez sur Générer : le prompt est envoyé à son chat web à votre place, et en une ou deux minutes vous arrivez sur sa réponse.
+Choose a model
+	Choisir un modèle
+Choose a model first
+	Choisissez d'abord un modèle
+Choose a model in the list, then press Generate.
+	Choisissez un modèle dans la liste, puis appuyez sur Générer.
 
 [js]
 Light mode

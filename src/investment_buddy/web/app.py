@@ -802,7 +802,8 @@ def _stored(pack_id: str, page: str = "/research/pack") -> HTMLResponse:
 # already stored stays).
 llm_job: dict | None = None  # {pack_id, label, model, repair (answer id or None), page, started, step, state: running | done, ok, message, answer_id, accepted}
 LLM_STEPS = [("prompt", "Prompt ready"), ("waiting", "Waiting for the reply"), ("checking", "Checking the answer")]
-templates.set_global("gateway_models", list(_cfg.research.gateway.models))  # the labels with a Generate button; none: no button
+GATEWAY = {label.casefold(): (label, model) for model, label in _cfg.research.gateway.models.items()}  # shown name (without case) -> (shown name, model of the gateway)
+templates.set_global("gateway_models", [label for label, _model in GATEWAY.values()])  # the names offered in the list of the Generate button; none: no button
 
 
 def _llm_run(job: dict, messages: list[dict]) -> None:
@@ -825,10 +826,10 @@ def _llm_run(job: dict, messages: list[dict]) -> None:
 def _llm_start(conn: sqlite3.Connection, pack_id: str, label: str, page: str, repair: int | None = None) -> None:
     """Start a job on a stored pack; with `repair` (the id of a refused answer) the model is asked, in the same conversation, to correct that answer."""
     global llm_job
-    model = _cfg.research.gateway.models.get(label)
+    label, model = GATEWAY.get(label.strip().casefold(), (label, None))
     pack = research_answer.pack_row(conn, pack_id)
     if model is None or pack is None:
-        raise ValueError(tr("This pack or this model is unknown: reload the page."))
+        raise ValueError(tr("Choose a model in the list, then press Generate.") if not label.strip() else tr("This pack or this model is unknown: reload the page."))
     if llm_job and llm_job["state"] == "running":
         raise ValueError(tr("Another answer is being generated: wait for it to finish."))
     messages = [{"role": "user", "content": pack["prompt_text"]}]

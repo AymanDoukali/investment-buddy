@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}LLM answer · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_buttons, llm_chip %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, llm_chip %}
 <h1>LLM answer</h1>
 {% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
@@ -12,7 +12,7 @@
 {% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> It is in your clipboard.</p>{% endif %}
 {% if not data.answers|selectattr("valid")|list %}
 {% call guide() %}
-{% if gateway_models %}<li>{{ _("Press Generate with {model}: the prompt is sent to the web chat for you, and in a minute or two you are taken to its answer.", model=gateway_models[0]) }}</li>{% endif %}
+{% if gateway_models %}<li>{{ _("Choose a model, then press Generate: the prompt is sent to its web chat for you, and in a minute or two you are taken to its answer.") }}</li>{% endif %}
 <li>{{ _("Or by hand: open ChatGPT or Claude") if gateway_models else _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
 <li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
 <li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
@@ -40,7 +40,7 @@
   <div class="card-head">
     <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
     <div class="toolbar">
-      {{ generate_buttons("/llm/generate", {"pack_id": p.pack_id}, "secondary" if data.answers|selectattr("valid")|list else "fixed", _("Generate again with {model}") if data.answers|selectattr("valid")|list else none) }}
+      {{ generate_picker("/llm/generate", {"pack_id": p.pack_id}, "secondary" if data.answers|selectattr("valid")|list else "fixed", "Generate again with {model}" if data.answers|selectattr("valid")|list else "Generate with {model}") }}
       <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
       <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
     </div>

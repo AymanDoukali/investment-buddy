@@ -221,7 +221,10 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
     url: http://127.0.0.1:8810/v1
     timeout_s: 720 # the gateway gives up on a backend after 700 s
     status_timeout_s: 10 # the Check the gateway button (it calls no model); the gateway takes about 6 s to list its models (it probes its 3 services, probe_timeout_s 5 s)
-    models: {ChatGPT: chatgpt-web-search} # label (a name of `models` below, so that the answer counts in the joint opinion) -> model of the gateway; empty: no button
+    models: # model of the gateway: the name shown to the owner, who picks one before pressing Generate (none is chosen for him); the name is stored with the answer (compared without case in the joint opinion); empty: no button
+      deepseek-web-think: deepseek
+      chatgpt-web-think: chatgpt
+      grok-web: grok
   horizon_months: 12 # owner's choice: every forecast is at this horizon, so that forecasts can be compared and scored
   guardrails: # what Python checks in an answer before it shows the decision card (docs/decisions.md, 2026-11-25)
     min_p_beat_benchmark: 0.55 # BUY or ADD below this probability of beating the benchmark is lowered to WATCH or HOLD (the prompt states the same rule)

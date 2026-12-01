@@ -291,13 +291,26 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
-  // The mark of the web-labs gateway (answer of /llm/status): off, the Generate buttons are disabled (the mark beside them says why) and, on a page that prepares
-  // a prompt, the Copy button takes the strong place; on, it is the other way round.
+  // The Generate buttons. A button inside .llm-generate stays off until a model is chosen in its list, and says so (data-wait) or names the model (data-ready); one without a list
+  // (the correction of a refused answer) only follows the state of the gateway. The state is what the Check the gateway button last found: off, every button stays off (the line
+  // beside them says why) and, on a page that prepares a prompt, the Copy button takes the strong place.
+  let gatewayOff = false;
+  const syncGenerate = (button) => {
+    const pick = button.closest('.llm-generate')?.querySelector('[data-llm-model]');
+    button.disabled = gatewayOff || (pick ? !pick.value : false);
+    const text = button.querySelector('[data-generate-text]');
+    if (pick && text) text.textContent = pick.value ? button.dataset.ready.replace('{model}', pick.value) : button.dataset.wait;
+  };
+  const syncAllGenerate = () => document.querySelectorAll('[data-generate]').forEach(syncGenerate);
+  document.addEventListener('change', (e) => { if (e.target.matches('[data-llm-model]')) syncGenerate(e.target.closest('.llm-generate').querySelector('[data-generate]')); });
   document.addEventListener('llm-status', (e) => {
-    const online = e.detail.online;
-    document.querySelectorAll('[data-generate]').forEach((b) => { b.disabled = !online; if (b.closest('.prompt-actions')) b.classList.toggle('primary-fixed', online); });
-    document.querySelectorAll('.prompt-actions [data-copy]').forEach((b) => { b.classList.toggle('secondary', online); b.classList.toggle('primary-fixed', !online); });
+    gatewayOff = !e.detail.online;
+    syncAllGenerate();
+    document.querySelectorAll('.prompt-actions [data-generate]').forEach((b) => b.classList.toggle('primary-fixed', !gatewayOff));
+    document.querySelectorAll('.prompt-actions [data-copy]').forEach((b) => { b.classList.toggle('secondary', !gatewayOff); b.classList.toggle('primary-fixed', gatewayOff); });
   });
+  window.addEventListener('pageshow', syncAllGenerate); // the browser gives back a chosen model when the owner returns to the page
+  syncAllGenerate();
 
   // The "Columns" panel of a table (macro colpicker): the th/td of a choosable column carry data-c (and data-x when it starts hidden), the table sits in data-colset.
   // What the owner changes from that start is kept in this browser, per table: {on: [columns shown], off: [columns hidden]}. A style sheet applies it, so a table that

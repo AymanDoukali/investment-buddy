@@ -439,7 +439,14 @@ class Gateway(BaseModel):
     url: str  # the OpenAI-compatible address of the local web-labs gateway (data/lab_gateway), up to and including /v1
     timeout_s: int = Field(ge=1)  # a chat call waits this long (longer than the gateway's own limit, so the gateway answers first)
     status_timeout_s: int = Field(ge=1)  # the "is it running?" check of the pages
-    models: dict[str, str]  # label of the model (one of research.models) -> model name of the gateway; one "Generate" button per entry, none if empty
+    models: dict[str, str]  # model name of the gateway -> the name shown to the owner, who picks one (none is chosen for him); empty: no Generate button
+
+    @model_validator(mode="after")
+    def _names_differ(self):
+        shown = [v.casefold() for v in self.models.values()]  # a name is the label stored with the answers, and the key of the joint opinion
+        if len(set(shown)) != len(shown):
+            raise ValueError("research.gateway.models: two models are shown under the same name")
+        return self
 
 
 class Research(BaseModel):
