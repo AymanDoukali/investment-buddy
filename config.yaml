@@ -217,6 +217,11 @@ research: # phase 3 (docs/decisions.md, 2026-11-25): a pack of data and a prompt
   language: fr # the language of the free texts of the answers (fr or en); the keys stay in English
   model_links: {ChatGPT: "https://chatgpt.com/", Claude: "https://claude.ai/new"} # opened by the "Open ChatGPT" and "Open Claude" buttons of the guide, in a new tab, without referrer: nothing of the account is sent
   models: [ChatGPT, Claude] # the web interfaces used (owner's list): offered first when naming the model of a reply; the first answer of each named model counts in the joint opinion
+  gateway: # the "Generate" buttons (docs/decisions.md, 2026-12-01): the prompt is sent, on a click of the owner, to the local web-labs gateway (data/lab_gateway), which asks the web chat
+    url: http://127.0.0.1:8810/v1
+    timeout_s: 720 # the gateway gives up on a backend after 700 s
+    status_timeout_s: 10 # the Check the gateway button (it calls no model); the gateway takes about 6 s to list its models (it probes its 3 services, probe_timeout_s 5 s)
+    models: {ChatGPT: chatgpt-web-search} # label (a name of `models` below, so that the answer counts in the joint opinion) -> model of the gateway; empty: no button
   horizon_months: 12 # owner's choice: every forecast is at this horizon, so that forecasts can be compared and scored
   guardrails: # what Python checks in an answer before it shows the decision card (docs/decisions.md, 2026-11-25)
     min_p_beat_benchmark: 0.55 # BUY or ADD below this probability of beating the benchmark is lowered to WATCH or HOLD (the prompt states the same rule)

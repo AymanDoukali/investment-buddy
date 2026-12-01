@@ -53,6 +53,27 @@
 {% endmacro %}
 {# The buttons that open ChatGPT and Claude (config research.model_links) in a new tab. Opening them sends nothing: no referrer, no data. #}
 {% macro llm_links() %}{% for name, url in model_links.items() %}<a class="btn secondary" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ _("Open {name}", name=name) }}{{ icon("external") }}</a> {% endfor %}{% endmacro %}
+{# One "Generate with X" button per model of the gateway (config research.gateway). It is the strong button until ui.js learns that the gateway is off; while a job runs, the CSS hides it.
+   `endpoint` receives `vals` and `generate` (the label); the answer replaces #llm-job. `kind`: fixed (the strong button, kept in reach on a phone), primary or secondary (a second answer). #}
+{% macro generate_buttons(endpoint, vals, kind="fixed", label=none) %}{% for model in gateway_models %}<button type="button" class="{{ {'fixed': 'primary-fixed', 'primary': '', 'secondary': 'secondary'}[kind] }}" data-generate hx-post="{{ endpoint }}" hx-vals='{{ dict(vals, generate=model)|tojson }}' hx-target="#llm-job" hx-swap="outerHTML show:#llm-job:top" hx-disabled-elt="this">{{ icon("sparkle") }}{{ _(label, model=model) if label else _("Generate with {model}", model=model) }}</button>{% endfor %}{% endmacro %}
+{# The buttons of a prompt page, in a toolbar: Generate, then "Copy the prompt". `endpoint` stores the pack (and starts the job when it is sent `generate`); `vals` is what it needs to rebuild the pack. #}
+{% macro prompt_actions(endpoint, vals) %}<div class="toolbar prompt-actions">
+{{ generate_buttons(endpoint, vals) }}
+<button type="button" class="{{ 'secondary' if gateway_models else 'primary-fixed' }}" data-copy="#prompt" hx-post="{{ endpoint }}" hx-target="#copy-status" hx-swap="innerHTML" hx-vals='{{ vals|tojson }}'>{{ _("Copy the prompt") }}</button>
+</div>{% endmacro %}
+{# The first steps of the guide of a prompt page: with a gateway, Generate does everything and Copy is the way to do it by hand. #}
+{% macro prompt_steps() %}{% if gateway_models %}<li>{{ _("Press Generate with {model}: the prompt is sent to the web chat for you, and in a minute or two you are taken to its answer.", model=gateway_models[0]) }}</li>
+<li>{{ _("Or press Copy the prompt, send it to a model yourself and paste its reply on the next page: the box below holds the data and the question.") }}</li>
+{% else %}<li>{{ _("Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.") }}</li>
+<li>{{ _("You are taken to the next page, where you paste the model's reply.") }}</li>{% endif %}{% endmacro %}
+{# The line under the prompt: the gateway is contacted only by a click (Generate, or Check the gateway), never when a page loads. The answer of Check swaps this span for the mark of
+   _llm_status.html, and ui.js then switches the Generate buttons. #}
+{% macro llm_chip() %}{% if gateway_models %}<p class="llm-line"><span id="llm-status" class="llm-status"><span class="dot" aria-hidden="true"></span>{{ _("Nothing is sent to the gateway until you press Generate.") }}
+  <button type="button" class="secondary" hx-get="/llm/status" hx-target="#llm-status" hx-swap="outerHTML">{{ _("Check the gateway") }}</button></span></p>{% endif %}{% endmacro %}
+{# Under the prompt of a page that prepares one: the line of a Copy (its answer), the mark of the gateway and the place of the Generate job. #}
+{% macro llm_zone() %}<p id="copy-status" role="status"></p>
+{{ llm_chip() }}
+<div id="llm-job"></div>{% endmacro %}
 {# A page with nothing to show yet, in three parts: what is missing, why, and the button that fixes it. #}
 {% macro empty_state(title, why, href=none, label=none) %}
 <div class="card state"><span class="op-icon info" aria-hidden="true">{{ icon("info") }}</span>
@@ -82,7 +103,7 @@
 </div>{% endmacro %}
 {# The four steps of an analysis (prepare, copy, paste the answer, decide), the current one marked and the ones before it ticked; `last` names the fourth. #}
 {% macro steps(current, last="Decide") %}<ol class="stepper" aria-label="{{ _('Steps of an analysis') }}">
-{% for label in ["Prepare", "Copy the prompt", "Paste the answer", last] %}<li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="done"{% endif %}>{{ _(label) }}</li>{% endfor %}
+{% for label in ["Prepare", "Send the prompt" if gateway_models else "Copy the prompt", "Get the answer" if gateway_models else "Paste the answer", last] %}<li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="done"{% endif %}>{{ _(label) }}</li>{% endfor %}
 </ol>{% endmacro %}
 {# Numbers of the Screening tables: a percentile score as 0-100, a plain figure, "n/a" when missing. #}
 {% macro pct(x) %}{{ nfmt("%.0f", x * 100) if x is not none else "n/a" }}{% endmacro %}

@@ -1,0 +1,16 @@
+{% from "_macros.html" import operation, outcome %}
+{# The card of a Generate job: while it runs (polled), or why it failed. A job that worked sends the browser to its answer (app.llm_job_panel), so it has no card. #}
+<div id="llm-job"{% if j and j.state == "running" %} hx-get="/llm/job" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %}>
+{% if j and j.state == "running" %}
+  <div class="card">{{ operation(_("Asking {model} to correct its answer", model=j.label) if j.repair else _("Asking {model}", model=j.label), j.op,
+      _("It takes one to three minutes. You can leave this page: the run goes on, and the menu tells you when the answer is in.")) }}</div>
+{% elif j %}
+  <div class="card">{{ outcome(false, _("{model} did not answer", model=j.label) if j.label else _("The answer could not be asked for"), j.message) }}
+    <div class="toolbar">
+      {% if j.retry %}<button type="button" hx-post="/llm/retry" hx-target="#llm-job" hx-swap="outerHTML" hx-disabled-elt="this">{{ _("Try again") }}</button>{% endif %}
+      {% if j.href %}<a class="btn secondary" href="{{ j.href }}">{{ _("Paste the answer yourself") }}</a>{% endif %}
+    </div>
+    <p class="note flush">{{ _("Nothing was lost: the pack is stored, and you can paste the reply of any model by hand.") }}</p>
+  </div>
+{% endif %}
+</div>

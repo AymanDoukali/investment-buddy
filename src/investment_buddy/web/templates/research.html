@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 {% block title %}LLM analysis · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps, problem, guide %}
+{% from "_macros.html" import steps, problem, guide, prompt_actions, prompt_steps, llm_zone %}
 <h1>LLM analysis</h1>
 <p class="lead">Prepare the data of one stock, ask ChatGPT or Claude for an opinion, then decide.</p>
 <details class="howto" data-howto="research"><summary>How it works</summary><p class="note">Python prepares the data of one decision and the prompt that goes with it. You paste the prompt into ChatGPT or Claude yourself: nothing is sent from this page.</p></details>
 {{ steps(2 if pack else 1) }}
 {% if pack %}
 {% call guide() %}
-<li>{{ _("Press Copy the prompt: it copies the text in the box below, which holds the data and the question for the model.") }}</li>
-<li>{{ _("You are taken to the next page, where you paste the model's reply.") }}</li>
+{{ prompt_steps() }}
 {% endcall %}
 {% elif not prepare and not capture and not no_ig %}
 {% call guide() %}
@@ -58,10 +57,9 @@
 <div class="card">
   <div class="card-head">
     <h2 class="card-title">{{ pack.name }} <small>{{ pack.ticker }} · {{ pack.isin or "n/a" }}</small></h2>
-    <button type="button" class="primary-fixed" data-copy="#prompt" hx-post="/research/pack" hx-target="#copy-status" hx-swap="innerHTML"
-            hx-vals='{{ {"ticker": pack.ticker, "isin": pack.isin or "", "profile": profile, "pack_id": pack.pack_id}|tojson }}'>Copy the prompt</button>
+    {{ prompt_actions("/research/pack", {"ticker": pack.ticker, "isin": pack.isin or "", "profile": profile, "pack_id": pack.pack_id}) }}
   </div>
-  <p id="copy-status" role="status"></p>
+  {{ llm_zone() }}
   <p>Data of {{ pack.as_of|local }} · pack {{ pack.pack_id }} · prompt {{ pack.contract }} · about {{ pack.tokens }} tokens · {{ _("held") if pack.held else _("not held") }}</p>
   <p>Suggested model: {{ pack.model_hint }}.</p>
   {% if pack.missing %}<p class="note">Missing values ({{ pack.missing|length }}): {{ pack.missing|join(", ") }}.</p>{% endif %}

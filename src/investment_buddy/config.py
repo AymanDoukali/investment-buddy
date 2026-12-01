@@ -435,7 +435,15 @@ class Sizing(BaseModel):
     min_order_eur: Decimal = Field(ge=0)
 
 
+class Gateway(BaseModel):
+    url: str  # the OpenAI-compatible address of the local web-labs gateway (data/lab_gateway), up to and including /v1
+    timeout_s: int = Field(ge=1)  # a chat call waits this long (longer than the gateway's own limit, so the gateway answers first)
+    status_timeout_s: int = Field(ge=1)  # the "is it running?" check of the pages
+    models: dict[str, str]  # label of the model (one of research.models) -> model name of the gateway; one "Generate" button per entry, none if empty
+
+
 class Research(BaseModel):
+    gateway: Gateway
     sizing: Sizing
     indicators: Indicators
     guardrails: Guardrails

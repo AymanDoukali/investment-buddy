@@ -2617,6 +2617,75 @@ Snapshot stored.
 Why these gain figures differ
 	Pourquoi ces chiffres de gain diffèrent
 
+Generate with {model}
+	Générer avec {model}
+Generate again with {model}
+	Générer de nouveau avec {model}
+Ask {model} to correct it
+	Demander à {model} de la corriger
+Asking {model}
+	Demande en cours à {model}
+Asking {model} to correct its answer
+	{model} corrige sa réponse
+{model} did not answer
+	{model} n'a pas répondu
+The answer could not be asked for
+	La réponse n'a pas pu être demandée
+It takes one to three minutes. You can leave this page: the run goes on, and the menu tells you when the answer is in.
+	Cela prend une à trois minutes. Vous pouvez quitter cette page : la demande continue, et le menu vous indique quand la réponse est arrivée.
+Try again
+	Réessayer
+Paste the answer yourself
+	Coller la réponse vous-même
+Nothing was lost: the pack is stored, and you can paste the reply of any model by hand.
+	Rien n'est perdu : le dossier est enregistré, et vous pouvez coller à la main la réponse d'un modèle.
+Check again
+	Vérifier à nouveau
+Gateway online: the Generate button sends the prompt to the web chat for you.
+	Passerelle active : le bouton Générer envoie le prompt au chat web à votre place.
+Gateway offline. Start data\lab_gateway\start.bat to use Generate, or copy the prompt.
+	Passerelle éteinte. Lancez data\lab_gateway\start.bat pour utiliser Générer, ou copiez le prompt.
+Press Generate with {model}: the prompt is sent to the web chat for you, and in a minute or two you are taken to its answer.
+	Appuyez sur Générer avec {model} : le prompt est envoyé au chat web à votre place, et en une ou deux minutes vous arrivez sur sa réponse.
+Or press Copy the prompt, send it to a model yourself and paste its reply on the next page: the box below holds the data and the question.
+	Ou appuyez sur Copier le prompt, envoyez-le vous-même à un modèle et collez sa réponse sur la page suivante : la zone ci-dessous contient les données et la question.
+Or by hand: open ChatGPT or Claude
+	Ou à la main : ouvrez ChatGPT ou Claude
+Unexpected error: {error}
+	Erreur inattendue : {error}
+This pack or this model is unknown: reload the page.
+	Ce dossier ou ce modèle est inconnu : rechargez la page.
+Another answer is being generated: wait for it to finish.
+	Une autre réponse est en cours de génération : attendez qu'elle soit terminée.
+Only a refused answer can be corrected.
+	Seule une réponse refusée peut être corrigée.
+Answer from {model}
+	Réponse de {model}
+Prompt ready
+	Prompt prêt
+Waiting for the reply
+	Attente de la réponse
+Checking the answer
+	Vérification de la réponse
+the gateway is not running: start data\lab_gateway\start.bat
+	la passerelle ne tourne pas : lancez data\lab_gateway\start.bat
+the gateway sent something that is not JSON
+	la passerelle a envoyé autre chose que du JSON
+the gateway's answer has no text
+	la réponse de la passerelle ne contient pas de texte
+the model sent an empty answer
+	le modèle a envoyé une réponse vide
+
+Send the prompt
+	Envoyer le prompt
+Get the answer
+	Obtenir la réponse
+
+Nothing is sent to the gateway until you press Generate.
+	Rien n'est envoyé à la passerelle avant que vous appuyiez sur Générer.
+Check the gateway
+	Vérifier la passerelle
+
 [js]
 Light mode
 	Mode clair

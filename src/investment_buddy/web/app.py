@@ -21,7 +21,7 @@ from pydantic import ValidationError
 
 from investment_buddy.web import explain, i18n, table_columns
 from investment_buddy.web.i18n import tr
-from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, stock, todo, track_record, triage, watchlist, weekly
+from investment_buddy import after_earnings, briefing, captures, config, costs, db, etf, follow, history, ig_catalog, llm_gateway, market_brief, order_links, paging, performance, positions_pnl, progress, research, research_answer, results, screener, screening, stock, todo, track_record, triage, watchlist, weekly
 from investment_buddy import portfolio as review  # the Portfolio page below is a function named portfolio
 
 HERE = Path(__file__).parent
@@ -797,6 +797,139 @@ def _stored(pack_id: str, page: str = "/research/pack") -> HTMLResponse:
     return HTMLResponse("", headers={"HX-Redirect": f"{page}/{pack_id}?copied=1"})
 
 
+# The "Generate" buttons (docs/decisions.md, 2026-12-01): on a click, the prompt of a stored pack goes to the local web-labs gateway (llm_gateway.py). A web chat
+# takes from 20 s to minutes, so the call runs in a thread and the pages poll it. One at a time, in memory only: a restart of the server forgets it (an answer
+# already stored stays).
+llm_job: dict | None = None  # {pack_id, label, model, repair (answer id or None), page, started, step, state: running | done, ok, message, answer_id, accepted}
+LLM_STEPS = [("prompt", "Prompt ready"), ("waiting", "Waiting for the reply"), ("checking", "Checking the answer")]
+templates.set_global("gateway_models", list(_cfg.research.gateway.models))  # the labels with a Generate button; none: no button
+
+
+def _llm_run(job: dict, messages: list[dict]) -> None:
+    """The thread of a job: ask, store the reply as a pasted one, say how it went. Whatever happens, the job ends (a page polls it)."""
+    try:
+        text = llm_gateway.ask(messages, job["model"])
+        job["step"] = "checking"
+        conn = db.connect(migrate=False)
+        try:
+            job["answer_id"] = research_answer.store_answer(conn, job["pack_id"], text, job["label"])
+            job["accepted"] = bool(conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (job["answer_id"],)).fetchone()[0])
+        finally:
+            conn.close()
+        job["ok"] = True
+    except Exception as e:  # not only the expected errors: a thread that dies silently would leave the page waiting for ever
+        job["message"] = str(e) if isinstance(e, (ValueError, RuntimeError, sqlite3.Error)) else tr("Unexpected error: {error}", error=type(e).__name__)
+    job["state"] = "done"
+
+
+def _llm_start(conn: sqlite3.Connection, pack_id: str, label: str, page: str, repair: int | None = None) -> None:
+    """Start a job on a stored pack; with `repair` (the id of a refused answer) the model is asked, in the same conversation, to correct that answer."""
+    global llm_job
+    model = _cfg.research.gateway.models.get(label)
+    pack = research_answer.pack_row(conn, pack_id)
+    if model is None or pack is None:
+        raise ValueError(tr("This pack or this model is unknown: reload the page."))
+    if llm_job and llm_job["state"] == "running":
+        raise ValueError(tr("Another answer is being generated: wait for it to finish."))
+    messages = [{"role": "user", "content": pack["prompt_text"]}]
+    if repair is not None:
+        bad = conn.execute("SELECT raw_text, errors_json FROM research_response WHERE answer_id = ? AND pack_id = ? AND valid = 0", (repair, pack_id)).fetchone()
+        if bad is None:
+            raise ValueError(tr("Only a refused answer can be corrected."))
+        messages += [{"role": "assistant", "content": bad["raw_text"]}, {"role": "user", "content": research_answer.repair_prompt(json.loads(bad["errors_json"]))}]
+    llm_job = {"pack_id": pack_id, "label": label, "model": model, "repair": repair, "page": page, "started": datetime.now(timezone.utc).isoformat(), "step": "waiting",
+               "state": "running", "ok": False, "message": "", "answer_id": None, "accepted": False}
+    threading.Thread(target=_llm_run, args=(llm_job, messages), daemon=True).start()
+
+
+def _llm_view(pack_id: str | None = None, error: str | None = None) -> dict | None:
+    """What the card `_llm_job.html` shows: the job running, or failed (a job that worked has sent the browser to its answer). `error` is a refusal to start one."""
+    j = llm_job
+    if error:
+        return {"state": "failed", "label": "", "message": error, "retry": False, "href": None}
+    if j is None or (pack_id and j["pack_id"] != pack_id) or (j["state"] == "done" and j["ok"]):
+        return None
+    view = {"state": j["state"] if j["state"] == "running" else "failed", "label": j["label"], "message": tr(j["message"])[:1].upper() + tr(j["message"])[1:], "retry": True, "repair": j["repair"] is not None,
+            "href": f"{j['page']}/{j['pack_id']}#paste"}
+    if j["state"] == "running":
+        view["op"] = _op(j["step"], LLM_STEPS, j["started"])
+    return view
+
+
+def _llm_panel(request: Request, error: str | None = None):
+    return templates.TemplateResponse(request, "_llm_job.html", {"j": _llm_view(error=error)})
+
+
+def _after_store(request: Request, form: dict, pack_id: str, page: str = "/research/pack"):
+    """What a Copy or a Generate button (htmx) answers once its pack is stored: the Copy button goes on to the page where the answer is pasted, the Generate
+    button starts the job and shows its card."""
+    if not form.get("generate"):
+        return _stored(pack_id, page)
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            _llm_start(conn, pack_id, form["generate"], page)
+        finally:
+            conn.close()
+    except (ValueError, sqlite3.Error) as e:
+        return _llm_panel(request, str(e))
+    return _llm_panel(request)
+
+
+@app.get("/llm/job")
+def llm_job_panel(request: Request):
+    """The card of the job (polled while it runs); the browser is sent to the answer when it worked."""
+    j = llm_job
+    if j and j["state"] == "done" and j["ok"]:
+        said = (tr("Answer accepted"), "ok") if j["accepted"] else (tr("Answer not accepted: the problems found are listed below it"), "bad")
+        # the query string makes it a real navigation when the owner is already on that page (a new #fragment alone would not reload it)
+        return _flash(HTMLResponse("", headers={"HX-Redirect": f"{j['page']}/{j['pack_id']}?answer={j['answer_id']}#answer-{j['answer_id']}"}), *said)
+    return templates.TemplateResponse(request, "_llm_job.html", {"j": _llm_view()})
+
+
+@app.post("/llm/retry")
+def llm_retry(request: Request):
+    """The Try again button of a job that failed: the same call again."""
+    j = llm_job
+    if j is None or j["state"] != "done" or j["ok"]:
+        return _llm_panel(request)
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            _llm_start(conn, j["pack_id"], j["label"], j["page"], j["repair"])
+        finally:
+            conn.close()
+    except (ValueError, sqlite3.Error) as e:
+        return _llm_panel(request, str(e))
+    return _llm_panel(request)
+
+
+@app.get("/llm/status")
+def llm_status(request: Request):
+    """The mark "gateway online / offline", answer of the Check the gateway button (never asked on a page load): it only lists the models, no model is called."""
+    online = llm_gateway.status()
+    response = templates.TemplateResponse(request, "_llm_status.html", {"online": online})
+    response.headers["HX-Trigger"] = json.dumps({"llm-status": {"online": online}})
+    return response
+
+
+@app.post("/llm/generate")
+async def llm_generate(request: Request):
+    """The Generate button of a stored pack; with an `answer_id` (a refused answer) the model is asked to correct that answer, in the same conversation."""
+    form = {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
+    try:
+        conn = db.connect(migrate=False)
+        try:
+            row = research_answer.pack_row(conn, form.get("pack_id", ""))
+            page = "/briefings" if row and row["contract"].startswith("market_brief/") else "/research/pack"
+            _llm_start(conn, form.get("pack_id", ""), form.get("generate", ""), page, int(form["answer_id"]) if form.get("answer_id", "").isdigit() else None)
+        finally:
+            conn.close()
+    except (ValueError, sqlite3.Error) as e:
+        return _llm_panel(request, str(e))
+    return _llm_panel(request)
+
+
 def _model_names(data: dict | None) -> list[str]:
     """The names offered for the model of a reply: the configured ones first (so one model is always spelt the same), then the ones already used."""
     named = list(_cfg.research.models)
@@ -885,7 +1018,7 @@ async def research_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return _stored(pack["pack_id"])
+    return _after_store(request, form, pack["pack_id"])
 
 
 @app.get("/research/pack/{pack_id}")
@@ -904,7 +1037,7 @@ def research_pack_page(request: Request, pack_id: str, error: str = "", copied: 
     if data and data["kind"] == "market_brief":  # a briefing has its own page, with the answers one at a time
         return RedirectResponse(f"/briefings/{pack_id}" + (f"?{urlencode({'error': error})}" if error else ""), status_code=303)
     return templates.TemplateResponse(request, "research_pack.html", {"page": "research", "data": data, "error": error or None, "copied": bool(copied),
-                                                                       "model_names": _model_names(data)})
+                                                                       "model_names": _model_names(data), "llm": _llm_view(pack_id)})
 
 
 @app.post("/research/answer")
@@ -1013,7 +1146,7 @@ async def research_review_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return _stored(pack["pack_id"])
+    return _after_store(request, form, pack["pack_id"])
 
 
 @app.get("/research/earnings")
@@ -1049,7 +1182,7 @@ async def research_earnings_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return _stored(pack["pack_id"])
+    return _after_store(request, form, pack["pack_id"])
 
 
 @app.get("/research/triage")
@@ -1085,7 +1218,7 @@ async def research_triage_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return _stored(pack["pack_id"])
+    return _after_store(request, form, pack["pack_id"])
 
 
 @app.get("/results")
@@ -1157,7 +1290,7 @@ async def briefing_store(request: Request):
             conn.close()
     except (RuntimeError, ValueError, KeyError, sqlite3.Error) as e:
         return HTMLResponse(f'<span class="tag bad" title="{html_escape(str(e))}">{tr("not stored")}</span> {html_escape(str(e))}')
-    return _stored(pack["pack_id"], "/briefings")
+    return _after_store(request, form, pack["pack_id"], "/briefings")
 
 
 @app.get("/briefings/{pack_id}")
@@ -1181,7 +1314,7 @@ def briefing_page(request: Request, pack_id: str, answer: int = 0, error: str = 
         invalid = [a for a in data["answers"] if not a["valid"]]
         shown = next((i for i, a in enumerate(valid) if a["answer_id"] == answer), 0) if valid else None
     return templates.TemplateResponse(request, "briefing_pack.html", {"page": "briefings", "data": data, "error": error or None, "valid": valid,
-                                                                       "invalid": invalid, "shown": shown, "copied": bool(copied), "model_names": _model_names(data)})
+                                                                       "invalid": invalid, "shown": shown, "copied": bool(copied), "model_names": _model_names(data), "llm": _llm_view(pack_id)})
 
 
 @app.post("/research/consensus/decision")
@@ -1425,6 +1558,9 @@ def activity() -> list[dict]:
         op = c.get("op") or {}
         jobs.append({"key": "instrument", "label": tr("IG prices of {ticker}", ticker=instrument_job["ticker"]), "headline": op.get("headline", tr("Working…")),
                      "href": "/research?" + urlencode({"ticker": instrument_job["ticker"], "profile": instrument_job["profile"]}), "started": instrument_job["started"]})
+    if llm_job and llm_job["state"] == "running":
+        jobs.append({"key": "llm", "label": tr("Answer from {model}", model=llm_job["label"]), "headline": _op(llm_job["step"], LLM_STEPS, None)["headline"],
+                     "href": f"{llm_job['page']}/{llm_job['pack_id']}", "started": llm_job["started"]})
     if eval_batch and not eval_batch["done"]:
         jobs.append({"key": "evaluation", "label": tr("Track record"), "headline": tr("Stock {n} of {total}", n=eval_batch["total"] - len(eval_batch["queue"]), total=eval_batch["total"]),
                      "href": "/track-record", "started": eval_batch["started"].isoformat()})

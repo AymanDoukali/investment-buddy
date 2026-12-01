@@ -166,6 +166,15 @@ body.loading main { opacity: .7; transition: opacity var(--t); }
   body:has(.primary-fixed) #toasts { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* The Generate buttons: the mark of the gateway (grey when off: it is a choice to start it, not a fault), and the buttons that give way to the card of a job that runs */
+.llm-line { margin: var(--s3) 0 0; }
+.llm-status { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
+.llm-status .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.llm-status.on .dot { background: var(--pos); }
+.llm-status button { min-height: 28px; padding: 2px var(--s3); }
+main:has(#llm-job[hx-get]) [data-generate] { display: none; }
+#llm-job .op + .toolbar { margin-top: var(--s4); }
+
 /* A run in progress (spinner, steps, bar), what it ends with, the confirmation messages and the list of runs in the menu */
 .spinner { flex: none; width: 24px; height: 24px; border: 3px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
 .op { display: grid; gap: var(--s3); }

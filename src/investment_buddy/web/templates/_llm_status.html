@@ -1,0 +1,7 @@
+{# The mark of the gateway on a prompt page. ui.js hears the `llm-status` event of the answer and switches the buttons. #}
+<span id="llm-status" class="llm-status {{ 'on' if online else 'off' }}" role="status">
+  <span class="dot" aria-hidden="true"></span>
+  {% if online %}{{ _("Gateway online: the Generate button sends the prompt to the web chat for you.") }}
+  {% else %}{{ _("Gateway offline. Start data\\lab_gateway\\start.bat to use Generate, or copy the prompt.") }}
+  <button type="button" class="secondary" hx-get="/llm/status" hx-target="#llm-status" hx-swap="outerHTML">{{ _("Check again") }}</button>{% endif %}
+</span>

@@ -291,6 +291,14 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
+  // The mark of the web-labs gateway (answer of /llm/status): off, the Generate buttons are disabled (the mark beside them says why) and, on a page that prepares
+  // a prompt, the Copy button takes the strong place; on, it is the other way round.
+  document.addEventListener('llm-status', (e) => {
+    const online = e.detail.online;
+    document.querySelectorAll('[data-generate]').forEach((b) => { b.disabled = !online; if (b.closest('.prompt-actions')) b.classList.toggle('primary-fixed', online); });
+    document.querySelectorAll('.prompt-actions [data-copy]').forEach((b) => { b.classList.toggle('secondary', online); b.classList.toggle('primary-fixed', !online); });
+  });
+
   // The "Columns" panel of a table (macro colpicker): the th/td of a choosable column carry data-c (and data-x when it starts hidden), the table sits in data-colset.
   // What the owner changes from that start is kept in this browser, per table: {on: [columns shown], off: [columns hidden]}. A style sheet applies it, so a table that
   // HTMX replaces keeps it. The panel is built when it opens, from the headers of the table as it is then.
