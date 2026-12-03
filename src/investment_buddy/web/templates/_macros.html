@@ -56,9 +56,9 @@
 {# The Generate control: the models of the gateway (config research.gateway.models) as boxes to tick, none ticked, and the button, which stays off until one is (ui.js writes its text:
    `ready` with the model, `ready_many` with their number, or "Choose a model first", and keeps the ticked names, as a JSON list, in the field `generate`). `endpoint` receives `vals` and
    `generate`; the answer replaces #llm-job, and while a job runs the CSS hides the control. `kind`: fixed (the strong button, kept in reach on a phone), primary or secondary (a second answer). #}
-{% macro generate_picker(endpoint, vals, kind="fixed", ready="Generate with {model}", ready_many="Generate with {n} models") %}<span class="llm-generate">
+{% macro generate_picker(endpoint, vals, kind="fixed", ready="Generate with {model}", ready_many="Generate with {n} models") %}{% if gateway_models %}<span class="llm-generate">
 <fieldset class="llm-pick"><legend>{{ _("Models") }}</legend><input type="hidden" name="generate" value="[]" data-llm-field>{% for m in gateway_models %}<label class="chip"><input type="checkbox" value="{{ m }}" data-llm-model><span>{{ m }}</span></label>{% endfor %}</fieldset>
-<button type="button" class="{{ {'fixed': 'primary-fixed', 'primary': '', 'secondary': 'secondary'}[kind] }}" data-generate data-ready="{{ _(ready) }}" data-ready-many="{{ _(ready_many) }}" data-wait="{{ _('Choose a model first') }}" disabled hx-post="{{ endpoint }}" hx-vals='{{ vals|tojson }}' hx-include="closest .llm-generate" hx-target="#llm-job" hx-swap="outerHTML show:#llm-job:top" hx-disabled-elt="this">{{ icon("sparkle") }}<span data-generate-text>{{ _("Choose a model first") }}</span></button></span>{% endmacro %}
+<button type="button" class="{{ {'fixed': 'primary-fixed', 'primary': '', 'secondary': 'secondary'}[kind] }}" data-generate data-ready="{{ _(ready) }}" data-ready-many="{{ _(ready_many) }}" data-wait="{{ _('Choose a model first') }}" disabled hx-post="{{ endpoint }}" hx-vals='{{ vals|tojson }}' hx-include="closest .llm-generate" hx-target="#llm-job" hx-swap="outerHTML show:#llm-job:top" hx-disabled-elt="this">{{ icon("sparkle") }}<span data-generate-text>{{ _("Choose a model first") }}</span></button></span>{% endif %}{% endmacro %}
 {# The button of a refused answer: it asks the model that gave it (`label`) to correct it, in the same conversation; nothing if that model is not one of the gateway. #}
 {% macro repair_button(vals, label) %}{% for m in gateway_models if m|lower == (label or "")|lower %}<button type="button" data-generate hx-post="/llm/generate" hx-vals='{{ dict(vals, generate=m)|tojson }}' hx-target="#llm-job" hx-swap="outerHTML show:#llm-job:top" hx-disabled-elt="this">{{ icon("sparkle") }}{{ _("Ask {model} to correct it", model=m) }}</button>{% endfor %}{% endmacro %}
 {# The buttons of a prompt page, in a toolbar: Generate, then "Copy the prompt". `endpoint` stores the pack (and starts the job when it is sent `generate`); `vals` is what it needs to rebuild the pack. #}
@@ -68,8 +68,8 @@
 </div>{% endmacro %}
 {# The card where a reply is given back: name the model, then one button reads the reply in the clipboard and sends it to be checked (ui.js, data-paste). The box to type or paste it
    by hand is folded: it opens by itself when the browser does not let the page read the clipboard. `names` are the models offered in the list. #}
-{% macro paste_card(pack_id, names) %}<div class="card" id="paste">
-  <h2 class="card-title">{{ _("Paste the answer") }}</h2>
+{% macro paste_card(pack_id, names, bare=false) %}<div class="{{ "" if bare else "card" }}" id="paste">
+  {% if bare %}<h3 class="card-title">{{ _("Paste the answer") }}</h3>{% else %}<h2 class="card-title">{{ _("Paste the answer") }}</h2>{% endif %}
   <form method="post" action="/research/answer" class="paste">
     <input type="hidden" name="pack_id" value="{{ pack_id }}">
     <div class="toolbar"><label>{{ _("Model used") }} <input name="model_label" list="models" maxlength="40" placeholder="ChatGPT, Claude..." autocomplete="off"></label>
@@ -84,6 +84,14 @@
   </form>
   <p class="note">{{ _("The reply is stored as received, even when it is refused. A refused reply comes with the problems found and a prompt to get it corrected.") }}</p>
 </div>{% endmacro %}
+{# The way by hand, folded under the answers of a prompt page: the links to the chats, the copy of the prompt and the box to paste a reply (and, from a first answer on, Generate again).
+   It opens by itself when the owner has just copied the prompt, and ui.js opens it when the gateway is found offline. #}
+{% macro by_hand(pack_id, names, summary, open=false, again=false) %}<details class="card by-hand"{% if open %} open{% endif %}>
+<summary>{{ summary }}</summary>
+{% if again and gateway_models %}<div class="toolbar">{{ generate_picker("/llm/generate", {"pack_id": pack_id}, "secondary", "Generate again with {model}", "Generate again with {n} models") }}</div>{% endif %}
+<p class="toolbar">{{ _("By hand:") }} {{ llm_links() }}<button type="button" data-copy="#prompt" class="secondary">{{ _("Copy the prompt again") }}</button></p>
+{{ paste_card(pack_id, names, true) }}
+</details>{% endmacro %}
 {# The first steps of the guide of a prompt page: with a gateway, Generate does everything and Copy is the way to do it by hand. #}
 {% macro prompt_steps() %}{% if gateway_models %}<li>{{ _("Tick one or more models, then press Generate: the prompt is sent to their web chats for you, and in a minute or two you are taken to their answers.") }}</li>
 <li>{{ _("Or press Copy the prompt, send it to a model yourself and paste its reply on the next page: the box below holds the data and the question.") }}</li>

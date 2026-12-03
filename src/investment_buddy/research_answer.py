@@ -590,6 +590,12 @@ def record_consensus_decision(conn: sqlite3.Connection, pack_id: str, choice: st
             order_links.open_execution(conn, "joint", decision_id, *followed)
 
 
+def pack_name(pack_text: str) -> str | None:
+    """The company of a deep-dive pack, from its line "- instrument: name (ticker, ISIN)"; None for the packs without one (review, triage, briefing)."""
+    m = re.search(r"^- instrument: (.+) \([^()]*\)$", pack_text, re.M)
+    return m[1] if m else None
+
+
 def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     """A stored pack and its answers, newest first, each with its card (valid) or its problems and repair prompt (invalid)."""
     pack = pack_row(conn, pack_id)
@@ -611,4 +617,5 @@ def view(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     joint = _joint(conn, pack, answers, held) if kind != "market_brief" and sum(a["valid"] for a in answers) >= 2 else None  # one answer is shown as it is; a briefing has no joint opinion
     # `consensus` exists from two valid answers, but only counted answers make a joint opinion: with none counted (unnamed models, no web search)
     # each answer keeps its own decision buttons
-    return {"pack": dict(pack), "answers": answers, "models": models(conn), "held": held, "consensus": joint, "kind": kind, "joint_decides": bool(joint and joint["n"])}
+    return {"pack": dict(pack), "name": pack_name(pack["pack_text"]), "answers": answers, "models": models(conn), "held": held, "consensus": joint, "kind": kind,
+            "joint_decides": bool(joint and joint["n"])}

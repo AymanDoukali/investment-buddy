@@ -401,3 +401,10 @@ def test_the_page_reads_the_status_of_its_own_run_and_not_an_older_one(tmp_path,
     assert state["state"] == "done" and not state["ok"] and "died" in state["message"]  # the status of an earlier run is not this run's
     status.write_text(json.dumps({"instrument_id": "i1", "started_at_utc": "2026-11-26T10:00:05+00:00", "state": "finished", "outcome": "ok", "message": "3 new"}))
     assert web.instrument_state() == {"state": "done", "step": "done", "ok": True, "message": "3 new"}
+
+
+def test_the_company_name_is_read_from_the_pack_text():
+    from investment_buddy import research_answer
+    assert research_answer.pack_name("Pack (x)\n- instrument: Fair Isaac Corporation (NYSE:FICO, US3032501047)\n- held: no") == "Fair Isaac Corporation"
+    assert research_answer.pack_name("- instrument: Foo (Bar) Inc (NYSE:FOO, no ISIN)") == "Foo (Bar) Inc"
+    assert research_answer.pack_name("a portfolio review pack") is None

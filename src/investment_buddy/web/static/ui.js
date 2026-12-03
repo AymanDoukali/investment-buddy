@@ -305,10 +305,18 @@
     if (text) text.textContent = !ticked.length ? button.dataset.wait : ticked.length === 1 ? button.dataset.ready.replace('{model}', ticked[0]) : button.dataset.readyMany.replace('{n}', ticked.length);
   };
   const syncAllGenerate = () => document.querySelectorAll('[data-generate]').forEach(syncGenerate);
-  document.addEventListener('change', (e) => { if (e.target.matches('[data-llm-model]')) syncGenerate(e.target.closest('.llm-generate').querySelector('[data-generate]')); });
+  // The models ticked last are ticked again on the next prompt page (this browser only); the very first time none is.
+  const rememberedModels = () => { try { return JSON.parse(localStorage.getItem('llm:models')) || []; } catch (e) { return []; } };
+  document.querySelectorAll('[data-llm-model]').forEach((c) => { c.checked = rememberedModels().includes(c.value); });
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-llm-model]')) return;
+    localStorage.setItem('llm:models', JSON.stringify([...document.querySelectorAll('[data-llm-model]:checked')].map((c) => c.value)));
+    syncGenerate(e.target.closest('.llm-generate').querySelector('[data-generate]'));
+  });
   document.addEventListener('llm-status', (e) => {
     gatewayOff = !e.detail.online;
     syncAllGenerate();
+    if (gatewayOff) document.querySelectorAll('details.by-hand').forEach((d) => { d.open = true; });  // the way by hand is the only one left
     document.querySelectorAll('.prompt-actions [data-generate]').forEach((b) => b.classList.toggle('primary-fixed', !gatewayOff));
     document.querySelectorAll('.prompt-actions [data-copy]').forEach((b) => { b.classList.toggle('secondary', !gatewayOff); b.classList.toggle('primary-fixed', gatewayOff); });
   });

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Briefings · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, paste_card, repair_button, llm_chip %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, paste_card, repair_button, llm_chip, by_hand %}
 <h1>Briefing</h1>
 {% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
@@ -12,11 +12,15 @@
 {% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> It is in your clipboard.</p>{% endif %}
 {% if not valid %}
 {% call guide() %}
-{% if gateway_models %}<li>{{ _("Tick one or more models, then press Generate: the prompt is sent to their web chats for you, and in a minute or two you are taken to their answers.") }}</li>{% endif %}
-<li>{{ _("Or by hand: open ChatGPT or Claude") if gateway_models else _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
+{% if gateway_models %}
+<li>{{ _("Tick one or more models, then press Generate: the prompt is sent to their web chats for you, and in a minute or two you are taken to their answers.") }}</li>
+<li>{{ _("Prefer to do it yourself? Open the card Do it by hand instead below: the links to the chats, the copy of the prompt and the box for the reply.") }}</li>
+{% else %}
+<li>{{ _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
 <li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
 <li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
 <li>{{ _("Copy the entire reply, name the model below, then press Paste your answer: it is read from your clipboard and checked.") }}</li>
+{% endif %}
 {% endcall %}
 {% else %}
 {% call guide() %}
@@ -26,21 +30,21 @@
 {% endif %}
 <div class="card">
   <div class="card-head">
-    <h2 class="card-title">{{ p.as_of_utc|day }} <small>{{ _("weekly") if p.profile == "weekly" else _("daily") }} · {{ p.pack_id }}</small></h2>
-    <div class="toolbar">
-      {{ generate_picker("/llm/generate", {"pack_id": p.pack_id}, "secondary" if valid else "fixed", "Generate again with {model}" if valid else "Generate with {model}", "Generate again with {n} models" if valid else "Generate with {n} models") }}
-      <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
-      <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
-    </div>
+    <h2 class="card-title">{{ p.as_of_utc|day }} <small>{{ _("weekly") if p.profile == "weekly" else _("daily") }}</small></h2>
+    {% if not valid %}<div class="toolbar">
+      {{ generate_picker("/llm/generate", {"pack_id": p.pack_id}, "fixed", "Generate with {model}", "Generate with {n} models") }}
+      {% if not gateway_models %}<button type="button" data-copy="#prompt" class="primary-fixed">{{ _("Copy the prompt again") }}</button>{% endif %}
+    </div>{% endif %}
   </div>
-  <p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/briefings">Back to the Briefings</a></p>
-  <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+  <p class="note flush"><a href="/briefings">{{ _("Back to the Briefings") }}</a></p>
+  <details class="tech"><summary>{{ _("Technical details") }}</summary>
+    <p class="note">{{ _("Data of {date}, prompt {contract}, pack {pack_id}.", date=p.as_of_utc|local, contract=p.contract, pack_id=p.pack_id) }}</p>
+    <details><summary>{{ _("The pack") }}</summary><pre>{{ p.pack_text }}</pre></details>
+    <details><summary>{{ _("The whole prompt (rules, task, output contract, pack)") }}</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+  </details>
   {{ llm_chip() }}
 </div>
 {% with j = llm %}{% include "_llm_job.html" %}{% endwith %}
-
-{{ paste_card(p.pack_id, model_names) }}
 
 {% if shown is not none %}
 {% set a = valid[shown] %}
@@ -71,13 +75,17 @@
   </div>
   <p class="error" role="alert">The answer was not accepted. Problems found:</p>
   <ul>{% for e in a.errors %}<li>{{ e }}</li>{% endfor %}</ul>
-  <p>Paste this in the same conversation to get a corrected answer, then paste the new reply above.</p>
+  <p>Paste this in the same conversation to get a corrected answer, then paste the new reply in the box to paste the answer.</p>
   <pre id="repair-{{ a.answer_id }}">{{ a.repair }}</pre>
   {% set fix = repair_button({"pack_id": p.pack_id, "answer_id": a.answer_id}, a.model_label) %}
     <div class="toolbar">{{ fix }}
       <button type="button" data-copy="#repair-{{ a.answer_id }}"{% if fix %} class="secondary"{% endif %}>Copy the repair prompt</button></div>
 </div>
 {% endfor %}
+{% if valid %}{{ by_hand(p.pack_id, model_names, _("Ask another model, or paste its answer"), copied, true) }}
+{% elif gateway_models %}{{ by_hand(p.pack_id, model_names, _("Do it by hand instead"), copied) }}
+{% else %}{{ paste_card(p.pack_id, model_names) }}{% endif %}
+<form method="post" action="/research/pack/delete" class="gap-top" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">{{ _("Delete the pack") }}</button></form>
 {% endif %}
 {% from "_macros.html" import words %}{{ words("term_pack", "term_prompt", "term_verdict", "term_conviction") }}
 {% endblock %}

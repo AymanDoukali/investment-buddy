@@ -1,22 +1,27 @@
 {% extends "base.html" %}
 {% block title %}LLM answer · {% endblock %}
 {% block content %}
-{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, paste_card, llm_chip %}
+{% from "_macros.html" import steps, problem, empty_state, guide, llm_links, generate_picker, paste_card, llm_chip, by_hand %}
 <h1>LLM answer</h1>
 {% if error %}{{ problem(error) }}{% endif %}
 {% if not data %}
   {{ empty_state(_("This pack is not stored"), _("It was deleted, or its prompt was never copied. Start again from the LLM analysis page."), "/research", _("Open LLM analysis")) }}
 {% else %}
 {% set p = data.pack %}
-{{ steps(4 if data.answers|selectattr("valid")|list else 3, "Read" if data.kind == "triage" else "Decide") }}
+{% set valid = data.answers|selectattr("valid")|list %}
+{{ steps(4 if valid else 3, "Read" if data.kind == "triage" else "Decide") }}
 {% if copied %}<p class="card ok" role="status"><strong>Prompt copied ✓</strong> It is in your clipboard.</p>{% endif %}
-{% if not data.answers|selectattr("valid")|list %}
+{% if not valid %}
 {% call guide() %}
-{% if gateway_models %}<li>{{ _("Tick one or more models, then press Generate: the prompt is sent to their web chats for you, and in a minute or two you are taken to their answers.") }}</li>{% endif %}
-<li>{{ _("Or by hand: open ChatGPT or Claude") if gateway_models else _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
+{% if gateway_models %}
+<li>{{ _("Tick one or more models, then press Generate: the prompt is sent to their web chats for you, and in a minute or two you are taken to their answers.") }}</li>
+<li>{{ _("Prefer to do it yourself? Open the card Do it by hand instead below: the links to the chats, the copy of the prompt and the box for the reply.") }}</li>
+{% else %}
+<li>{{ _("Open ChatGPT or Claude") }} {{ llm_links() }}</li>
 <li>{{ _("Paste the prompt and send it. It is already in your clipboard if you pressed Copy the prompt; otherwise press Copy the prompt again.") }}</li>
 <li>{{ _("Wait for the whole reply. The model has to search the web: an answer that did not is not counted in the joint opinion.") }}</li>
 <li>{{ _("Copy the entire reply, name the model below, then press Paste your answer: it is read from your clipboard and checked.") }}</li>
+{% endif %}
 {% endcall %}
 {% elif data.kind == "triage" %}
 {% call guide() %}
@@ -38,26 +43,36 @@
 {% endif %}
 <div class="card">
   <div class="card-head">
-    <h2 class="card-title">{{ p.ticker }} <small>{{ p.isin or "n/a" }} · {{ p.pack_id }}</small></h2>
-    <div class="toolbar">
-      {{ generate_picker("/llm/generate", {"pack_id": p.pack_id}, "secondary" if data.answers|selectattr("valid")|list else "fixed", "Generate again with {model}" if data.answers|selectattr("valid")|list else "Generate with {model}", "Generate again with {n} models" if data.answers|selectattr("valid")|list else "Generate with {n} models") }}
-      <button type="button" data-copy="#prompt" class="secondary">Copy the prompt again</button>
-      <form method="post" action="/research/pack/delete" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">Delete the pack</button></form>
-    </div>
+    <h2 class="card-title">{{ data.name or p.ticker }} <small>{% if data.name %}{{ p.ticker }}{% if p.isin %} · {% endif %}{% endif %}{{ p.isin or ("" if data.name else "n/a") }}</small></h2>
+    {% if not valid %}<div class="toolbar">
+      {{ generate_picker("/llm/generate", {"pack_id": p.pack_id}, "fixed", "Generate with {model}", "Generate with {n} models") }}
+      {% if not gateway_models %}<button type="button" data-copy="#prompt" class="primary-fixed">{{ _("Copy the prompt again") }}</button>{% endif %}
+    </div>{% endif %}
   </div>
-  {% if data.kind == "triage" %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile }}</strong>. <a href="/research/triage?{{ {'profile': p.profile}|urlencode }}">Back to the triage</a></p>
-  {% elif data.kind == "portfolio_review" %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>. <a href="/research/review">Back to the portfolio review</a></p>
-  {% else %}<p>Data of <strong>{{ p.as_of_utc|local }}</strong>, prompt <strong>{{ p.contract }}</strong>, screen profile <strong>{{ p.profile or _("no screen") }}</strong>, <strong>{{ _("held") if data.held else _("not held") }}</strong>. <a href="/research">Back to the LLM analysis</a></p>{% endif %}
-  <details><summary>The pack</summary><pre>{{ p.pack_text }}</pre></details>
-  <details><summary>The whole prompt (rules, task, output contract, pack)</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+  {% if data.kind == "triage" %}<p class="note flush"><a href="/research/triage?{{ {'profile': p.profile}|urlencode }}">{{ _("Back to the triage") }}</a></p>
+  {% elif data.kind == "portfolio_review" %}<p class="note flush"><a href="/research/review">{{ _("Back to the portfolio review") }}</a></p>
+  {% else %}<p class="note flush">{{ _("held") if data.held else _("not held") }}{% if p.profile %} · {{ _("screen profile {profile}", profile=p.profile) }}{% endif %} · <a href="/research">{{ _("Back to the LLM analysis") }}</a></p>{% endif %}
+  <details class="tech"><summary>{{ _("Technical details") }}</summary>
+    <p class="note">{{ _("Data of {date}, prompt {contract}, pack {pack_id}.", date=p.as_of_utc|local, contract=p.contract, pack_id=p.pack_id) }}</p>
+    <details><summary>{{ _("The pack") }}</summary><pre>{{ p.pack_text }}</pre></details>
+    <details><summary>{{ _("The whole prompt (rules, task, output contract, pack)") }}</summary><pre id="prompt">{{ p.prompt_text }}</pre></details>
+  </details>
   {{ llm_chip() }}
 </div>
 {% with j = llm %}{% include "_llm_job.html" %}{% endwith %}
 
-{{ paste_card(p.pack_id, model_names) }}
+{% if not valid %}
+{% if gateway_models %}{{ by_hand(p.pack_id, model_names, _("Do it by hand instead"), copied) }}
+{% else %}{{ paste_card(p.pack_id, model_names) }}{% endif %}
+{% endif %}
 
 {% if data.consensus %}{% include ({"triage": "_research_triage_joint.html", "portfolio_review": "_research_review_joint.html"}.get(data.kind, "_research_consensus.html")) %}{% endif %}
 {% for a in data.answers %}{% include "_research_card.html" %}{% endfor %}
+
+{% if valid %}
+{{ by_hand(p.pack_id, model_names, _("Ask another model, or paste its answer"), copied, true) }}
+{% endif %}
+<form method="post" action="/research/pack/delete" class="gap-top" data-confirm="{{ _('Delete this pack and all its answers?') }}"><input type="hidden" name="pack_id" value="{{ p.pack_id }}"><button class="secondary">{{ _("Delete the pack") }}</button></form>
 {% endif %}
 {% from "_macros.html" import words %}{{ words("term_pack", "term_prompt", "term_verdict", "term_conviction", "term_thesis", "term_kill", "term_entry", "term_max_buy", "term_p_beat") }}
 {% endblock %}

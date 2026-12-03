@@ -846,8 +846,8 @@ Answer
 	Réponse
 The answer was not accepted. Problems found:
 	La réponse n'a pas été acceptée. Problèmes trouvés :
-Paste this in the same conversation to get a corrected answer, then paste the new reply above.
-	Collez ceci dans la même conversation pour obtenir une réponse corrigée, puis collez la nouvelle réponse plus haut.
+Paste this in the same conversation to get a corrected answer, then paste the new reply in the box to paste the answer.
+	Collez ceci dans la même conversation pour obtenir une réponse corrigée, puis collez la nouvelle réponse dans la zone « Coller la réponse ».
 Copy the repair prompt
 	Copier le prompt de correction
 Decision of the model
@@ -940,12 +940,6 @@ LLM answer ·
 	Réponse LLM ·
 Copy the prompt again
 	Copier à nouveau le prompt
-Data of
-	Données du
-, prompt
-	, prompt
-, screen profile
-	, profil de screen
 Back to the LLM analysis
 	Retour à l'analyse LLM
 Paste the answer
@@ -1190,8 +1184,6 @@ Dropped by
 	Écartée par
 The screen as a whole, by model
 	Le screening dans son ensemble, par modèle
-{{ p.as_of_utc|local }}
-	{{ p.as_of_utc|local }}
 Back to the triage
 	Retour au tri
 An analysis is a point of view of its date: build a new pack before acting on it.
@@ -2725,6 +2717,18 @@ Paste by hand instead
 	Coller à la main
 Copy the entire reply, name the model below, then press Paste your answer: it is read from your clipboard and checked.
 	Copiez toute la réponse, nommez le modèle ci-dessous, puis appuyez sur Coller votre réponse : elle est lue dans votre presse-papiers et vérifiée.
+Prefer to do it yourself? Open the card Do it by hand instead below: the links to the chats, the copy of the prompt and the box for the reply.
+	Vous préférez le faire vous-même ? Ouvrez la carte « Le faire à la main » plus bas : les liens vers les chats, la copie du prompt et la zone pour la réponse.
+Do it by hand instead
+	Le faire à la main
+Ask another model, or paste its answer
+	Interroger un autre modèle, ou coller sa réponse
+By hand:
+	À la main :
+screen profile {profile}
+	profil de screen {profile}
+Data of {date}, prompt {contract}, pack {pack_id}.
+	Données du {date}, prompt {contract}, dossier {pack_id}.
 
 [js]
 Light mode

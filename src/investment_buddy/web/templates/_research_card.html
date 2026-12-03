@@ -10,7 +10,7 @@
   {% if not a.valid %}
     <p class="error" role="alert">The answer was not accepted. Problems found:</p>
     <ul>{% for e in a.errors %}<li>{{ e }}</li>{% endfor %}</ul>
-    <p>Paste this in the same conversation to get a corrected answer, then paste the new reply above.</p>
+    <p>Paste this in the same conversation to get a corrected answer, then paste the new reply in the box to paste the answer.</p>
     <pre id="repair-{{ a.answer_id }}">{{ a.repair }}</pre>
     {% set fix = repair_button({"pack_id": data.pack.pack_id, "answer_id": a.answer_id}, a.model_label) %}
       <div class="toolbar">{{ fix }}
