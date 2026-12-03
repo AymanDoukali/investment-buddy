@@ -26,6 +26,7 @@
                      ("Find ideas", [("screening", "Screening"), ("etfs", "ETFs"), ("watchlist", "Watchlist")]),
                      ("Analyses", [("research", "LLM analysis"), ("results", "After the results"), ("briefings", "Briefings")]),
                      ("System results", [("performance", "Performance"), ("track_record", "Track record"), ("follow", "Follow-up")])] %}
+  {% set short = {"Today": "Today", "My portfolio": "Portfolio", "Find ideas": "Ideas", "Analyses": "Analyses", "System results": "Results"} %}  {# the label of the bar at the foot of a phone #}
   {% set icons = {"Today": "today", "My portfolio": "portfolio", "Find ideas": "search", "Analyses": "chat", "System results": "trend", "sync": "refresh", "raw_data": "database", "glossary": "info"} %}
   {% set tools = [("sync", "Sync"), ("raw_data", "Raw data"), ("glossary", "Glossary")] %}
   {% set here = namespace(tabs=none) %}
@@ -38,7 +39,7 @@
       {% with jobs = activity_jobs() %}{% include "_activity.html" %}{% endwith %}
       <div id="nav-links" class="nav-links">
         {% set n = todo_count() %}
-        {% for name, tabs in sections %}<a href="{{ url(tabs[0][0]) }}"{% if name == here.name %} aria-current="page"{% endif %}><span class="nav-label">{{ icon(icons[name]) }}{{ _(name) }}</span>{% if name == "Today" and n %}<span class="badge" aria-label="{{ _('{n} to do', n=n) }}">{{ n }}</span>{% endif %}</a>{% endfor %}
+        {% for name, tabs in sections %}<a href="{{ url(tabs[0][0]) }}"{% if name == here.name %} aria-current="page"{% endif %}><span class="nav-label">{{ icon(icons[name]) }}<span class="full">{{ _(name) }}</span><span class="short">{{ _(short[name]) }}</span></span>{% if name == "Today" and n %}<span class="badge" aria-label="{{ _('{n} to do', n=n) }}">{{ n }}</span>{% endif %}</a>{% endfor %}
       </div>
       <div class="nav-foot">
         <div class="nav-tools">{% for key, label in tools %}<a href="{{ url(key) }}"{% if page == key %} aria-current="page"{% endif %}>{{ icon(icons[key]) }}{{ _(label) }}</a>{% endfor %}</div>

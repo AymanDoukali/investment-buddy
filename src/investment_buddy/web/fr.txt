@@ -2729,6 +2729,8 @@ screen profile {profile}
 	profil de screen {profile}
 Data of {date}, prompt {contract}, pack {pack_id}.
 	Données du {date}, prompt {contract}, dossier {pack_id}.
+Ideas
+	Idées
 
 [js]
 Light mode

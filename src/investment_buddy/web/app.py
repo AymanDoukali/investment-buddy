@@ -62,6 +62,7 @@ templates.set_global("etf_columns", table_columns.etf_columns())  # the columns 
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
 templates.set_global("reason_label", explain.reason_label)  # the labels of the rejections and the warnings, in the language of the page
+templates.set_global("condition_label", explain.condition_label)  # "operating_margin_ttm >= 14" as "Operating margin >= 14"
 templates.set_global("field_title", explain.field_title)  # a capture field (gross_margin_ttm) by its plain title
 templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
 templates.set_global("static_v", lambda name: int((HERE / "static" / name).stat().st_mtime))

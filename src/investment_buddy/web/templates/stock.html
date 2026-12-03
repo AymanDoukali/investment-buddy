@@ -35,7 +35,7 @@
     {% if a %}
     <p>{{ verdict(a.action) }} <small>{{ _("conviction") }} <strong>{{ _(a.conviction) }}</strong> · {{ _("given on {date} ({days} days ago) by {model}", date=a.date|day, days=a.age_days, model=a.model) }}</small></p>
     {% if a.kill_met %}<p class="error" role="status">{{ _("a kill criterion is met: review the thesis") }}</p>{% endif %}
-    {% if a.met.entry %}<p><span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ a.met.entry|join(", ") }}</small></p>{% endif %}
+    {% if a.met.entry %}<p><span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{% for c in a.met.entry %}{{ condition_label(c) }}{{ ", " if not loop.last }}{% endfor %}</small></p>{% endif %}
     <p>{{ a.thesis }}</p>
     <p class="note">{% if a.max_buy_price is not none %}{{ _("Maximum buy price") }} <strong>{{ nfmt("%.2f", a.max_buy_price) }}</strong> {{ a.currency }} · {% endif %}{{ _("close then") }} {{ num(a.close, "%.2f") }} · {{ _("review by") }} {{ a.review_by|day }}</p>
     {% if a.age_days > 90 %}<p class="note">{{ _("This advice is old: prices and the company have moved since.") }}</p>{% endif %}

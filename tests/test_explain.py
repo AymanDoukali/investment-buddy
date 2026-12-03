@@ -57,3 +57,7 @@ def test_rejection_labels_are_written_in_the_language_of_the_page():
 
 def test_a_field_without_a_glossary_entry_takes_the_label_of_its_column():
     assert explain.field_title("gross_margin_ttm") == "Gross margin" and explain.field_title("no_such_field") == "no_such_field"
+
+
+def test_a_reached_condition_names_its_field_by_its_plain_title():
+    assert explain.condition_label("gross_margin_ttm >= 40") == "Gross margin >= 40" and explain.condition_label("a manual condition") == "a manual condition"

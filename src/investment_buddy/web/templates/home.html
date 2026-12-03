@@ -61,7 +61,7 @@
 <p class="note">The comparison with an ETF needs the history of the account value and your deposits: run a sync.</p>
 {% endif %}
 {{ gains_why() }}
-<p class="toolbar"><a class="btn secondary" href="/portfolio">See the portfolio</a><a class="btn secondary" href="/performance">See the performance</a></p>
+<p class="toolbar desk-only"><a class="btn secondary" href="/portfolio">See the portfolio</a><a class="btn secondary" href="/performance">See the performance</a></p>
 
 <div class="card" id="todo">
   <div class="card-head"><h2 class="card-title">To do</h2>{% if items %}<span class="tag">{{ items|length }}</span>{% endif %}</div>
@@ -76,10 +76,10 @@
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ nfmt("%.1f", i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "kill" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{{ i.kill|join(", ") }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{% for c in i.kill %}{{ condition_label(c) }}{{ ", " if not loop.last }}{% endfor %}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Review</a>
       {% elif i.kind == "entry" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{{ i.entry|join(", ") }}</small></div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag ok">{{ _("an entry condition is met") }}</span> <small>{% for c in i.entry %}{{ condition_label(c) }}{{ ", " if not loop.last }}{% endfor %}</small></div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "chance" %}
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ _("close {close} under the maximum {max} {currency}, analysis of {days} days ago, expected return {ret} %", close=nfmt("%.2f", i.close), max=nfmt("%.2f", i.max), currency=i.currency, days=i.age_days, ret=nfmt("%.0f", i.expected_return)) }}</small></div>

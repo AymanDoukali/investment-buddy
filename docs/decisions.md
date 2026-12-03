@@ -608,3 +608,10 @@ Context: different models give different estimates and decisions on the same pac
 - D7: on the page of a pack, with a gateway, only Generate is visible before an answer; the way by hand (links to the chats, copy of the prompt, box to paste the reply) is a folded card "Do it by hand instead", opened by itself after a Copy or when the gateway is found offline. Without a gateway the page is as before.
 - D8: the models ticked for Generate are remembered in this browser (`localStorage` key `llm:models`) and ticked again on the next prompt page; the very first time none is ticked (decision of 2026-12-01 kept).
 - D9: once a valid answer exists, the page of a pack shows the joint opinion and the answers first; "Ask another model, or paste its answer" (Generate again, links, copy, paste) is folded under them, and "Delete the pack" is the last line. The header names the company (`research_answer.pack_name`, read from the pack text), the pack id, the contract and the date go in "Technical details".
+
+## 2026-12-03 — Increment 12: a phone shows the essentials first
+
+- D4 applied: at 700 px and under, the five sections are a bar at the foot of the screen (icon and a short label: Today, Portfolio, Ideas, Analyses, Results; the badge of the to-do count stays on Today); the top bar keeps the logo and a Menu button that opens only the tools, the theme and the language. Between 700 and 1000 px the top menu is unchanged. The fixed Generate button and the toasts sit above the bar (`--bar-h`).
+- The figures of a page (`.stats`) are the lines of one card on a phone instead of one tall card each; on Today the "See the portfolio / performance" buttons are hidden there (the bar leads to them).
+- A row of tabs wider than the screen fades on the right while a tab is out of sight, and opens on the current tab (`ui.js`).
+- Today and the stock page write a reached condition with the plain title of its field (`explain.condition_label`).

@@ -62,6 +62,7 @@ nav.side .nav-tools a:hover, nav.side .nav-tools a[aria-current] { color: #fff; 
 .tabs { display: flex; gap: var(--s1); overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 0 var(--s5); }
 .tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--s4); white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--t), border-color var(--t); }
 .tabs a:hover { color: var(--ink); }
+.tabs.more { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); } /* ui.js: a tab is still out of sight on the right */
 .tabs a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .theme-toggle, .lang-toggle { width: 100%; background: transparent; color: var(--side-ink); border-color: var(--side-line); }
 .lang-toggle { margin-top: var(--s2); }
@@ -147,6 +148,7 @@ p.note + .card { margin-top: var(--s4); } /* a note right above a card does not 
 button .icon, .btn .icon { width: 1.1em; height: 1.1em; margin-left: var(--s1); }
 nav.side .nav-label { display: flex; align-items: center; gap: var(--s3); }
 nav.side .nav-label .icon { opacity: .85; }
+nav.side .nav-label .short { display: none; }
 nav.side .nav-tools a { justify-content: flex-start; }
 nav.side .nav-tools .icon { width: 1.1em; height: 1.1em; }
 #page-bar { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; background: var(--accent); opacity: 0; transform: scaleX(0); transform-origin: left; pointer-events: none; }
@@ -161,9 +163,9 @@ body.loading main { opacity: .7; transition: opacity var(--t); }
 .skeleton i:nth-child(3) { width: 60%; }
 @keyframes pulse { 50% { opacity: .45; } }
 @media (max-width: 700px) {
-  button.primary-fixed { position: fixed; z-index: 40; left: var(--s4); right: var(--s4); bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); min-height: 52px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
-  main:has(.primary-fixed) { padding-bottom: 96px; }
-  body:has(.primary-fixed) #toasts { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  button.primary-fixed { position: fixed; z-index: 40; left: var(--s4); right: var(--s4); bottom: calc(var(--bar-h) + var(--s3) + env(safe-area-inset-bottom, 0px)); min-height: 52px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+  main:has(.primary-fixed) { padding-bottom: calc(var(--bar-h) + 96px); }
+  body:has(.primary-fixed) #toasts { bottom: calc(var(--bar-h) + 80px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* The Generate buttons: the mark of the gateway (grey when off: it is a choice to start it, not a fault), and the buttons that give way to the card of a job that runs */
@@ -378,3 +380,26 @@ button.linklike { min-height: 0; padding: 0; border: 0; background: none; color:
 .colpop-row input[type=text] { flex: 1 1 4rem; width: 4rem; }
 p.answer { font-size: var(--fs-md); font-weight: 600; margin: var(--s3) 0 var(--s4); }
 p.profile-line { margin: 0 0 var(--s4); }
+
+/* A phone (700px and under): the five sections are a bar at the foot of the screen, in reach of the thumb; the top bar keeps the logo and a Menu button for the tools, the theme and the language.
+   The figures of a page are lines of one card instead of one tall card each, so the first screen holds the figures and the to-do list. */
+@media (max-width: 700px) {
+  :root { --bar-h: 60px; }
+  .desk-only { display: none; }
+  body { padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px)); }
+  .nav-links { position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; flex: none; flex-direction: row; background: var(--side); border-top: 1px solid var(--side-line); padding: 0 var(--s1) env(safe-area-inset-bottom, 0px); }
+  .nav-links, nav.open .nav-links { display: flex; }
+  nav.side .nav-links a { position: relative; flex: 1 1 0; min-width: 0; justify-content: center; min-height: var(--bar-h); padding: var(--s1) 2px; border-radius: 0; font-size: var(--fs-xs); text-align: center; }
+  nav.side .nav-links a[aria-current] { box-shadow: inset 0 3px 0 var(--accent); }
+  nav.side .nav-label { flex-direction: column; gap: 2px; }
+  nav.side .nav-label .full { display: none; }
+  nav.side .nav-label .short { display: inline; }
+  nav.side .nav-links .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; line-height: 18px; }
+  body #toasts { bottom: calc(var(--bar-h) + var(--s3) + env(safe-area-inset-bottom, 0px)); }
+  .stats { display: block; padding: var(--s1) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .stats .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); align-items: baseline; padding: var(--s3) 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .stats .stat + .stat { border-top: 1px solid var(--line); }
+  .stats .stat .label { margin: 0; }
+  .stats .stat .value { margin: 0; font-size: var(--fs-lg); text-align: right; }
+  .stats .stat .sub { grid-column: 1 / -1; margin-top: var(--s1); }
+}

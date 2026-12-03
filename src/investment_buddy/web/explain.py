@@ -72,6 +72,12 @@ def field_title(field: str) -> str:
     return tr(label).removesuffix(" %") if label else field
 
 
+def condition_label(text: str) -> str:
+    """A reached condition written "field op value" (portfolio.py) with the plain title of its field; anything else as it is."""
+    m = re.match(r"^(\w+) (>=|<=|>|<|=) (.+)$", text)
+    return f"{field_title(m[1])} {m[2]} {m[3]}" if m else text
+
+
 def reason_label(text: str) -> str:
     """The rejection labels and the warnings that screening.evaluate and etf.evaluate write ("a; b (detail)"), in the language of the page. A whole
     label that has a translation is used as it is; the ones that carry a field name (a gate, a missing figure) put its plain title in the sentence."""

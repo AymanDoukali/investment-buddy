@@ -291,6 +291,13 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
+  // A row of tabs wider than the screen fades on the right while a tab is out of sight, and opens on the current tab.
+  document.querySelectorAll('.tabs').forEach((t) => {
+    const fade = () => t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
+    t.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    fade(); t.addEventListener('scroll', fade, { passive: true }); window.addEventListener('resize', fade);
+  });
+
   // The Generate buttons. A button inside .llm-generate stays off until a model is ticked, and says so (data-wait) or names the model (data-ready) or counts them (data-ready-many); one without
   // boxes (the correction of a refused answer) only follows the state of the gateway. The state is what the Check the gateway button last found: off, every button stays off (the line
   // beside them says why) and, on a page that prepares a prompt, the Copy button takes the strong place.
