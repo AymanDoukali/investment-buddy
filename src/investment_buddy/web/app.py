@@ -62,6 +62,7 @@ templates.set_global("etf_columns", table_columns.etf_columns())  # the columns 
 templates.set_global("explain", explain.explain)  # plain-language texts of the filters (docs/filters.md, filters.fr.md)
 templates.set_global("explain_reason", explain.reason)
 templates.set_global("reason_label", explain.reason_label)  # the labels of the rejections and the warnings, in the language of the page
+templates.set_global("sync_text", lambda m: _sync_text(m))
 templates.set_global("condition_label", explain.condition_label)  # "operating_margin_ttm >= 14" as "Operating margin >= 14"
 templates.set_global("field_title", explain.field_title)  # a capture field (gross_margin_ttm) by its plain title
 templates.set_global("term_id", itertools.count().__next__)  # a unique id for each popover of a page
@@ -193,6 +194,12 @@ def _onboarding(conn: sqlite3.Connection | None, synced: bool) -> list[dict]:
         synced, all(c["at"] for c in ig_catalog.view(conn)), ledger["credits"]["by_role"]["unclassified"]["count"] if ledger else None,
         conn.execute("SELECT 1 FROM screener_run LIMIT 1").fetchone() is not None,
         conn.execute("SELECT 1 FROM research_response WHERE valid = 1 LIMIT 1").fetchone() is not None)
+
+
+def _sync_text(message: str) -> str:
+    """The message of a run as it was stored. A partial one is "Snapshot stored, but <what went wrong>": its beginning is translated, its details come from the collector and stay as they are."""
+    head = "Snapshot stored, but "
+    return tr(head + "{issues}", issues=message[len(head):]) if message.startswith(head) else tr(message)
 
 
 def _pct(ratio: str) -> str:
@@ -1571,7 +1578,7 @@ def alert() -> str | None:
     s = v["status"]
     if s and s["state"] == "finished" and s["outcome"] != "success":
         tries = tr(" after {n} attempts", n=s["attempts"]) if s.get("attempts", 1) > 1 else ""
-        return tr("Last sync: {outcome}{tries}. {message}", outcome=tr(s["outcome"]), tries=tries, message=tr(s["message"]))
+        return tr("Last sync: {outcome}{tries}. {message}", outcome=tr(s["outcome"]), tries=tries, message=_sync_text(s["message"]))
     if v["age_hours"] is not None and v["age_hours"] > _cfg.schedule.alert_after_hours:
         return tr("No snapshot for {h} h.", h=round(v["age_hours"]))
     return _screener_alert()
@@ -1634,7 +1641,17 @@ def _sync_panel(request: Request, note: str | None = None):
 
 @app.get("/sync")
 def sync(request: Request):
-    return templates.TemplateResponse(request, "sync.html", {"page": "sync", "v": sync_view(), "note": None})
+    gaps = None
+    if db.DB_PATH.exists():  # a page load never creates nor migrates the database
+        try:
+            conn = db.connect(migrate=False)
+            try:
+                gaps = history.snapshot_gaps(conn)
+            finally:
+                conn.close()
+        except (RuntimeError, sqlite3.Error):
+            gaps = None  # the gaps are a bonus of the page: without them it stays as it was
+    return templates.TemplateResponse(request, "sync.html", {"page": "sync", "v": sync_view(), "note": None, "gaps": gaps})
 
 
 @app.get("/sync/status")

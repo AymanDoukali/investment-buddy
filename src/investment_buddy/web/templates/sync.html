@@ -6,5 +6,12 @@
 <details class="howto" data-howto="sync"><summary>How it works</summary><p class="note">One click runs Edge in the background on your IG session, loads the portfolio, activity and orders pages and stores a snapshot, then fetches the reference ETF prices once a day.
   An expired session is renewed with the login from .env.</p></details>
 {% include "_sync_panel.html" %}
+{% if gaps and gaps.count > 1 %}
+<details class="card"><summary>{{ _("Days without a snapshot") }} <span class="tag{{ ' bad' if gaps.days }}">{{ gaps.days|length }}</span></summary>
+  {% if gaps.days %}<p>{{ _("{n} day(s) between the first and the last snapshot ({count} snapshots): {days}", n=gaps.days|length, count=gaps.count, days=gaps.days|map("day")|join(", ")) }}</p>
+  {% else %}<p class="empty">{{ _("None between the first and the last of the {count} snapshots.", count=gaps.count) }}</p>{% endif %}
+  <p class="note">{{ _("A day without a snapshot stays a hole: nothing is filled in. Run a sync to add today's.") }}</p>
+</details>
+{% endif %}
 <details class="howto" data-howto="sync-auto"><summary>Advanced</summary><p class="note">To watch a run or log in by hand, run <code>uv run python -m investment_buddy.collect --visible</code> in a terminal.</p></details>
 {% endblock %}

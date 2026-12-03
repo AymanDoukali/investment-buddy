@@ -318,13 +318,13 @@ def packs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     """The stored packs, newest first, each with its status: waiting for a valid answer, to decide (a valid answer and no reply of the owner
     yet), or done. A triage has no decision, so a valid answer finishes it. STATUS_ORDER is the order the pages group them in."""
     rows = [dict(r) for r in conn.execute(
-        "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "
+        "SELECT p.pack_id, p.ticker, p.contract, p.as_of_utc, substr(p.pack_text, instr(p.pack_text, '- instrument: '), 240) AS head, (SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id) AS answers, "
         "(SELECT COUNT(*) FROM research_response r WHERE r.pack_id = p.pack_id AND r.valid = 1) AS valid, "
         "(SELECT COUNT(*) FROM decision d JOIN research_response r USING (answer_id) WHERE r.pack_id = p.pack_id) "
         "+ (SELECT COUNT(*) FROM consensus_decision c WHERE c.pack_id = p.pack_id) AS decisions FROM research_pack p "
         "WHERE p.contract NOT LIKE 'market_brief/%' ORDER BY p.stored_at_utc DESC LIMIT ?", (limit,))]
     for r in rows:
-        r["kind"] = r["contract"].split("/")[0]
+        r["kind"], r["name"] = r["contract"].split("/")[0], pack_name(r.pop("head"))
         r["status"] = "waiting" if not r["valid"] else "done" if r["decisions"] or r["kind"] == "triage" else "to_decide"
     return rows
 

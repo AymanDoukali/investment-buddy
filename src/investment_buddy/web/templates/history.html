@@ -12,6 +12,7 @@
   <h2 class="card-title">Price of a position</h2>
   <div class="toolbar">
     <label for="position-select">Instrument <select id="position-select"></select></label>
+    <a id="stock-link" href="#" hidden>{{ _("Open the page of this stock") }}</a>
   </div>
   <div id="price-chart" class="chart" role="img" aria-label="Price of the selected position with its average cost and quantity"></div>
   <details>
@@ -26,15 +27,6 @@
     {{ q.matching }} of {{ q.positions }} positions at the latest snapshot{% if q.wrong %} (differs: {{ q.wrong|join(", ") }}){% endif %}.</p>{% endif %}
   {% for w in data.positions.cost_warnings %}<p class="error">{{ w }}</p>{% endfor %}
 </div>
-<details class="card">
-  <summary>Days without a snapshot <span class="tag{{ " bad" if data.missing_days }}">{{ data.missing_days|length }}</span></summary>
-  {% if data.missing_days %}
-  <p>{{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots):
-    {{ data.missing_days|join(", ") }}</p>
-  {% else %}
-  <p class="empty">None between the first and the last of the {{ data.snapshot_count }} snapshots.</p>
-  {% endif %}
-</details>
 <script id="history-data" type="application/json">{{ data|tojson }}</script>
 <script src="/static/echarts.min.js"></script>
 <script src="/static/charts.js?v={{ static_v('charts.js') }}"></script>

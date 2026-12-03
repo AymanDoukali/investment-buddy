@@ -319,22 +319,10 @@ Your portfolio is IG's daily value (from {{ d.first_point|day }}). A shadow line
 	Votre portefeuille est la valeur quotidienne d'IG (à partir du {{ d.first_point|day }}). Une ligne témoin est ce que vaudraient les mêmes crédits, aux mêmes dates, placés dans cet ETF, valorisés jusqu'à son dernier jour clôturé. L'escalier en pointillés est l'argent que vous avez versé.
 Portfolio against the shadow portfolios
 	Portefeuille face aux portefeuilles témoins
-Portfolio <small>{{ d.ref.end|day }}</small>
-	Portefeuille <small>{{ d.ref.end|day }}</small>
-Read on {{ d.ref.end|day }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.
-	Lu au {{ d.ref.end|day }}, jour où s'arrêtent les prix de référence (dernier jour clôturé). L'impôt estimé est celui du dernier relevé.
-The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ nfmt('%.2f %%', d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until|day }}.
-	Les mêmes crédits aux mêmes dates placés dans cet ETF : chacun achète à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, coût de {{ nfmt('%.2f %%', d.shadow_cost * 100) }} par achat. Valorisé à la clôture du {{ s.priced_until|day }}.
-Shadow {{ s.symbol.split(":")[-1] }}
-	Témoin {{ s.symbol.split(":")[-1] }}
 Gain after estimated tax
 	Gain après impôt estimé
-Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point|day }}.
-	Enchaîne les valeurs quotidiennes d'IG, chaque crédit étant retiré dès le jour où il arrive. À partir du {{ d.first_point|day }}.
 Time-weighted return
 	Rendement pondéré par le temps
-Yearly rate that makes the money in grow to today's value, each credit counted from its own date.
-	Taux annuel qui fait croître l'argent investi jusqu'à la valeur d'aujourd'hui, chaque crédit étant compté depuis sa propre date.
 Money-weighted return (XIRR, per year)
 	Rendement pondéré par les flux (XIRR, par an)
 Portfolio minus shadow (gain)
@@ -373,12 +361,8 @@ Tax due
 	Impôt dû
 Loss carried
 	Moins-value reportée
-A net loss is carried forward and offsets later gains.
-	Une moins-value nette est reportée et compense les gains suivants.
 Tax credit
 	Crédit d'impôt
-What the carried loss could save later.
-	Ce que la moins-value reportée pourrait économiser plus tard.
 No sale yet.
 	Aucune vente pour l'instant.
 Estimate at {{ nfmt("%.1f %%", t.rate * 100) }}, dividends included (added to the gains and offset by the losses; a tax already withheld abroad is not modelled).
@@ -459,10 +443,6 @@ The rebuilt quantity equals IG's for {{ q.matching }} of {{ q.positions }} posit
 	(diffère : {{ q.wrong|join(", ") }})
 Days without a snapshot
 	Jours sans relevé
-{{ data.missing_days|length }} day(s) between the first and the last snapshot ({{ data.snapshot_count }} snapshots): {{ data.missing_days|join(", ") }}
-	{{ data.missing_days|length }} jour(s) entre le premier et le dernier relevé ({{ data.snapshot_count }} relevés) : {{ data.missing_days|join(", ") }}
-None between the first and the last of the {{ data.snapshot_count }} snapshots.
-	Aucun entre le premier et le dernier des {{ data.snapshot_count }} relevés.
 
 # Orders
 Filled orders
@@ -1268,8 +1248,6 @@ No order in the last 7 days.
 	Aucun ordre ces 7 derniers jours.
 To do
 	À faire
-Dividends received in the year: they are added to the realized gains and offset by the losses before the tax is computed.
-	Dividendes reçus dans l'année : ils s'ajoutent aux plus-values réalisées et se compensent avec les pertes avant le calcul de l'impôt.
 After the results ·
 	Après les résultats ·
 After the results
@@ -2737,6 +2715,22 @@ over the cap of {cap} %
 	au-dessus du plafond de {cap} %
 The line marks the cap of a sector ({cap} %). A cap only stops new buying: nothing is sold for it. Sectors are TradingView's, known for {known} % of the account; the ETFs ({etf} %) are not looked through.
 	Le trait marque le plafond d'un secteur ({cap} %). Un plafond n'empêche que les nouveaux achats : rien n'est vendu à cause de lui. Les secteurs sont ceux de TradingView, connus pour {known} % du compte ; les ETF ({etf} %) ne sont pas décomposés.
+Shadow {etf}
+	Témoin {etf}
+Read on {date}, the last closed day of the reference prices; the estimated tax is the one of the latest snapshot. A shadow buys, for each credit, at the mean of the open and the close of the first trading day on or after it, at a cost of {cost} per purchase; the time-weighted return chains IG's daily values from {first}, each credit removed from the day it arrives.
+	Lu au {date}, dernier jour clôturé des prix de référence ; l'impôt estimé est celui du dernier relevé. Un témoin achète, pour chaque crédit, à la moyenne de l'ouverture et de la clôture du premier jour de bourse à cette date ou après, avec un coût de {cost} par achat ; le rendement pondéré par le temps enchaîne les valeurs quotidiennes d'IG à partir du {first}, chaque crédit étant retiré dès le jour où il arrive.
+{n} day(s) between the first and the last snapshot ({count} snapshots): {days}
+	{n} jour(s) entre le premier et le dernier relevé ({count} relevés) : {days}
+None between the first and the last of the {count} snapshots.
+	Aucun entre le premier et le dernier des {count} relevés.
+A day without a snapshot stays a hole: nothing is filled in. Run a sync to add today's.
+	Un jour sans relevé reste un trou : rien n'est comblé. Lancez une synchronisation pour ajouter celui du jour.
+Open the page of this stock
+	Ouvrir la page de cette action
+The price of a position, sold ones included, with its orders:
+	Le prix d'une position, vendues comprises, avec ses ordres :
+Snapshot stored, but {issues}
+	Relevé enregistré, mais {issues}
 
 [js]
 Light mode

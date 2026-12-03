@@ -76,7 +76,7 @@
   <p class="note flush">What waits for you comes first: an answer to paste, then a decision to take.</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Stock</th><th>Data of</th><th>Status</th><th>Valid answers</th><th></th><th></th></tr></thead>
-    <tbody>{% for s in stored %}<tr><td>{{ s.ticker }} <small>{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc|day }}</td>
+    <tbody>{% for s in stored %}<tr><td class="name">{{ s.name or s.ticker }} <small>{% if s.name %}{{ s.ticker }} · {% endif %}{{ _({"deep_dive": "Deep dive", "triage": "Triage", "portfolio_review": "Portfolio review", "after_earnings": "After the results"}.get(s.kind, s.kind)) }}</small></td><td>{{ s.as_of_utc|day }}</td>
       <td><span class="tag {{ {'waiting': '', 'to_decide': 'sell', 'done': 'ok'}[s.status] }}">{{ _({"waiting": "Waiting for an answer", "to_decide": "To decide", "done": "Done"}[s.status]) }}</span></td>
       <td>{{ s.valid }} / {{ s.answers }}</td>
       <td>{% if s.status == "waiting" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Paste the answer</a>{% elif s.status == "to_decide" %}<a class="btn" href="/research/pack/{{ s.pack_id }}">Decide</a>{% else %}<a class="btn secondary" href="/research/pack/{{ s.pack_id }}">Open</a>{% endif %}</td>

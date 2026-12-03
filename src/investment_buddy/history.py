@@ -95,7 +95,9 @@ def price_series(conn: sqlite3.Connection, tz=None) -> dict:
         by_id.setdefault(instrument_id, {"id": instrument_id, "label": cv["names"][instrument_id], "points": [],
                                          "latest_value": Decimal(0)})
     right_edge = _x(all_times[-1], tz) if all_times else None
+    isins = {r["instrument_id"]: r["isin"] for r in conn.execute("SELECT instrument_id, isin FROM instrument")}
     for item in by_id.values():
+        item["isin"] = isins.get(item["id"])  # the page of the stock, when it has an ISIN
         item["steps"], item["orders"] = _position_steps(cv["events"].get(item["id"], []), right_edge, tz)
     instruments = sorted(by_id.values(), key=lambda i: i["label"])
     default = max(instruments, key=lambda i: i["latest_value"])["id"] if instruments else None
@@ -121,6 +123,12 @@ def _quantity_check(conn: sqlite3.Connection, cv: dict) -> dict | None:
     if snap is None:
         return None
     return costs.quantity_check(cv["events"], snap["positions"], snap["snapshot"]["captured_at_utc"])
+
+
+def snapshot_gaps(conn: sqlite3.Connection, tz=None) -> dict:
+    """The days without a snapshot between the first and the last one, for the Sync page: {days, count}."""
+    timestamps = [r[0] for r in conn.execute("SELECT captured_at_utc FROM snapshot ORDER BY captured_at_utc")]
+    return {"days": missing_days(timestamps, tz), "count": len(timestamps)}
 
 
 def history_data(conn: sqlite3.Connection, tz=None) -> dict:

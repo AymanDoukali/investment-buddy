@@ -38,7 +38,7 @@ def packs(conn: sqlite3.Connection) -> list[dict]:
         if p["valid"] and p["contract"].startswith(("deep_dive/", "after_earnings/")):
             bar = conn.execute("SELECT MAX(b.bar_date) FROM price_bar b JOIN watchlist_item w ON w.ig_instrument_id = b.instrument_id "
                                "JOIN research_pack r ON r.isin = w.isin WHERE r.pack_id = ?", (p["pack_id"],)).fetchone()[0]
-            out.append({"pack_id": p["pack_id"], "ticker": p["ticker"], "date": p["as_of_utc"][:10], "answers": p["valid"], "last_bar": bar})
+            out.append({"pack_id": p["pack_id"], "ticker": p["ticker"], "name": p["name"], "date": p["as_of_utc"][:10], "answers": p["valid"], "last_bar": bar})
     return out
 
 
@@ -65,7 +65,7 @@ def evaluate(conn: sqlite3.Connection, pack_id: str) -> dict | None:
     first = next(a for a in reversed(v["answers"]) if a["valid"])  # answers come newest first
     action, conviction = (joint["python_action"], joint["conviction"]) if joint else (first["card"]["python_action"], first["card"]["conviction"])
     done = any(d["choice"] == "done" for d in (joint["decisions"] if joint else []) + [d for a in v["answers"] if a["valid"] for d in a["decisions"]])
-    row = {"pack_id": pack_id, "ticker": v["pack"]["ticker"], "date": v["pack"]["as_of_utc"][:10], "action": action, "conviction": conviction, "done": done,
+    row = {"pack_id": pack_id, "ticker": v["pack"]["ticker"], "name": v["name"], "date": v["pack"]["as_of_utc"][:10], "action": action, "conviction": conviction, "done": done,
            "then_day": None, "then": None, "now_day": None, "now": None, "stock": None, "world": None, "gap": None, "days": None}
     then = research.pack_price(v["pack"]["pack_text"])  # IG's close the advice was given at; the first prompt versions have none
     item = conn.execute("SELECT ig_instrument_id FROM watchlist_item WHERE isin = ?", (v["pack"]["isin"],)).fetchone() if v["pack"]["isin"] else None

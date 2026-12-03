@@ -620,3 +620,10 @@ Context: different models give different estimates and decisions on the same pac
 
 - D6 applied: a "Breakdown" card on Portfolio draws the weight of the account by sector (TradingView's), the ETFs (not looked through), the stocks with no sector known and the cash, with the cap of a sector as a line and a sector above it in red. It reuses `portfolio.radiography` (the weights and the cap of the portfolio review) through `portfolio.breakdown`; nothing new is computed or stored.
 - The positions table has a "Weight %" column, shown at first (value of the line over the total value of the account). On Today, the "sector over its cap" tag of a to-do line links to the card.
+
+## 2026-12-03 — Increment 14: finishing touches
+
+- D5 applied, with one correction: the History tab is out of the tab bar, but the page stays (it is the only one that draws a sold position, which has no snapshot) and Portfolio links to it under the positions table; its list now offers "Open the page of this stock" (`history.price_series` gives each instrument its ISIN). "Days without a snapshot" moved to the Sync page (`history.snapshot_gaps`).
+- The company name is shown in "My analyses" and in the Track record (`research_answer.packs` reads it from the pack text); the track record already ended with its "{right} right out of {judged}" sentence, so no new summary was written.
+- On Performance, the hover-only definitions (time-weighted return, money-weighted return, shadow portfolio, tax) are `term()` popovers, and the figures that were in their tooltips (day of the reading, cost per purchase) are one visible note under the table. A popover opened inside a table header no longer inherits `nowrap`.
+- A partial sync message translates its beginning ("Snapshot stored, but …"); the details come from the collector and stay in English.

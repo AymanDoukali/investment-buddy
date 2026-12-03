@@ -40,7 +40,7 @@ def test_an_advice_is_judged_against_the_world_etf_only_with_ig_prices_and_enoug
 def test_the_list_shows_the_latest_ig_bar_and_a_run_is_planned_only_for_a_stock_whose_prices_are_not_fresh(tmp_path):
     conn, pack, obj = _stored(tmp_path)
     _answer(conn, pack, obj)
-    assert track_record.packs(conn) == [{"pack_id": pack["pack_id"], "ticker": "NASDAQ:AAA", "date": "2026-11-25", "answers": 1, "last_bar": "2026-11-24"}]
+    assert track_record.packs(conn) == [{"pack_id": pack["pack_id"], "ticker": "NASDAQ:AAA", "name": "Alpha Inc.", "date": "2026-11-25", "answers": 1, "last_bar": "2026-11-24"}]
     plan = track_record.refresh_plan(conn, pack["pack_id"])  # the bars were fetched on 2026-11-25, not today
     assert plan["instrument_id"] == "ig-aaa" and plan["row"] == {"isin": "US0000000001", "ticker": "NASDAQ:AAA"} and plan["name"] == "Alpha"
     conn.execute("UPDATE price_fetch SET captured_at_utc = ? WHERE instrument_id = 'ig-aaa'", (datetime.now(timezone.utc).isoformat(),))

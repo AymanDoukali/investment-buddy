@@ -53,24 +53,25 @@
       <table>
         <thead><tr>
           <th>{{ currency }}</th>
-          <th title="Read on {{ d.ref.end|day }}, the day the reference prices stop at (last closed day). The estimated tax is the one of the latest snapshot.">Portfolio <small>{{ d.ref.end|day }}</small></th>
-          {% for s in d.shadows %}<th title="The same credits on the same dates put into this ETF: each buys at the mean of the open and the close of the first trading day on or after it, cost {{ nfmt('%.2f %%', d.shadow_cost * 100) }} per purchase. Priced at the close of {{ s.priced_until|day }}.">Shadow {{ s.symbol.split(":")[-1] }}</th>{% endfor %}
+          <th>{{ _("Portfolio") }} <small>{{ d.ref.end|day }}</small></th>
+          {% for s in d.shadows %}<th>{{ term("term_shadow", _("Shadow {etf}", etf=s.symbol.split(":")[-1])) }}</th>{% endfor %}
         </tr></thead>
         <tbody>
           {% for s in d.shadows if s.error %}<tr><td colspan="9" class="error">{{ s.symbol }}: {{ s.error }}.</td></tr>{% endfor %}
           <tr><td>Value</td><td>{{ nfmt("%.2f", d.ref.value) }}</td>{% for s in d.shadows %}<td>{{ nfmt("%.2f", s.value) if not s.error else "n/a" }}</td>{% endfor %}</tr>
           <tr><td>Gain</td><td class="{{ sign(d.ref.gain) }}">{{ nfmt("%+.2f", d.ref.gain) }}</td>{% for s in d.shadows %}<td class="{{ sign(s.gain) if not s.error }}">{{ nfmt("%+.2f", s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>
           <tr><td>Gain after estimated tax</td><td class="{{ sign(d.ref.gain_after_tax) }}">{{ nfmt("%+.2f", d.ref.gain_after_tax) }}</td>{% for s in d.shadows %}<td class="{{ sign(s.gain_after_tax) if not s.error }}">{{ nfmt("%+.2f", s.gain_after_tax) if not s.error else "n/a" }}</td>{% endfor %}</tr>
-          <tr><td title="Chains IG's daily values, each credit removed from the day it arrives. From {{ d.first_point|day }}.">Time-weighted return</td>
+          <tr><td>{{ term("term_twr", _("Time-weighted return")) }}</td>
             <td class="{{ sign(d.ref.twr) }}">{{ nfmt("%+.1f %%", d.ref.twr * 100) if d.ref.twr is not none else "n/a" }}</td>
             {% for s in d.shadows %}<td class="{{ sign(s.twr) if not s.error }}">{{ nfmt("%+.1f %%", s.twr * 100) if not s.error and s.twr is not none else "n/a" }}</td>{% endfor %}</tr>
-          <tr><td title="Yearly rate that makes the money in grow to today's value, each credit counted from its own date.">Money-weighted return (XIRR, per year)</td>
+          <tr><td>{{ term("term_xirr", _("Money-weighted return (XIRR, per year)")) }}</td>
             <td class="{{ sign(d.ref.xirr) }}">{{ nfmt("%+.1f %%", d.ref.xirr * 100) if d.ref.xirr is not none else "n/a" }}</td>
             {% for s in d.shadows %}<td class="{{ sign(s.xirr) if not s.error }}">{{ nfmt("%+.1f %%", s.xirr * 100) if not s.error and s.xirr is not none else "n/a" }}</td>{% endfor %}</tr>
           {% if d.shadows %}<tr><td>Portfolio minus shadow (gain)</td><td></td>{% for s in d.shadows %}<td class="{{ sign(d.ref.gain - s.gain) if not s.error }}">{{ nfmt("%+.2f", d.ref.gain - s.gain) if not s.error else "n/a" }}</td>{% endfor %}</tr>{% endif %}
         </tbody>
       </table>
     </div>
+    <p class="note">{{ _("Read on {date}, the last closed day of the reference prices; the estimated tax is the one of the latest snapshot. A shadow buys, for each credit, at the mean of the open and the close of the first trading day on or after it, at a cost of {cost} per purchase; the time-weighted return chains IG's daily values from {first}, each credit removed from the day it arrives.", date=d.ref.end|day, cost=nfmt("%.2f %%", d.shadow_cost * 100), first=d.first_point|day) }}</p>
     {% if not d.shadows %}<p class="note">No reference prices yet: the next sync fetches them.</p>{% endif %}
     {% if d.span_days < 365 %}<p class="note">{{ d.span_days }} days of history: the yearly figure is extrapolated and noisy.</p>{% endif %}
   </div>
@@ -88,10 +89,10 @@
   </div>
 
   <div class="card">
-    <h2 class="card-title">Tax on realized gains</h2>
+    <h2 class="card-title">{{ term("term_flat_tax", _("Tax on realized gains")) }}</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Year</th><th>Net gain</th><th>Tax due</th><th title="Dividends received in the year: they are added to the realized gains and offset by the losses before the tax is computed.">Dividends</th><th title="A net loss is carried forward and offsets later gains.">Loss carried</th><th title="What the carried loss could save later.">Tax credit</th></tr></thead>
+        <thead><tr><th>Year</th><th>Net gain</th><th>Tax due</th><th>{{ _("Dividends") }}</th><th>{{ _("Loss carried") }}</th><th>{{ _("Tax credit") }}</th></tr></thead>
         <tbody>
           {% for r in t.rows %}
           <tr><td>{{ r.year }}</td><td class="{{ sign(r.net) }}">{{ nfmt("%+.2f", r.net) }}</td><td>{{ nfmt("%.2f", r.tax) }}</td><td>{{ nfmt("%.2f", r.dividends) }}</td>

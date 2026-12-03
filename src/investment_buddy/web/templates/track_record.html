@@ -14,7 +14,7 @@
       <thead><tr><th>{{ _("Evaluate") }}</th><th>{{ _("Date") }}</th><th>{{ _("Instrument") }}</th><th>{{ _("Answers") }}</th><th>{{ _("Latest IG price") }}</th></tr></thead>
       <tbody>{% for p in data %}<tr>
         <td><input type="checkbox" name="pack" value="{{ p.pack_id }}" aria-label="{{ _('Evaluate this deep dive') }}"></td>
-        <td>{{ p.date|day }}</td><td class="name"><a href="/research/pack/{{ p.pack_id }}">{{ p.ticker }}</a></td><td>{{ p.answers }}</td><td>{{ p.last_bar or "—" }}</td>
+        <td>{{ p.date|day }}</td><td class="name"><a href="/research/pack/{{ p.pack_id }}">{{ p.name or p.ticker }}</a>{% if p.name %} <small>{{ p.ticker }}</small>{% endif %}</td><td>{{ p.answers }}</td><td>{{ p.last_bar or "—" }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     <div class="toolbar"><button>{{ _("Evaluate the ticked deep dives") }}</button></div>

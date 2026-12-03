@@ -16,6 +16,17 @@
     select.value = data.positions.default;
   }
 
+  // beside the list: the page of the stock, which has the same chart with the advice and the position (instruments with no ISIN have none)
+  const link = document.getElementById('stock-link');
+  const syncLink = () => {
+    const item = instruments.find((i) => i.id === current());
+    if (!link) return;
+    link.hidden = !(item && item.isin);
+    if (item && item.isin) link.href = '/stock/' + item.isin;
+  };
+  syncLink();
+  if (select) select.addEventListener('change', syncLink);
+
   const {redraw} = Charts.mount('price-chart', (t, mode) => {
     const colors = data.colors[mode], f = frame(t);
     const item = instruments.find((i) => i.id === current());

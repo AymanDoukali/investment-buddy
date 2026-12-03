@@ -341,7 +341,7 @@ button.term { all: unset; cursor: help; border-bottom: 1px dotted currentColor; 
 button.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .term-q { display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; margin-left: .25em; border-radius: 50%; background: var(--tag-bg); color: var(--link); font-size: var(--fs-xs); font-weight: 700; vertical-align: .05em; }
 p.words { margin-top: var(--s5); font-size: var(--fs-sm); color: var(--muted); }
-.term-pop { max-width: min(26rem, 90vw); margin: auto; padding: var(--s4); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--fs-sm); line-height: 1.45; font-weight: 400; text-align: left; box-shadow: 0 12px 32px rgba(0, 0, 0, .25); }
+.term-pop { max-width: min(26rem, 90vw); margin: auto; padding: var(--s4); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--fs-sm); line-height: 1.45; font-weight: 400; text-align: left; white-space: normal; box-shadow: 0 12px 32px rgba(0, 0, 0, .25); }
 .term-pop::backdrop { background: rgba(0, 0, 0, .25); }
 .term-pop strong { display: block; margin-bottom: var(--s2); font-size: var(--fs-base); }
 .term-pop em { display: block; margin-top: var(--s2); color: var(--muted); }

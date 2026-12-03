@@ -15,7 +15,7 @@
     {{ outcome(false, _("The state of the last sync is unknown"), _("A run was in progress when the server restarted. See data/sync.log, then run the sync again.")) }}
   {% elif v.status %}
     {% set s = v.status %}
-    {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), _(s.message)) }}
+    {{ outcome(s.outcome == "success", _("Last sync: {outcome}", outcome=_(s.outcome)), sync_text(s.message)) }}
     <details>
       <summary>Run details</summary>
       <p class="note">Started {{ s.started_at_utc|local }}, finished {{ s.finished_at_utc|local }}.
