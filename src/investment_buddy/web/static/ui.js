@@ -291,15 +291,18 @@
     button.copyTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 2000);
   });
 
-  // The Generate buttons. A button inside .llm-generate stays off until a model is chosen in its list, and says so (data-wait) or names the model (data-ready); one without a list
-  // (the correction of a refused answer) only follows the state of the gateway. The state is what the Check the gateway button last found: off, every button stays off (the line
+  // The Generate buttons. A button inside .llm-generate stays off until a model is ticked, and says so (data-wait) or names the model (data-ready) or counts them (data-ready-many); one without
+  // boxes (the correction of a refused answer) only follows the state of the gateway. The state is what the Check the gateway button last found: off, every button stays off (the line
   // beside them says why) and, on a page that prepares a prompt, the Copy button takes the strong place.
   let gatewayOff = false;
   const syncGenerate = (button) => {
-    const pick = button.closest('.llm-generate')?.querySelector('[data-llm-model]');
-    button.disabled = gatewayOff || (pick ? !pick.value : false);
+    const box = button.closest('.llm-generate');
+    const ticked = box ? [...box.querySelectorAll('[data-llm-model]:checked')].map((c) => c.value) : null;
+    button.disabled = gatewayOff || (ticked ? ticked.length === 0 : false);
+    if (!ticked) return;
+    box.querySelector('[data-llm-field]').value = JSON.stringify(ticked);
     const text = button.querySelector('[data-generate-text]');
-    if (pick && text) text.textContent = pick.value ? button.dataset.ready.replace('{model}', pick.value) : button.dataset.wait;
+    if (text) text.textContent = !ticked.length ? button.dataset.wait : ticked.length === 1 ? button.dataset.ready.replace('{model}', ticked[0]) : button.dataset.readyMany.replace('{n}', ticked.length);
   };
   const syncAllGenerate = () => document.querySelectorAll('[data-generate]').forEach(syncGenerate);
   document.addEventListener('change', (e) => { if (e.target.matches('[data-llm-model]')) syncGenerate(e.target.closest('.llm-generate').querySelector('[data-generate]')); });

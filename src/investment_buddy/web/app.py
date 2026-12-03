@@ -800,60 +800,82 @@ def _stored(pack_id: str, page: str = "/research/pack") -> HTMLResponse:
 # The "Generate" buttons (docs/decisions.md, 2026-12-01): on a click, the prompt of a stored pack goes to the local web-labs gateway (llm_gateway.py). A web chat
 # takes from 20 s to minutes, so the call runs in a thread and the pages poll it. One at a time, in memory only: a restart of the server forgets it (an answer
 # already stored stays).
-llm_job: dict | None = None  # {pack_id, label, model, repair (answer id or None), page, started, step, state: running | done, ok, message, answer_id, accepted}
+llm_job: dict | None = None  # {pack_id, repair (answer id or None), page, started, runs: [{label, model, step, state: running | done, ok, message, answer_id, accepted}]}; one run per model, all at once
 LLM_STEPS = [("prompt", "Prompt ready"), ("waiting", "Waiting for the reply"), ("checking", "Checking the answer")]
 GATEWAY = {label.casefold(): (label, model) for model, label in _cfg.research.gateway.models.items()}  # shown name (without case) -> (shown name, model of the gateway)
 templates.set_global("gateway_models", [label for label, _model in GATEWAY.values()])  # the names offered in the list of the Generate button; none: no button
 
 
-def _llm_run(job: dict, messages: list[dict]) -> None:
-    """The thread of a job: ask, store the reply as a pasted one, say how it went. Whatever happens, the job ends (a page polls it)."""
+def _llm_run(run: dict, pack_id: str, messages: list[dict]) -> None:
+    """The thread of one model: ask, store the reply as a pasted one, say how it went. Whatever happens, the run ends (a page polls it)."""
     try:
-        text = llm_gateway.ask(messages, job["model"])
-        job["step"] = "checking"
+        text = llm_gateway.ask(messages, run["model"])
+        run["step"] = "checking"
         conn = db.connect(migrate=False)
         try:
-            job["answer_id"] = research_answer.store_answer(conn, job["pack_id"], text, job["label"])
-            job["accepted"] = bool(conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (job["answer_id"],)).fetchone()[0])
+            run["answer_id"] = research_answer.store_answer(conn, pack_id, text, run["label"])
+            run["accepted"] = bool(conn.execute("SELECT valid FROM research_response WHERE answer_id = ?", (run["answer_id"],)).fetchone()[0])
         finally:
             conn.close()
-        job["ok"] = True
+        run["ok"] = True
     except Exception as e:  # not only the expected errors: a thread that dies silently would leave the page waiting for ever
-        job["message"] = str(e) if isinstance(e, (ValueError, RuntimeError, sqlite3.Error)) else tr("Unexpected error: {error}", error=type(e).__name__)
-    job["state"] = "done"
+        run["message"] = str(e) if isinstance(e, (ValueError, RuntimeError, sqlite3.Error)) else tr("Unexpected error: {error}", error=type(e).__name__)
+    run["state"] = "done"
 
 
-def _llm_start(conn: sqlite3.Connection, pack_id: str, label: str, page: str, repair: int | None = None) -> None:
-    """Start a job on a stored pack; with `repair` (the id of a refused answer) the model is asked, in the same conversation, to correct that answer."""
+def _llm_running() -> bool:
+    return bool(llm_job) and any(r["state"] == "running" for r in llm_job["runs"])
+
+
+def _llm_start(conn: sqlite3.Connection, pack_id: str, labels: list[str], page: str, repair: int | None = None) -> None:
+    """Start a job on a stored pack, one run per model (the gateway queues the ones that share a service); with `repair` (the id of a refused answer) the model is asked,
+    in the same conversation, to correct that answer."""
     global llm_job
-    label, model = GATEWAY.get(label.strip().casefold(), (label, None))
+    models = [GATEWAY.get(label.strip().casefold(), (label, None)) for label in dict.fromkeys(labels)]
     pack = research_answer.pack_row(conn, pack_id)
-    if model is None or pack is None:
-        raise ValueError(tr("Choose a model in the list, then press Generate.") if not label.strip() else tr("This pack or this model is unknown: reload the page."))
-    if llm_job and llm_job["state"] == "running":
+    if not models or any(model is None for _label, model in models) or pack is None:
+        raise ValueError(tr("Tick a model, then press Generate.") if not any(l.strip() for l in labels) else tr("This pack or this model is unknown: reload the page."))
+    if _llm_running():
         raise ValueError(tr("Another answer is being generated: wait for it to finish."))
     messages = [{"role": "user", "content": pack["prompt_text"]}]
     if repair is not None:
+        if len(models) != 1:
+            raise ValueError(tr("Only a refused answer can be corrected."))
         bad = conn.execute("SELECT raw_text, errors_json FROM research_response WHERE answer_id = ? AND pack_id = ? AND valid = 0", (repair, pack_id)).fetchone()
         if bad is None:
             raise ValueError(tr("Only a refused answer can be corrected."))
         messages += [{"role": "assistant", "content": bad["raw_text"]}, {"role": "user", "content": research_answer.repair_prompt(json.loads(bad["errors_json"]))}]
-    llm_job = {"pack_id": pack_id, "label": label, "model": model, "repair": repair, "page": page, "started": datetime.now(timezone.utc).isoformat(), "step": "waiting",
-               "state": "running", "ok": False, "message": "", "answer_id": None, "accepted": False}
-    threading.Thread(target=_llm_run, args=(llm_job, messages), daemon=True).start()
+    runs = [{"label": label, "model": model, "step": "waiting", "state": "running", "ok": False, "message": "", "answer_id": None, "accepted": False} for label, model in models]
+    llm_job = {"pack_id": pack_id, "repair": repair, "page": page, "started": datetime.now(timezone.utc).isoformat(), "runs": runs}
+    for run in runs:
+        threading.Thread(target=_llm_run, args=(run, pack_id, messages), daemon=True).start()
+
+
+def _llm_labels(value: str) -> list[str]:
+    """The models of a Generate form: the field holds a JSON list (the boxes ticked, ui.js), or one plain name (the button of a refused answer)."""
+    try:
+        names = json.loads(value)
+    except ValueError:
+        return [value]
+    return [str(n) for n in names] if isinstance(names, list) else [value]
 
 
 def _llm_view(pack_id: str | None = None, error: str | None = None) -> dict | None:
     """What the card `_llm_job.html` shows: the job running, or failed (a job that worked has sent the browser to its answer). `error` is a refusal to start one."""
     j = llm_job
     if error:
-        return {"state": "failed", "label": "", "message": error, "retry": False, "href": None}
-    if j is None or (pack_id and j["pack_id"] != pack_id) or (j["state"] == "done" and j["ok"]):
+        return {"state": "failed", "runs": [], "message": error, "retry": False, "href": None}
+    if j is None or (pack_id and j["pack_id"] != pack_id) or (not _llm_running() and any(r["ok"] for r in j["runs"])):
         return None
-    view = {"state": j["state"] if j["state"] == "running" else "failed", "label": j["label"], "message": tr(j["message"])[:1].upper() + tr(j["message"])[1:], "retry": True, "repair": j["repair"] is not None,
-            "href": f"{j['page']}/{j['pack_id']}#paste"}
-    if j["state"] == "running":
-        view["op"] = _op(j["step"], LLM_STEPS, j["started"])
+    failed = [r for r in j["runs"] if r["state"] == "done"]
+    view = {"state": "running" if _llm_running() else "failed", "labels": [r["label"] for r in j["runs"]], "repair": j["repair"] is not None, "retry": True, "href": f"{j['page']}/{j['pack_id']}#paste",
+            "failures": [{"label": r["label"], "message": tr(r["message"])[:1].upper() + tr(r["message"])[1:]} for r in failed]}
+    if view["state"] == "running":
+        if len(j["runs"]) == 1:
+            view["op"] = _op(j["runs"][0]["step"], LLM_STEPS, j["started"])
+        else:  # one line per model: done once its run is over (a failure says so), on while it waits
+            rows = [{"label": r["label"], "state": "done" if r["state"] == "done" else "current", "detail": tr("did not answer") if r["state"] == "done" and not r["ok"] else None} for r in j["runs"]]
+            view["op"] = {"steps": rows, "headline": tr("{n} of {total} answers are in", n=sum(r["state"] == "done" for r in j["runs"]), total=len(j["runs"])), "started": j["started"], "waiting_for_you": False}
     return view
 
 
@@ -869,7 +891,7 @@ def _after_store(request: Request, form: dict, pack_id: str, page: str = "/resea
     try:
         conn = db.connect(migrate=False)
         try:
-            _llm_start(conn, pack_id, form["generate"], page)
+            _llm_start(conn, pack_id, _llm_labels(form["generate"]), page)
         finally:
             conn.close()
     except (ValueError, sqlite3.Error) as e:
@@ -879,12 +901,22 @@ def _after_store(request: Request, form: dict, pack_id: str, page: str = "/resea
 
 @app.get("/llm/job")
 def llm_job_panel(request: Request):
-    """The card of the job (polled while it runs); the browser is sent to the answer when it worked."""
+    """The card of the job (polled while it runs); the browser is sent to the answers when at least one came."""
     j = llm_job
-    if j and j["state"] == "done" and j["ok"]:
-        said = (tr("Answer accepted"), "ok") if j["accepted"] else (tr("Answer not accepted: the problems found are listed below it"), "bad")
+    if j and not _llm_running() and any(r["ok"] for r in j["runs"]):
+        got = [r for r in j["runs"] if r["ok"]]
+        lost = [r["label"] for r in j["runs"] if not r["ok"]]
+        first = got[0]["answer_id"]
+        if lost:
+            said = (tr("{n} of {total} answers received; {models} did not answer: generate again with it, or paste its reply", n=len(got), total=len(j["runs"]), models=", ".join(lost)), "bad")
+        elif len(got) == 1:
+            said = (tr("Answer accepted"), "ok") if got[0]["accepted"] else (tr("Answer not accepted: the problems found are listed below it"), "bad")
+        elif all(r["accepted"] for r in got):
+            said = (tr("{n} answers accepted", n=len(got)), "ok")
+        else:
+            said = (tr("{n} answers received, {bad} not accepted: the problems found are listed below them", n=len(got), bad=sum(not r["accepted"] for r in got)), "bad")
         # the query string makes it a real navigation when the owner is already on that page (a new #fragment alone would not reload it)
-        return _flash(HTMLResponse("", headers={"HX-Redirect": f"{j['page']}/{j['pack_id']}?answer={j['answer_id']}#answer-{j['answer_id']}"}), *said)
+        return _flash(HTMLResponse("", headers={"HX-Redirect": f"{j['page']}/{j['pack_id']}?answer={first}#answer-{first}"}), *said)
     return templates.TemplateResponse(request, "_llm_job.html", {"j": _llm_view()})
 
 
@@ -892,12 +924,12 @@ def llm_job_panel(request: Request):
 def llm_retry(request: Request):
     """The Try again button of a job that failed: the same call again."""
     j = llm_job
-    if j is None or j["state"] != "done" or j["ok"]:
+    if j is None or _llm_running() or any(r["ok"] for r in j["runs"]):
         return _llm_panel(request)
     try:
         conn = db.connect(migrate=False)
         try:
-            _llm_start(conn, j["pack_id"], j["label"], j["page"], j["repair"])
+            _llm_start(conn, j["pack_id"], [r["label"] for r in j["runs"]], j["page"], j["repair"])
         finally:
             conn.close()
     except (ValueError, sqlite3.Error) as e:
@@ -923,7 +955,7 @@ async def llm_generate(request: Request):
         try:
             row = research_answer.pack_row(conn, form.get("pack_id", ""))
             page = "/briefings" if row and row["contract"].startswith("market_brief/") else "/research/pack"
-            _llm_start(conn, form.get("pack_id", ""), form.get("generate", ""), page, int(form["answer_id"]) if form.get("answer_id", "").isdigit() else None)
+            _llm_start(conn, form.get("pack_id", ""), _llm_labels(form.get("generate", "")), page, int(form["answer_id"]) if form.get("answer_id", "").isdigit() else None)
         finally:
             conn.close()
     except (ValueError, sqlite3.Error) as e:
@@ -1559,8 +1591,9 @@ def activity() -> list[dict]:
         op = c.get("op") or {}
         jobs.append({"key": "instrument", "label": tr("IG prices of {ticker}", ticker=instrument_job["ticker"]), "headline": op.get("headline", tr("Working…")),
                      "href": "/research?" + urlencode({"ticker": instrument_job["ticker"], "profile": instrument_job["profile"]}), "started": instrument_job["started"]})
-    if llm_job and llm_job["state"] == "running":
-        jobs.append({"key": "llm", "label": tr("Answer from {model}", model=llm_job["label"]), "headline": _op(llm_job["step"], LLM_STEPS, None)["headline"],
+    if _llm_running():
+        runs = [r for r in llm_job["runs"] if r["state"] == "running"]
+        jobs.append({"key": "llm", "label": tr("Answer from {model}", model=", ".join(r["label"] for r in llm_job["runs"])), "headline": _op(runs[0]["step"], LLM_STEPS, None)["headline"],
                      "href": f"{llm_job['page']}/{llm_job['pack_id']}", "started": llm_job["started"]})
     if eval_batch and not eval_batch["done"]:
         jobs.append({"key": "evaluation", "label": tr("Track record"), "headline": tr("Stock {n} of {total}", n=eval_batch["total"] - len(eval_batch["queue"]), total=eval_batch["total"]),

@@ -2,10 +2,17 @@
 {# The card of a Generate job: while it runs (polled), or why it failed. A job that worked sends the browser to its answer (app.llm_job_panel), so it has no card. #}
 <div id="llm-job"{% if j and j.state == "running" %} hx-get="/llm/job" hx-trigger="every {{ poll_seconds }}s" hx-swap="outerHTML"{% endif %}>
 {% if j and j.state == "running" %}
-  <div class="card">{{ operation(_("Asking {model} to correct its answer", model=j.label) if j.repair else _("Asking {model}", model=j.label), j.op,
-      _("It takes one to three minutes. You can leave this page: the run goes on, and the menu tells you when the answer is in.")) }}</div>
+  {% set names = j.labels|join(", ") %}
+  <div class="card">{{ operation(_("Asking {model} to correct its answer", model=names) if j.repair else _("Asking {model}", model=names), j.op,
+      _("It takes one to three minutes. You can leave this page: the run goes on, and the menu tells you when the answer is in.") if j.labels|length == 1
+      else _("It takes one to three minutes for each model, and the ones of one service answer one after the other. You can leave this page: the run goes on, and the menu tells you when the answers are in.")) }}</div>
 {% elif j %}
-  <div class="card">{{ outcome(false, _("{model} did not answer", model=j.label) if j.label else _("The answer could not be asked for"), j.message) }}
+  {% if j.labels %}{% set names = j.labels|join(", ") %}
+  <div class="card">{{ outcome(false, _("{model} did not answer", model=names) if j.labels|length == 1 else _("None of the models answered"), j.failures[0].message if j.failures|length == 1 else "") }}
+    {% if j.failures|length > 1 %}<ul class="llm-failures">{% for f in j.failures %}<li><strong>{{ f.label }}</strong>: {{ f.message }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}
+  <div class="card">{{ outcome(false, _("The answer could not be asked for"), j.message) }}
+  {% endif %}
     <div class="toolbar">
       {% if j.retry %}<button type="button" hx-post="/llm/retry" hx-target="#llm-job" hx-swap="outerHTML" hx-disabled-elt="this">{{ _("Try again") }}</button>{% endif %}
       {% if j.href %}<a class="btn secondary" href="{{ j.href }}">{{ _("Paste the answer yourself") }}</a>{% endif %}
