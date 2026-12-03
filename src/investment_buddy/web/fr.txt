@@ -2731,6 +2731,12 @@ Data of {date}, prompt {contract}, pack {pack_id}.
 	Données du {date}, prompt {contract}, dossier {pack_id}.
 Ideas
 	Idées
+Breakdown
+	Répartition
+over the cap of {cap} %
+	au-dessus du plafond de {cap} %
+The line marks the cap of a sector ({cap} %). A cap only stops new buying: nothing is sold for it. Sectors are TradingView's, known for {known} % of the account; the ETFs ({etf} %) are not looked through.
+	Le trait marque le plafond d'un secteur ({cap} %). Un plafond n'empêche que les nouveaux achats : rien n'est vendu à cause de lui. Les secteurs sont ceux de TradingView, connus pour {known} % du compte ; les ETF ({etf} %) ne sont pas décomposés.
 
 [js]
 Light mode

@@ -403,3 +403,14 @@ p.profile-line { margin: 0 0 var(--s4); }
   .stats .stat .value { margin: 0; font-size: var(--fs-lg); text-align: right; }
   .stats .stat .sub { grid-column: 1 / -1; margin-top: var(--s1); }
 }
+
+/* The breakdown of the account (Portfolio): a bar per group, the cap of a sector as a line, a sector above it in red. Decorative: the figures are written beside the bars. */
+.shares { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.shares li { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: var(--s3); }
+.share-track { position: relative; height: 14px; border-radius: 7px; background: var(--surface-2); }
+.share-fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); border-radius: 7px; background: var(--accent); }
+.share-fill.etf { background: var(--muted); } .share-fill.unknown, .share-fill.cash { background: var(--line-strong); }
+.shares li.over .share-fill { background: var(--neg); }
+.share-cap { position: absolute; left: var(--w); top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.share-num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .shares li { grid-template-columns: 1fr auto; } .share-track { grid-column: 1 / -1; grid-row: 2; } }

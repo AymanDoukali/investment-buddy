@@ -615,3 +615,8 @@ Context: different models give different estimates and decisions on the same pac
 - The figures of a page (`.stats`) are the lines of one card on a phone instead of one tall card each; on Today the "See the portfolio / performance" buttons are hidden there (the bar leads to them).
 - A row of tabs wider than the screen fades on the right while a tab is out of sight, and opens on the current tab (`ui.js`).
 - Today and the stock page write a reached condition with the plain title of its field (`explain.condition_label`).
+
+## 2026-12-03 — Increment 13: breakdown of the account
+
+- D6 applied: a "Breakdown" card on Portfolio draws the weight of the account by sector (TradingView's), the ETFs (not looked through), the stocks with no sector known and the cash, with the cap of a sector as a line and a sector above it in red. It reuses `portfolio.radiography` (the weights and the cap of the portfolio review) through `portfolio.breakdown`; nothing new is computed or stored.
+- The positions table has a "Weight %" column, shown at first (value of the line over the total value of the account). On Today, the "sector over its cap" tag of a to-do line links to the card.

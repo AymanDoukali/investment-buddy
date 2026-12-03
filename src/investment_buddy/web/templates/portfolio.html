@@ -38,6 +38,19 @@
 
 {{ gains_why() }}
 
+{% if shares %}
+{% set scale = [shares.bars[0].weight, shares.cap]|max * 1.1 %}
+<div class="card" id="breakdown">
+  <h2 class="card-title">{{ _("Breakdown") }}</h2>
+  <ul class="shares">{% for b in shares.bars %}
+    <li{% if b.over %} class="over"{% endif %}><span class="share-label">{{ b.label if b.kind == "sector" else _(b.label) }}{% if b.over %}<br><span class="tag bad">{{ _("over the cap of {cap} %", cap=nfmt("%.0f", shares.cap)) }}</span>{% endif %}</span>
+      <span class="share-track" aria-hidden="true"><span class="share-fill {{ b.kind }}" style="--w: {{ '%.1f'|format(b.weight / scale * 100) }}%"></span>{% if b.kind == "sector" %}<span class="share-cap" style="--w: {{ '%.1f'|format(shares.cap / scale * 100) }}%"></span>{% endif %}</span>
+      <span class="share-num">{{ nfmt("%.1f", b.weight) }} %</span></li>{% endfor %}
+  </ul>
+  <p class="note">{{ _("The line marks the cap of a sector ({cap} %). A cap only stops new buying: nothing is sold for it. Sectors are TradingView's, known for {known} % of the account; the ETFs ({etf} %) are not looked through.", cap=nfmt("%.0f", shares.cap), known=nfmt("%.0f", shares.known_pct), etf=nfmt("%.0f", shares.etf_pct)) }}</p>
+</div>
+{% endif %}
+
 {% if chart %}
 <div class="card">
   <div class="card-head">
@@ -75,12 +88,12 @@
       <div class="table-wrap tall" data-colset="holdings">
         <table id="holdings" class="sortable sticky-first">
           <thead><tr><th>Name</th><th data-c="ticker" data-g="{{ _('Identity') }}" data-x>Ticker</th><th data-c="isin" data-g="{{ _('Identity') }}" data-x>ISIN</th><th data-c="quantity" data-g="{{ _('Position') }}">Quantity</th><th data-c="avg" data-g="{{ _('Position') }}" data-x>Avg price</th><th data-c="last" data-g="{{ _('Position') }}" data-x>Last price</th><th data-c="book" data-g="{{ _('Position') }}" data-x>{{ _("Book cost") }}</th>
-              <th data-c="value" data-g="{{ _('Position') }}">Value</th><th data-c="pnl" data-g="{{ _('Gain') }}">P&amp;L</th><th data-c="pnlpct" data-g="{{ _('Gain') }}">P&amp;L %</th><th data-c="updated" data-g="{{ _('Position') }}" data-x title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
+              <th data-c="value" data-g="{{ _('Position') }}">Value</th><th data-c="weight" data-g="{{ _('Position') }}">{{ _("Weight %") }}</th><th data-c="pnl" data-g="{{ _('Gain') }}">P&amp;L</th><th data-c="pnlpct" data-g="{{ _('Gain') }}">P&amp;L %</th><th data-c="updated" data-g="{{ _('Position') }}" data-x title="IG field updatedAt. It does not move with the price; the price is as of the snapshot time.">Position updated</th></tr></thead>
           <tbody>
           {% for p in data.positions %}
           <tr>
             <td class="name">{% if p.isin %}<a href="/stock/{{ p.isin }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td><td data-c="ticker" data-x>{{ p.ticker_code }}</td><td data-c="isin" data-x class="empty">{{ p.isin or "" }}</td><td data-c="quantity" title="{{ p.quantity }}">{{ p.quantity|qty }}</td>
-            <td data-c="avg" data-x>{{ nfmt("%.2f", p.average_price) }}</td><td data-c="last" data-x>{{ nfmt("%.2f", p.last_price) }}</td><td data-c="book" data-x>{{ nfmt("%.2f", p.book_cost) }}</td><td data-c="value">{{ nfmt("%.2f", p.current_value) }}</td>
+            <td data-c="avg" data-x>{{ nfmt("%.2f", p.average_price) }}</td><td data-c="last" data-x>{{ nfmt("%.2f", p.last_price) }}</td><td data-c="book" data-x>{{ nfmt("%.2f", p.book_cost) }}</td><td data-c="value">{{ nfmt("%.2f", p.current_value) }}</td><td data-c="weight">{{ nfmt("%.1f", p.current_value|float / (s.total_value or s.positions_value)|float * 100) }}</td>
             <td data-c="pnl" class="{{ sign(p.pnl_amount|string) }}">{{ nfmt("%+.2f", p.pnl_amount) }}</td><td data-c="pnlpct" class="{{ sign(p.pnl_pct|string) }}">{{ nfmt("%+.2f", p.pnl_pct) }}</td>
             <td data-c="updated" data-x data-v="{{ p.position_updated }}">{{ p.position_updated|local }}</td>
           </tr>

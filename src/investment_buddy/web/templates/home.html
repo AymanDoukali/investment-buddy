@@ -73,7 +73,7 @@
   <ul class="todo">
     {% for i in items %}<li>
       {% if i.kind == "rule" %}
-      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ nfmt("%.1f", i.weight) }} %</small> {% for f in i.flags %}<span class="tag bad">{{ _(f) }}</span> {% endfor %}</div>
+      <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <small>{{ nfmt("%.1f", i.weight) }} %</small> {% for f in i.flags %}{% if f == "sector over its cap" %}<a class="tag bad" href="/portfolio#breakdown">{{ _(f) }}</a>{% else %}<span class="tag bad">{{ _(f) }}</span>{% endif %} {% endfor %}</div>
       <a class="btn secondary" href="/research?{{ {'isin': i.isin}|urlencode }}">Analyse</a>
       {% elif i.kind == "kill" %}
       <div>{% if i.isin %}<a href="/stock/{{ i.isin }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %} <span class="tag bad">{{ _("a kill criterion is met: review the thesis") }}</span> <small>{% for c in i.kill %}{{ condition_label(c) }}{{ ", " if not loop.last }}{% endfor %}</small></div>

@@ -183,3 +183,13 @@ def test_a_sector_over_its_cap_is_flagged_on_its_heaviest_positions_only(tmp_pat
     assert flags() == {"AAA": True, "BBB": True, "DDD": False}
     monkeypatch.setattr(config.get().research.portfolio_review, "sector_flag_positions", 1)
     assert flags() == {"AAA": True, "BBB": False, "DDD": False}
+
+
+def test_the_breakdown_gives_a_bar_per_sector_with_the_etfs_the_unknown_and_the_cash_apart(tmp_path):
+    h = portfolio.holdings(_account(tmp_path, HELD))  # AAA 30 % and BBB 4 % in Tech (34 %, over the cap of 25 %), DDD 1 %, the rest is cash
+    b = portfolio.breakdown(h)
+    bars = {x["label"]: x for x in b["bars"]}
+    assert bars["Tech"]["over"] and bars["Tech"]["kind"] == "sector" and round(bars["Tech"]["weight"]) == 34 and b["cap"] == 25.0
+    assert sum(x["weight"] for x in b["bars"]) == pytest.approx(100, abs=0.5) if bars.get("Cash") else True
+    assert [x["weight"] for x in b["bars"]] == sorted((x["weight"] for x in b["bars"]), reverse=True)
+    assert all(not x["over"] for x in b["bars"] if x["kind"] != "sector")

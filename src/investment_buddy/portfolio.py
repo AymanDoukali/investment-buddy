@@ -159,6 +159,18 @@ def radiography(h: dict) -> dict:
             "etf_pct": sum(r["weight"] for r in h["rows"] if r["kind"] == "ETF")}
 
 
+def breakdown(h: dict) -> dict:
+    """The weight of the account by group as bars for the Portfolio page: {bars: [{label, weight, kind, over}], cap, known_pct, etf_pct}. A group is a sector,
+    the ETFs (not looked through), the stocks with no sector known, or the cash; only a sector has a cap, and `over` marks one above it."""
+    r = radiography(h)
+    names = set(r["sector_names"])
+    bars = [{"label": g, "weight": w, "kind": "sector" if g in names else "etf" if g.startswith("ETFs") else "unknown", "over": g in names and w > r["sector_max"]}
+            for g, w in r["groups"]]
+    if r["cash_pct"] is not None:
+        bars.append({"label": "Cash", "weight": r["cash_pct"], "kind": "cash", "over": False})
+    return {"bars": sorted(bars, key=lambda b: -b["weight"]), "cap": r["sector_max"], "known_pct": r["known_sector_pct"], "etf_pct": r["etf_pct"]}
+
+
 def candidates(conn: sqlite3.Connection, h: dict) -> list[dict]:
     """Where the cash could go: the watchlist and the best stocks of the latest screen (default profile), without what is held, what IG does
     not list, and what sits in a sector already at its cap. {ref (ISIN), name, ticker, sector, origin}."""

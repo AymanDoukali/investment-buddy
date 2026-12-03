@@ -201,13 +201,15 @@ def _pct(ratio: str) -> str:
 
 @app.get("/portfolio")
 def portfolio(request: Request):
-    data = error = ledger = chart = None
+    data = error = ledger = chart = shares = None
     if db.DB_PATH.exists():  # a page load never creates nor migrates the database
         try:
             conn = db.connect(migrate=False)
             try:
                 data = db.latest_snapshot(conn)
                 ledger = db.ledger_summary(conn)
+                if data and (h := review.holdings(conn)):
+                    shares = review.breakdown(h)
                 if data:
                     cfg = config.get().history
                     chart = {"total": history.total_value_series(conn), "currency": config.get().general.currency,
@@ -228,7 +230,7 @@ def portfolio(request: Request):
             chart["heat"] = [{"ticker": p["ticker_code"], "name": p["name"], "isin": p["isin"], "quantity": str(p["quantity"]),
                               "average_price": str(p["average_price"]), "last_price": str(p["last_price"]), "value": float(p["current_value"]),
                               "value_text": str(p["current_value"]), "pnl": str(p["pnl_amount"]), "pct": float(p["pnl_pct"])} for p in data["positions"]]
-    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart})
+    return templates.TemplateResponse(request, "portfolio.html", {"page": "portfolio", "data": data, "error": error, "ledger": ledger, "chart": chart, "shares": shares})
 
 
 @app.get("/orders")
